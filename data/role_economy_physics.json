@@ -1,0 +1,7920 @@
+{
+  "schema_version": 1,
+  "n_champions": 172,
+  "n_errors": 0,
+  "jungle_pet_base_dps": 21.5,
+  "champions": {
+    "Aatrox": {
+      "calc_key": "Aatrox",
+      "lv3": {
+        "camp_dps": 78.87,
+        "raw_dps": 112.0,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 818.0,
+        "armor": 45.0,
+        "mr": 35.0,
+        "ehp_phys": 1186.1
+      },
+      "lv6": {
+        "damage_carry": 1259.8,
+        "damage_mage": 1288.9,
+        "raw_phys": 1447.84,
+        "raw_mag": 366.66,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1100.0,
+        "armor": 57.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 4494.08,
+        "ehp_phys": 2970.0
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 102.4,
+      "jg_aoe_dps": 162.9,
+      "jg_clear_speed": 4.8721,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1581.1,
+      "level_sensitivity": 1.0983,
+      "eff_cc6": 0.25,
+      "low_econ_utility": 45.0
+    },
+    "Ahri": {
+      "calc_key": "Ahri",
+      "lv3": {
+        "camp_dps": 50.29,
+        "raw_dps": 69.2,
+        "cc": 1.2,
+        "sustain": 0.0,
+        "hp": 743.0,
+        "armor": 27.0,
+        "mr": 32.0,
+        "ehp_phys": 943.61
+      },
+      "lv6": {
+        "damage_carry": 838.2,
+        "damage_mage": 853.8,
+        "raw_phys": 390.0,
+        "raw_mag": 546.98,
+        "raw_true": 170.0,
+        "cc": 1.2,
+        "sustain_supp": 0.0,
+        "hp": 1001.0,
+        "armor": 38.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1835.95,
+        "ehp_phys": 2374.74
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 73.8,
+      "jg_aoe_dps": 124.3,
+      "jg_clear_speed": 4.58,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1178.6,
+      "level_sensitivity": 0.6888,
+      "eff_cc6": 1.8,
+      "low_econ_utility": 324.0
+    },
+    "Akali": {
+      "calc_key": "Akali",
+      "lv3": {
+        "camp_dps": 55.44,
+        "raw_dps": 78.73,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 776.0,
+        "armor": 30.0,
+        "mr": 40.0,
+        "ehp_phys": 1008.8
+      },
+      "lv6": {
+        "damage_carry": 1057.7,
+        "damage_mage": 1082.7,
+        "raw_phys": 449.97,
+        "raw_mag": 1020.88,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1070.0,
+        "armor": 42.0,
+        "mr": 45.0
+      },
+      "lv11": {
+        "raw_total": 2473.6,
+        "ehp_phys": 2696.16
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 78.9,
+      "jg_aoe_dps": 131.2,
+      "jg_clear_speed": 4.6394,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1063.8,
+      "level_sensitivity": 0.7281,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Akshan": {
+      "calc_key": "Akshan",
+      "lv3": {
+        "camp_dps": 60.91,
+        "raw_dps": 86.49,
+        "cc": 0.0,
+        "sustain": 60.8,
+        "hp": 768.0,
+        "armor": 33.0,
+        "mr": 35.0,
+        "ehp_phys": 1021.44
+      },
+      "lv6": {
+        "damage_carry": 1030.0,
+        "damage_mage": 1071.9,
+        "raw_phys": 1400.26,
+        "raw_mag": 79.94,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 191.56,
+        "hp": 1033.0,
+        "armor": 45.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2225.05,
+        "ehp_phys": 2586.83
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 84.4,
+      "jg_aoe_dps": 138.6,
+      "jg_clear_speed": 4.6987,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1167.6,
+      "level_sensitivity": 0.6151,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 191.6
+    },
+    "Alistar": {
+      "calc_key": "Alistar",
+      "lv3": {
+        "camp_dps": 48.38,
+        "raw_dps": 68.71,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 862.0,
+        "armor": 47.0,
+        "mr": 35.0,
+        "ehp_phys": 1267.14
+      },
+      "lv6": {
+        "damage_carry": 588.7,
+        "damage_mage": 604.1,
+        "raw_phys": 462.06,
+        "raw_mag": 370.02,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1159.0,
+        "armor": 59.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1204.93,
+        "ehp_phys": 3145.78
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 71.9,
+      "jg_aoe_dps": 121.7,
+      "jg_clear_speed": 4.5571,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1482.1,
+      "level_sensitivity": 0.5776,
+      "eff_cc6": 2.75,
+      "low_econ_utility": 495.0
+    },
+    "Ambessa": {
+      "calc_key": "Ambessa",
+      "lv3": {
+        "camp_dps": 54.4,
+        "raw_dps": 77.25,
+        "cc": 0.0,
+        "sustain": 81.8,
+        "hp": 792.0,
+        "armor": 42.0,
+        "mr": 35.0,
+        "ehp_phys": 1124.64
+      },
+      "lv6": {
+        "damage_carry": 774.4,
+        "damage_mage": 797.0,
+        "raw_phys": 1090.47,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 258.81,
+        "hp": 1064.0,
+        "armor": 54.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1550.4,
+        "ehp_phys": 2839.1
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 77.9,
+      "jg_aoe_dps": 167.9,
+      "jg_clear_speed": 4.7826,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1482.3,
+      "level_sensitivity": 0.5772,
+      "eff_cc6": 0.75,
+      "low_econ_utility": 393.8
+    },
+    "Amumu": {
+      "calc_key": "Amumu",
+      "lv3": {
+        "camp_dps": 51.74,
+        "raw_dps": 72.5,
+        "cc": 2.0,
+        "sustain": 0.0,
+        "hp": 824.0,
+        "armor": 39.0,
+        "mr": 35.0,
+        "ehp_phys": 1145.36
+      },
+      "lv6": {
+        "damage_carry": 747.3,
+        "damage_mage": 763.4,
+        "raw_phys": 503.98,
+        "raw_mag": 482.72,
+        "raw_true": 48.3,
+        "cc": 3.5,
+        "sustain_supp": 0.0,
+        "hp": 1056.0,
+        "armor": 49.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1431.75,
+        "ehp_phys": 2536.8
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 75.2,
+      "jg_aoe_dps": 144.4,
+      "jg_clear_speed": 4.676,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1200.4,
+      "level_sensitivity": 0.4978,
+      "eff_cc6": 3.5,
+      "low_econ_utility": 630.0
+    },
+    "Anivia": {
+      "calc_key": "Anivia",
+      "lv3": {
+        "camp_dps": 54.72,
+        "raw_dps": 77.7,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 686.0,
+        "armor": 25.0,
+        "mr": 32.0,
+        "ehp_phys": 857.5
+      },
+      "lv6": {
+        "damage_carry": 848.8,
+        "damage_mage": 866.9,
+        "raw_phys": 384.03,
+        "raw_mag": 799.96,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 913.0,
+        "armor": 35.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 2094.07,
+        "ehp_phys": 2103.35
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 78.2,
+      "jg_aoe_dps": 130.3,
+      "jg_clear_speed": 4.6312,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 912.5,
+      "level_sensitivity": 0.7376,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 270.0
+    },
+    "Annie": {
+      "calc_key": "Annie",
+      "lv3": {
+        "camp_dps": 38.1,
+        "raw_dps": 54.1,
+        "cc": 0.0,
+        "sustain": 120.0,
+        "hp": 702.0,
+        "armor": 29.0,
+        "mr": 32.0,
+        "ehp_phys": 905.58
+      },
+      "lv6": {
+        "damage_carry": 867.1,
+        "damage_mage": 883.5,
+        "raw_phys": 300.03,
+        "raw_mag": 880.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 120.0,
+        "hp": 939.0,
+        "armor": 39.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1908.06,
+        "ehp_phys": 2215.16
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 61.6,
+      "jg_aoe_dps": 121.2,
+      "jg_clear_speed": 4.4932,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1400.6,
+      "level_sensitivity": 0.657,
+      "eff_cc6": 1.75,
+      "low_econ_utility": 435.0
+    },
+    "Aphelios": {
+      "calc_key": "Aphelios",
+      "lv3": {
+        "camp_dps": 40.39,
+        "raw_dps": 57.35,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 750.0,
+        "armor": 32.0,
+        "mr": 35.0,
+        "ehp_phys": 990.0
+      },
+      "lv6": {
+        "damage_carry": 420.0,
+        "damage_mage": 435.0,
+        "raw_phys": 608.94,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1003.0,
+        "armor": 43.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 830.02,
+        "ehp_phys": 2436.85
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 63.9,
+      "jg_aoe_dps": 110.9,
+      "jg_clear_speed": 4.455,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1045.0,
+      "level_sensitivity": 0.531,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Ashe": {
+      "calc_key": "Ashe",
+      "lv3": {
+        "camp_dps": 35.78,
+        "raw_dps": 50.8,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 759.0,
+        "armor": 33.0,
+        "mr": 35.0,
+        "ehp_phys": 1009.47
+      },
+      "lv6": {
+        "damage_carry": 489.4,
+        "damage_mage": 503.9,
+        "raw_phys": 498.01,
+        "raw_mag": 200.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1009.0,
+        "armor": 44.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1502.03,
+        "ehp_phys": 2483.36
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 59.3,
+      "jg_aoe_dps": 104.7,
+      "jg_clear_speed": 4.3909,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1064.5,
+      "level_sensitivity": 0.9304,
+      "eff_cc6": 3.5,
+      "low_econ_utility": 630.0
+    },
+    "Aurelion Sol": {
+      "calc_key": "AurelionSol",
+      "lv3": {
+        "camp_dps": 106.3,
+        "raw_dps": 150.95,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 733.0,
+        "armor": 28.0,
+        "mr": 32.0,
+        "ehp_phys": 938.24
+      },
+      "lv6": {
+        "damage_carry": 1344.9,
+        "damage_mage": 1371.0,
+        "raw_phys": 425.95,
+        "raw_mag": 1440.04,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 956.0,
+        "armor": 38.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 2506.12,
+        "ehp_phys": 2182.3
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 129.8,
+      "jg_aoe_dps": 199.9,
+      "jg_clear_speed": 5.0898,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1173.2,
+      "level_sensitivity": 0.4986,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Aurora": {
+      "calc_key": "Aurora",
+      "lv3": {
+        "camp_dps": 44.81,
+        "raw_dps": 63.64,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 769.0,
+        "armor": 30.0,
+        "mr": 34.0,
+        "ehp_phys": 999.7
+      },
+      "lv6": {
+        "damage_carry": 611.5,
+        "damage_mage": 625.4,
+        "raw_phys": 390.0,
+        "raw_mag": 469.84,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1042.0,
+        "armor": 41.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1638.55,
+        "ehp_phys": 2546.64
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 68.3,
+      "jg_aoe_dps": 132.6,
+      "jg_clear_speed": 4.5874,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1234.7,
+      "level_sensitivity": 0.8195,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Azir": {
+      "calc_key": "Azir",
+      "lv3": {
+        "camp_dps": 36.57,
+        "raw_dps": 51.93,
+        "cc": 0.0,
+        "sustain": 70.0,
+        "hp": 734.0,
+        "armor": 32.0,
+        "mr": 32.0,
+        "ehp_phys": 968.88
+      },
+      "lv6": {
+        "damage_carry": 694.9,
+        "damage_mage": 705.2,
+        "raw_phys": 0.0,
+        "raw_mag": 952.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 140.0,
+        "hp": 1002.0,
+        "armor": 45.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1803.75,
+        "ehp_phys": 2573.87
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 60.1,
+      "jg_aoe_dps": 118.6,
+      "jg_clear_speed": 4.4704,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1128.9,
+      "level_sensitivity": 0.8331,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 140.0
+    },
+    "Bard": {
+      "calc_key": "Bard",
+      "lv3": {
+        "camp_dps": 45.91,
+        "raw_dps": 65.2,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 782.0,
+        "armor": 41.0,
+        "mr": 32.0,
+        "ehp_phys": 1102.62
+      },
+      "lv6": {
+        "damage_carry": 591.8,
+        "damage_mage": 606.1,
+        "raw_phys": 384.03,
+        "raw_mag": 448.0,
+        "raw_true": 0.0,
+        "cc": 2.5,
+        "sustain_supp": 0.0,
+        "hp": 1037.0,
+        "armor": 54.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1314.0,
+        "ehp_phys": 2730.52
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 69.4,
+      "jg_aoe_dps": 118.4,
+      "jg_clear_speed": 4.5267,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1157.6,
+      "level_sensitivity": 0.6445,
+      "eff_cc6": 4.3,
+      "low_econ_utility": 774.0
+    },
+    "Bel'Veth": {
+      "calc_key": "Belveth",
+      "lv3": {
+        "camp_dps": 63.32,
+        "raw_dps": 89.92,
+        "cc": 0.6,
+        "sustain": 0.0,
+        "hp": 735.0,
+        "armor": 35.0,
+        "mr": 35.0,
+        "ehp_phys": 992.25
+      },
+      "lv6": {
+        "damage_carry": 1167.0,
+        "damage_mage": 1186.0,
+        "raw_phys": 903.01,
+        "raw_mag": 79.94,
+        "raw_true": 488.3,
+        "cc": 0.6,
+        "sustain_supp": 0.0,
+        "hp": 995.0,
+        "armor": 48.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1941.73,
+        "ehp_phys": 2581.72
+      },
+      "monster_mods": {
+        "raw_monster_mult": 2.0,
+        "eff_monster_mult": 1.45,
+        "bonus_monster_flat": 20.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 118.7,
+      "jg_aoe_dps": 184.9,
+      "jg_clear_speed": 5.0069,
+      "jg_monster_mod": 0.4049,
+      "jg_clear_sustain": 1227.2,
+      "level_sensitivity": 0.5365,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Blitzcrank": {
+      "calc_key": "Blitzcrank",
+      "lv3": {
+        "camp_dps": 43.98,
+        "raw_dps": 62.45,
+        "cc": 0.0,
+        "sustain": 114.1,
+        "hp": 761.0,
+        "armor": 44.0,
+        "mr": 35.0,
+        "ehp_phys": 1095.84
+      },
+      "lv6": {
+        "damage_carry": 773.3,
+        "damage_mage": 793.5,
+        "raw_phys": 608.02,
+        "raw_mag": 484.96,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 297.55,
+        "hp": 1031.0,
+        "armor": 56.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1546.97,
+        "ehp_phys": 2769.68
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 67.5,
+      "jg_aoe_dps": 100.4,
+      "jg_clear_speed": 4.4223,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1322.0,
+      "level_sensitivity": 0.5687,
+      "eff_cc6": 2.15,
+      "low_econ_utility": 684.5
+    },
+    "Brand": {
+      "calc_key": "Brand",
+      "lv3": {
+        "camp_dps": 51.53,
+        "raw_dps": 73.18,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 725.0,
+        "armor": 30.0,
+        "mr": 32.0,
+        "ehp_phys": 942.5
+      },
+      "lv6": {
+        "damage_carry": 850.3,
+        "damage_mage": 864.7,
+        "raw_phys": 414.02,
+        "raw_mag": 777.28,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 985.0,
+        "armor": 41.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1982.45,
+        "ehp_phys": 2400.51
+      },
+      "monster_mods": {
+        "raw_monster_mult": 2.7,
+        "eff_monster_mult": 1.765,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 114.5,
+      "jg_aoe_dps": 211.0,
+      "jg_clear_speed": 5.0684,
+      "jg_monster_mod": 0.5682,
+      "jg_clear_sustain": 1177.5,
+      "level_sensitivity": 0.6963,
+      "eff_cc6": 1.75,
+      "low_econ_utility": 315.0
+    },
+    "Braum": {
+      "calc_key": "Braum",
+      "lv3": {
+        "camp_dps": 47.97,
+        "raw_dps": 68.11,
+        "cc": 1.31,
+        "sustain": 0.0,
+        "hp": 775.0,
+        "armor": 42.0,
+        "mr": 35.0,
+        "ehp_phys": 1100.5
+      },
+      "lv6": {
+        "damage_carry": 792.2,
+        "damage_mage": 809.8,
+        "raw_phys": 408.05,
+        "raw_mag": 699.86,
+        "raw_true": 0.0,
+        "cc": 2.4,
+        "sustain_supp": 0.0,
+        "hp": 1052.0,
+        "armor": 55.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1697.9,
+        "ehp_phys": 2851.47
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 71.5,
+      "jg_aoe_dps": 104.4,
+      "jg_clear_speed": 4.469,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1155.5,
+      "level_sensitivity": 0.6406,
+      "eff_cc6": 3.75,
+      "low_econ_utility": 675.0
+    },
+    "Briar": {
+      "calc_key": "Briar",
+      "lv3": {
+        "camp_dps": 65.31,
+        "raw_dps": 92.74,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 765.0,
+        "armor": 37.0,
+        "mr": 35.0,
+        "ehp_phys": 1048.05
+      },
+      "lv6": {
+        "damage_carry": 842.7,
+        "damage_mage": 866.6,
+        "raw_phys": 953.89,
+        "raw_mag": 232.51,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.2,
+        "hp": 1000.0,
+        "armor": 48.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1649.94,
+        "ehp_phys": 2465.71
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.1,
+        "eff_monster_mult": 1.045,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 91.7,
+      "jg_aoe_dps": 148.5,
+      "jg_clear_speed": 4.7732,
+      "jg_monster_mod": 0.044,
+      "jg_clear_sustain": 1283.1,
+      "level_sensitivity": 0.5284,
+      "eff_cc6": 3.85,
+      "low_econ_utility": 693.2
+    },
+    "Caitlyn": {
+      "calc_key": "Caitlyn",
+      "lv3": {
+        "camp_dps": 59.47,
+        "raw_dps": 84.45,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 738.0,
+        "armor": 34.0,
+        "mr": 35.0,
+        "ehp_phys": 988.92
+      },
+      "lv6": {
+        "damage_carry": 934.0,
+        "damage_mage": 966.2,
+        "raw_phys": 1269.59,
+        "raw_mag": 79.94,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1003.0,
+        "armor": 46.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2477.45,
+        "ehp_phys": 2551.92
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 83.0,
+      "jg_aoe_dps": 136.7,
+      "jg_clear_speed": 4.6835,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1043.9,
+      "level_sensitivity": 0.7892,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 270.0
+    },
+    "Camille": {
+      "calc_key": "Camille",
+      "lv3": {
+        "camp_dps": 59.42,
+        "raw_dps": 83.48,
+        "cc": 0.75,
+        "sustain": 79.6,
+        "hp": 796.0,
+        "armor": 42.0,
+        "mr": 35.0,
+        "ehp_phys": 1130.32
+      },
+      "lv6": {
+        "damage_carry": 795.4,
+        "damage_mage": 814.2,
+        "raw_phys": 781.98,
+        "raw_mag": 117.32,
+        "raw_true": 59.8,
+        "cc": 0.75,
+        "sustain_supp": 208.2,
+        "hp": 1041.0,
+        "armor": 53.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1571.8,
+        "ehp_phys": 2643.06
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 30.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 87.9,
+      "jg_aoe_dps": 165.9,
+      "jg_clear_speed": 4.8204,
+      "jg_monster_mod": 0.05,
+      "jg_clear_sustain": 1484.7,
+      "level_sensitivity": 0.6491,
+      "eff_cc6": 0.75,
+      "low_econ_utility": 343.2
+    },
+    "Cassiopeia": {
+      "calc_key": "Cassiopeia",
+      "lv3": {
+        "camp_dps": 62.08,
+        "raw_dps": 88.15,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 775.0,
+        "armor": 25.0,
+        "mr": 34.0,
+        "ehp_phys": 968.75
+      },
+      "lv6": {
+        "damage_carry": 1444.9,
+        "damage_mage": 1471.9,
+        "raw_phys": 390.0,
+        "raw_mag": 1610.98,
+        "raw_true": 0.0,
+        "cc": 2.0,
+        "sustain_supp": 0.0,
+        "hp": 1017.0,
+        "armor": 37.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 3167.02,
+        "ehp_phys": 2369.1
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 85.6,
+      "jg_aoe_dps": 161.9,
+      "jg_clear_speed": 4.7953,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1203.8,
+      "level_sensitivity": 0.6416,
+      "eff_cc6": 2.0,
+      "low_econ_utility": 360.0
+    },
+    "Cho'Gath": {
+      "calc_key": "Chogath",
+      "lv3": {
+        "camp_dps": 62.75,
+        "raw_dps": 89.1,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 783.0,
+        "armor": 45.0,
+        "mr": 35.0,
+        "ehp_phys": 1135.35
+      },
+      "lv6": {
+        "damage_carry": 1208.2,
+        "damage_mage": 1223.4,
+        "raw_phys": 257.96,
+        "raw_mag": 931.14,
+        "raw_true": 348.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1015.0,
+        "armor": 56.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2235.38,
+        "ehp_phys": 2600.13
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 250.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 127.9,
+      "jg_aoe_dps": 270.4,
+      "jg_clear_speed": 5.263,
+      "jg_monster_mod": 0.4167,
+      "jg_clear_sustain": 1190.3,
+      "level_sensitivity": 0.5482,
+      "eff_cc6": 3.0,
+      "low_econ_utility": 540.0
+    },
+    "Corki": {
+      "calc_key": "Corki",
+      "lv3": {
+        "camp_dps": 52.93,
+        "raw_dps": 71.87,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 758.0,
+        "armor": 34.0,
+        "mr": 35.0,
+        "ehp_phys": 1015.72
+      },
+      "lv6": {
+        "damage_carry": 952.5,
+        "damage_mage": 980.3,
+        "raw_phys": 883.87,
+        "raw_mag": 293.18,
+        "raw_true": 74.4,
+        "cc": 0.0,
+        "sustain_supp": 60.0,
+        "hp": 1005.0,
+        "armor": 45.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2209.64,
+        "ehp_phys": 2470.08
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 76.4,
+      "jg_aoe_dps": 164.9,
+      "jg_clear_speed": 4.7643,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1070.7,
+      "level_sensitivity": 0.7303,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 60.0
+    },
+    "Darius": {
+      "calc_key": "Darius",
+      "lv3": {
+        "camp_dps": 91.44,
+        "raw_dps": 129.85,
+        "cc": 1.0,
+        "sustain": 0.0,
+        "hp": 820.0,
+        "armor": 45.0,
+        "mr": 35.0,
+        "ehp_phys": 1189.0
+      },
+      "lv6": {
+        "damage_carry": 1419.8,
+        "damage_mage": 1452.8,
+        "raw_phys": 1478.68,
+        "raw_mag": 0.0,
+        "raw_true": 332.5,
+        "cc": 1.0,
+        "sustain_supp": 0.0,
+        "hp": 1102.0,
+        "armor": 58.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 3472.94,
+        "ehp_phys": 3023.16
+      },
+      "monster_mods": {
+        "raw_monster_mult": 2.5,
+        "eff_monster_mult": 1.675,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 176.7,
+      "jg_aoe_dps": 263.2,
+      "jg_clear_speed": 5.3781,
+      "jg_monster_mod": 0.6658,
+      "jg_clear_sustain": 1584.0,
+      "level_sensitivity": 0.8269,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Diana": {
+      "calc_key": "Diana",
+      "lv3": {
+        "camp_dps": 64.44,
+        "raw_dps": 91.5,
+        "cc": 0.0,
+        "sustain": 90.0,
+        "hp": 801.0,
+        "armor": 37.0,
+        "mr": 35.0,
+        "ehp_phys": 1097.37
+      },
+      "lv6": {
+        "damage_carry": 994.0,
+        "damage_mage": 1017.6,
+        "raw_phys": 621.03,
+        "raw_mag": 775.04,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 90.0,
+        "hp": 1071.0,
+        "armor": 48.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2150.03,
+        "ehp_phys": 2697.24
+      },
+      "monster_mods": {
+        "raw_monster_mult": 2.7,
+        "eff_monster_mult": 1.765,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 137.2,
+      "jg_aoe_dps": 249.7,
+      "jg_clear_speed": 5.241,
+      "jg_monster_mod": 0.5682,
+      "jg_clear_sustain": 1287.4,
+      "level_sensitivity": 0.6209,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 90.0
+    },
+    "Dr. Mundo": {
+      "calc_key": "DrMundo",
+      "lv3": {
+        "camp_dps": 67.0,
+        "raw_dps": 95.14,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 792.0,
+        "armor": 39.0,
+        "mr": 32.0,
+        "ehp_phys": 1100.88
+      },
+      "lv6": {
+        "damage_carry": 789.6,
+        "damage_mage": 795.1,
+        "raw_phys": 563.19,
+        "raw_mag": 562.24,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1047.0,
+        "armor": 50.0,
+        "mr": 38.0
+      },
+      "lv11": {
+        "raw_total": 1856.53,
+        "ehp_phys": 2640.24
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 90.5,
+      "jg_aoe_dps": 123.4,
+      "jg_clear_speed": 4.6663,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1335.9,
+      "level_sensitivity": 0.6654,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Draven": {
+      "calc_key": "Draven",
+      "lv3": {
+        "camp_dps": 48.2,
+        "raw_dps": 68.45,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 828.0,
+        "armor": 36.0,
+        "mr": 35.0,
+        "ehp_phys": 1126.08
+      },
+      "lv6": {
+        "damage_carry": 724.1,
+        "damage_mage": 750.0,
+        "raw_phys": 1050.04,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1086.0,
+        "armor": 47.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1622.95,
+        "ehp_phys": 2667.84
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 71.7,
+      "jg_aoe_dps": 121.5,
+      "jg_clear_speed": 4.5549,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1181.1,
+      "level_sensitivity": 0.6084,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Ekko": {
+      "calc_key": "Ekko",
+      "lv3": {
+        "camp_dps": 64.51,
+        "raw_dps": 91.61,
+        "cc": 0.0,
+        "sustain": 100.0,
+        "hp": 801.0,
+        "armor": 38.0,
+        "mr": 35.0,
+        "ehp_phys": 1105.38
+      },
+      "lv6": {
+        "damage_carry": 793.3,
+        "damage_mage": 811.1,
+        "raw_phys": 350.06,
+        "raw_mag": 754.04,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 200.0,
+        "hp": 1046.0,
+        "armor": 49.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1956.0,
+        "ehp_phys": 2575.56
+      },
+      "monster_mods": {
+        "raw_monster_mult": 2.7,
+        "eff_monster_mult": 1.765,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 137.4,
+      "jg_aoe_dps": 210.1,
+      "jg_clear_speed": 5.1423,
+      "jg_monster_mod": 0.5682,
+      "jg_clear_sustain": 1490.4,
+      "level_sensitivity": 0.7121,
+      "eff_cc6": 2.25,
+      "low_econ_utility": 605.0
+    },
+    "Elise": {
+      "calc_key": "Elise",
+      "lv3": {
+        "camp_dps": 38.85,
+        "raw_dps": 55.17,
+        "cc": 1.6,
+        "sustain": 0.0,
+        "hp": 781.0,
+        "armor": 37.0,
+        "mr": 32.0,
+        "ehp_phys": 1069.97
+      },
+      "lv6": {
+        "damage_carry": 527.5,
+        "damage_mage": 538.7,
+        "raw_phys": 401.93,
+        "raw_mag": 344.82,
+        "raw_true": 0.0,
+        "cc": 1.6,
+        "sustain_supp": 0.0,
+        "hp": 1051.0,
+        "armor": 48.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1070.97,
+        "ehp_phys": 2663.44
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 62.4,
+      "jg_aoe_dps": 108.9,
+      "jg_clear_speed": 4.4341,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1565.0,
+      "level_sensitivity": 0.5732,
+      "eff_cc6": 2.4,
+      "low_econ_utility": 432.0
+    },
+    "Ezreal": {
+      "calc_key": "Ezreal",
+      "lv3": {
+        "camp_dps": 75.04,
+        "raw_dps": 106.55,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 750.0,
+        "armor": 30.0,
+        "mr": 35.0,
+        "ehp_phys": 975.0
+      },
+      "lv6": {
+        "damage_carry": 1191.0,
+        "damage_mage": 1224.5,
+        "raw_phys": 1102.52,
+        "raw_mag": 589.96,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1003.0,
+        "armor": 41.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2476.62,
+        "ehp_phys": 2406.95
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 98.5,
+      "jg_aoe_dps": 131.4,
+      "jg_clear_speed": 4.7392,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1030.0,
+      "level_sensitivity": 0.5826,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Fiddlesticks": {
+      "calc_key": "Fiddlesticks",
+      "lv3": {
+        "camp_dps": 44.26,
+        "raw_dps": 62.85,
+        "cc": 1.2,
+        "sustain": 0.0,
+        "hp": 806.0,
+        "armor": 41.0,
+        "mr": 32.0,
+        "ehp_phys": 1136.46
+      },
+      "lv6": {
+        "damage_carry": 1024.4,
+        "damage_mage": 1045.2,
+        "raw_phys": 390.0,
+        "raw_mag": 1035.02,
+        "raw_true": 0.0,
+        "cc": 1.6,
+        "sustain_supp": 0.0,
+        "hp": 1069.0,
+        "armor": 53.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 2177.95,
+        "ehp_phys": 2765.0
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.35,
+        "eff_monster_mult": 1.157,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 74.7,
+      "jg_aoe_dps": 143.5,
+      "jg_clear_speed": 4.6696,
+      "jg_monster_mod": 0.2958,
+      "jg_clear_sustain": 1531.5,
+      "level_sensitivity": 0.6095,
+      "eff_cc6": 3.25,
+      "low_econ_utility": 585.0
+    },
+    "Fiora": {
+      "calc_key": "Fiora",
+      "lv3": {
+        "camp_dps": 45.88,
+        "raw_dps": 65.15,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 766.0,
+        "armor": 40.0,
+        "mr": 35.0,
+        "ehp_phys": 1072.4
+      },
+      "lv6": {
+        "damage_carry": 523.7,
+        "damage_mage": 540.8,
+        "raw_phys": 485.01,
+        "raw_mag": 254.52,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1011.0,
+        "armor": 52.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1047.72,
+        "ehp_phys": 2590.86
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 69.4,
+      "jg_aoe_dps": 118.3,
+      "jg_clear_speed": 4.5262,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1127.4,
+      "level_sensitivity": 0.5514,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Fizz": {
+      "calc_key": "Fizz",
+      "lv3": {
+        "camp_dps": 59.71,
+        "raw_dps": 84.8,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 796.0,
+        "armor": 33.0,
+        "mr": 35.0,
+        "ehp_phys": 1058.68
+      },
+      "lv6": {
+        "damage_carry": 839.1,
+        "damage_mage": 859.6,
+        "raw_phys": 559.98,
+        "raw_mag": 620.48,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1059.0,
+        "armor": 44.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1804.2,
+        "ehp_phys": 2606.2
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 83.2,
+      "jg_aoe_dps": 137.0,
+      "jg_clear_speed": 4.6861,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1113.7,
+      "level_sensitivity": 0.6187,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Galio": {
+      "calc_key": "Galio",
+      "lv3": {
+        "camp_dps": 54.73,
+        "raw_dps": 77.72,
+        "cc": 0.0,
+        "sustain": 117.9,
+        "hp": 786.0,
+        "armor": 31.0,
+        "mr": 35.0,
+        "ehp_phys": 1029.66
+      },
+      "lv6": {
+        "damage_carry": 761.7,
+        "damage_mage": 774.8,
+        "raw_phys": 291.92,
+        "raw_mag": 769.72,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 164.65,
+        "hp": 1098.0,
+        "armor": 43.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1901.58,
+        "ehp_phys": 2814.9
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 78.2,
+      "jg_aoe_dps": 149.4,
+      "jg_clear_speed": 4.712,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1441.5,
+      "level_sensitivity": 0.792,
+      "eff_cc6": 2.25,
+      "low_econ_utility": 569.6
+    },
+    "Gangplank": {
+      "calc_key": "Gangplank",
+      "lv3": {
+        "camp_dps": 61.23,
+        "raw_dps": 83.85,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 798.0,
+        "armor": 38.0,
+        "mr": 35.0,
+        "ehp_phys": 1101.24
+      },
+      "lv6": {
+        "damage_carry": 1054.4,
+        "damage_mage": 1080.8,
+        "raw_phys": 863.07,
+        "raw_mag": 480.06,
+        "raw_true": 108.8,
+        "cc": 0.0,
+        "sustain_supp": 1.0,
+        "hp": 1080.0,
+        "armor": 50.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2251.77,
+        "ehp_phys": 2803.6
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 84.7,
+      "jg_aoe_dps": 139.1,
+      "jg_clear_speed": 4.7021,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1156.2,
+      "level_sensitivity": 0.6407,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 1.0
+    },
+    "Garen": {
+      "calc_key": "Garen",
+      "lv3": {
+        "camp_dps": 70.67,
+        "raw_dps": 100.35,
+        "cc": 0.0,
+        "sustain": 65.0,
+        "hp": 835.0,
+        "armor": 44.0,
+        "mr": 34.0,
+        "ehp_phys": 1202.4
+      },
+      "lv6": {
+        "damage_carry": 934.0,
+        "damage_mage": 960.2,
+        "raw_phys": 1077.02,
+        "raw_mag": 0.0,
+        "raw_true": 125.0,
+        "cc": 0.0,
+        "sustain_supp": 130.25,
+        "hp": 1077.0,
+        "armor": 55.0,
+        "mr": 38.0
+      },
+      "lv11": {
+        "raw_total": 1730.76,
+        "ehp_phys": 2712.5
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 94.2,
+      "jg_aoe_dps": 151.8,
+      "jg_clear_speed": 4.7967,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1354.9,
+      "level_sensitivity": 0.5324,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 400.2
+    },
+    "Gnar": {
+      "calc_key": "Gnar",
+      "lv3": {
+        "camp_dps": 66.49,
+        "raw_dps": 94.41,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 657.0,
+        "armor": 37.0,
+        "mr": 32.0,
+        "ehp_phys": 900.09
+      },
+      "lv6": {
+        "damage_carry": 780.5,
+        "damage_mage": 800.1,
+        "raw_phys": 934.37,
+        "raw_mag": 190.96,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 852.0,
+        "armor": 47.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 2141.7,
+        "ehp_phys": 2022.12
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 90.0,
+      "jg_aoe_dps": 192.7,
+      "jg_clear_speed": 4.9215,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 955.1,
+      "level_sensitivity": 0.7589,
+      "eff_cc6": 3.0,
+      "low_econ_utility": 540.0
+    },
+    "Gragas": {
+      "calc_key": "Gragas",
+      "lv3": {
+        "camp_dps": 58.42,
+        "raw_dps": 82.95,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 810.0,
+        "armor": 45.0,
+        "mr": 35.0,
+        "ehp_phys": 1174.5
+      },
+      "lv6": {
+        "damage_carry": 837.4,
+        "damage_mage": 852.3,
+        "raw_phys": 311.97,
+        "raw_mag": 851.34,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1094.0,
+        "armor": 58.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2116.7,
+        "ehp_phys": 3001.18
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 81.9,
+      "jg_aoe_dps": 176.2,
+      "jg_clear_speed": 4.8309,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1409.5,
+      "level_sensitivity": 0.7779,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Graves": {
+      "calc_key": "Graves",
+      "lv3": {
+        "camp_dps": 45.82,
+        "raw_dps": 65.06,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 781.0,
+        "armor": 40.0,
+        "mr": 35.0,
+        "ehp_phys": 1093.4
+      },
+      "lv6": {
+        "damage_carry": 803.5,
+        "damage_mage": 831.2,
+        "raw_phys": 1101.45,
+        "raw_mag": 60.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1044.0,
+        "armor": 51.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2041.82,
+        "ehp_phys": 2690.15
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 69.3,
+      "jg_aoe_dps": 134.3,
+      "jg_clear_speed": 4.6007,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1148.4,
+      "level_sensitivity": 0.7322,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Gwen": {
+      "calc_key": "Gwen",
+      "lv3": {
+        "camp_dps": 60.7,
+        "raw_dps": 81.21,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 790.0,
+        "armor": 46.0,
+        "mr": 35.0,
+        "ehp_phys": 1153.4
+      },
+      "lv6": {
+        "damage_carry": 1085.3,
+        "damage_mage": 1095.2,
+        "raw_phys": 375.0,
+        "raw_mag": 776.44,
+        "raw_true": 263.7,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1074.0,
+        "armor": 58.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2476.73,
+        "ehp_phys": 2964.78
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 84.2,
+      "jg_aoe_dps": 138.3,
+      "jg_clear_speed": 4.6965,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1388.4,
+      "level_sensitivity": 0.7487,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Hecarim": {
+      "calc_key": "Hecarim",
+      "lv3": {
+        "camp_dps": 62.37,
+        "raw_dps": 88.56,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 781.0,
+        "armor": 40.0,
+        "mr": 35.0,
+        "ehp_phys": 1093.4
+      },
+      "lv6": {
+        "damage_carry": 938.3,
+        "damage_mage": 968.0,
+        "raw_phys": 1095.94,
+        "raw_mag": 250.04,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1044.0,
+        "armor": 54.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2006.45,
+        "ehp_phys": 2799.0
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 85.9,
+      "jg_aoe_dps": 162.4,
+      "jg_clear_speed": 4.7984,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1328.4,
+      "level_sensitivity": 0.6158,
+      "eff_cc6": 1.75,
+      "low_econ_utility": 315.0
+    },
+    "Heimerdinger": {
+      "calc_key": "Heimerdinger",
+      "lv3": {
+        "camp_dps": 43.76,
+        "raw_dps": 62.15,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 713.0,
+        "armor": 25.0,
+        "mr": 32.0,
+        "ehp_phys": 891.25
+      },
+      "lv6": {
+        "damage_carry": 543.7,
+        "damage_mage": 557.5,
+        "raw_phys": 401.93,
+        "raw_mag": 364.98,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 973.0,
+        "armor": 36.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1047.03,
+        "ehp_phys": 2307.24
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 67.3,
+      "jg_aoe_dps": 130.8,
+      "jg_clear_speed": 4.5732,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 946.2,
+      "level_sensitivity": 0.5544,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 270.0
+    },
+    "Hwei": {
+      "calc_key": "Hwei",
+      "lv3": {
+        "camp_dps": 38.66,
+        "raw_dps": 54.9,
+        "cc": 1.0,
+        "sustain": 0.0,
+        "hp": 741.0,
+        "armor": 28.0,
+        "mr": 32.0,
+        "ehp_phys": 948.48
+      },
+      "lv6": {
+        "damage_carry": 696.1,
+        "damage_mage": 710.7,
+        "raw_phys": 401.93,
+        "raw_mag": 575.12,
+        "raw_true": 0.0,
+        "cc": 1.0,
+        "sustain_supp": 0.0,
+        "hp": 1011.0,
+        "armor": 40.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1499.6,
+        "ehp_phys": 2488.32
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 62.2,
+      "jg_aoe_dps": 122.1,
+      "jg_clear_speed": 4.5014,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1183.5,
+      "level_sensitivity": 0.6464,
+      "eff_cc6": 2.5,
+      "low_econ_utility": 450.0
+    },
+    "Illaoi": {
+      "calc_key": "Illaoi",
+      "lv3": {
+        "camp_dps": 41.84,
+        "raw_dps": 59.41,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 826.0,
+        "armor": 42.0,
+        "mr": 35.0,
+        "ehp_phys": 1172.92
+      },
+      "lv6": {
+        "damage_carry": 628.6,
+        "damage_mage": 649.3,
+        "raw_phys": 912.95,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1110.0,
+        "armor": 55.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1335.08,
+        "ehp_phys": 2980.35
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 65.3,
+      "jg_aoe_dps": 112.9,
+      "jg_clear_speed": 4.4743,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1227.9,
+      "level_sensitivity": 0.5973,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Irelia": {
+      "calc_key": "Irelia",
+      "lv3": {
+        "camp_dps": 78.1,
+        "raw_dps": 110.9,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 800.0,
+        "armor": 43.0,
+        "mr": 33.0,
+        "ehp_phys": 1144.0
+      },
+      "lv6": {
+        "damage_carry": 1094.3,
+        "damage_mage": 1125.5,
+        "raw_phys": 1036.42,
+        "raw_mag": 519.96,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1084.0,
+        "armor": 55.0,
+        "mr": 38.0
+      },
+      "lv11": {
+        "raw_total": 2435.55,
+        "ehp_phys": 2901.03
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 101.6,
+      "jg_aoe_dps": 189.2,
+      "jg_clear_speed": 4.9558,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1199.0,
+      "level_sensitivity": 0.6457,
+      "eff_cc6": 0.75,
+      "low_econ_utility": 135.0
+    },
+    "Ivern": {
+      "calc_key": "Ivern",
+      "lv3": {
+        "camp_dps": 47.04,
+        "raw_dps": 66.8,
+        "cc": 1.6,
+        "sustain": 150.0,
+        "hp": 776.0,
+        "armor": 34.0,
+        "mr": 32.0,
+        "ehp_phys": 1039.84
+      },
+      "lv6": {
+        "damage_carry": 892.1,
+        "damage_mage": 915.7,
+        "raw_phys": 722.01,
+        "raw_mag": 539.98,
+        "raw_true": 0.0,
+        "cc": 1.8,
+        "sustain_supp": 150.0,
+        "hp": 1021.0,
+        "armor": 46.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1987.08,
+        "ehp_phys": 2518.32
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 1.0,
+        "grove_clear": 1.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 185.0,
+      "jg_aoe_dps": 290.0,
+      "jg_clear_speed": 5.4521,
+      "jg_monster_mod": 0.55,
+      "jg_clear_sustain": 1400.0,
+      "level_sensitivity": 0.632,
+      "eff_cc6": 2.0,
+      "low_econ_utility": 510.0
+    },
+    "Janna": {
+      "calc_key": "Janna",
+      "lv3": {
+        "camp_dps": 35.14,
+        "raw_dps": 49.9,
+        "cc": 0.0,
+        "sustain": 160.0,
+        "hp": 703.0,
+        "armor": 35.0,
+        "mr": 32.0,
+        "ehp_phys": 949.05
+      },
+      "lv6": {
+        "damage_carry": 411.0,
+        "damage_mage": 422.1,
+        "raw_phys": 341.95,
+        "raw_mag": 239.96,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 160.0,
+        "hp": 926.0,
+        "armor": 46.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 997.95,
+        "ehp_phys": 2271.2
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 58.6,
+      "jg_aoe_dps": 103.8,
+      "jg_clear_speed": 4.3817,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1244.1,
+      "level_sensitivity": 0.6974,
+      "eff_cc6": 1.25,
+      "low_econ_utility": 385.0
+    },
+    "Jarvan IV": {
+      "calc_key": "JarvanIV",
+      "lv3": {
+        "camp_dps": 62.47,
+        "raw_dps": 88.71,
+        "cc": 0.0,
+        "sustain": 180.0,
+        "hp": 793.0,
+        "armor": 43.0,
+        "mr": 35.0,
+        "ehp_phys": 1133.99
+      },
+      "lv6": {
+        "damage_carry": 850.1,
+        "damage_mage": 872.1,
+        "raw_phys": 1129.76,
+        "raw_mag": 79.94,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 120.18,
+        "hp": 1051.0,
+        "armor": 54.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2003.78,
+        "ehp_phys": 2733.28
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 86.0,
+      "jg_aoe_dps": 162.6,
+      "jg_clear_speed": 4.7996,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1459.0,
+      "level_sensitivity": 0.6726,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 120.2
+    },
+    "Jax": {
+      "calc_key": "Jax",
+      "lv3": {
+        "camp_dps": 55.98,
+        "raw_dps": 79.49,
+        "cc": 1.0,
+        "sustain": 0.0,
+        "hp": 802.0,
+        "armor": 42.0,
+        "mr": 35.0,
+        "ehp_phys": 1138.84
+      },
+      "lv6": {
+        "damage_carry": 815.8,
+        "damage_mage": 839.4,
+        "raw_phys": 714.97,
+        "raw_mag": 438.06,
+        "raw_true": 0.0,
+        "cc": 1.0,
+        "sustain_supp": 0.0,
+        "hp": 1057.0,
+        "armor": 53.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1777.42,
+        "ehp_phys": 2688.42
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 79.5,
+      "jg_aoe_dps": 132.0,
+      "jg_clear_speed": 4.6454,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1193.8,
+      "level_sensitivity": 0.602,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Jayce": {
+      "calc_key": "Jayce",
+      "lv3": {
+        "camp_dps": 50.79,
+        "raw_dps": 72.12,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 751.0,
+        "armor": 29.0,
+        "mr": 32.0,
+        "ehp_phys": 968.79
+      },
+      "lv6": {
+        "damage_carry": 827.4,
+        "damage_mage": 856.0,
+        "raw_phys": 1136.47,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.5,
+        "hp": 1021.0,
+        "armor": 42.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1562.98,
+        "ehp_phys": 2566.36
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 74.3,
+      "jg_aoe_dps": 142.7,
+      "jg_clear_speed": 4.6643,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1183.8,
+      "level_sensitivity": 0.5727,
+      "eff_cc6": 0.5,
+      "low_econ_utility": 90.5
+    },
+    "Jhin": {
+      "calc_key": "Jhin",
+      "lv3": {
+        "camp_dps": 51.5,
+        "raw_dps": 73.13,
+        "cc": 1.25,
+        "sustain": 0.0,
+        "hp": 813.0,
+        "armor": 31.0,
+        "mr": 35.0,
+        "ehp_phys": 1065.03
+      },
+      "lv6": {
+        "damage_carry": 1254.3,
+        "damage_mage": 1324.6,
+        "raw_phys": 1664.03,
+        "raw_mag": 113.54,
+        "raw_true": 0.0,
+        "cc": 1.25,
+        "sustain_supp": 0.0,
+        "hp": 1078.0,
+        "armor": 43.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2880.45,
+        "ehp_phys": 2630.1
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 75.0,
+      "jg_aoe_dps": 144.0,
+      "jg_clear_speed": 4.6731,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1300.0,
+      "level_sensitivity": 0.6633,
+      "eff_cc6": 2.25,
+      "low_econ_utility": 405.0
+    },
+    "Jinx": {
+      "calc_key": "Jinx",
+      "lv3": {
+        "camp_dps": 40.48,
+        "raw_dps": 57.48,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 785.0,
+        "armor": 32.0,
+        "mr": 35.0,
+        "ehp_phys": 1036.2
+      },
+      "lv6": {
+        "damage_carry": 690.5,
+        "damage_mage": 714.2,
+        "raw_phys": 904.84,
+        "raw_mag": 90.02,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1045.0,
+        "armor": 43.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1826.35,
+        "ehp_phys": 2528.13
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 64.0,
+      "jg_aoe_dps": 111.0,
+      "jg_clear_speed": 4.4562,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1271.2,
+      "level_sensitivity": 0.7638,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 270.0
+    },
+    "K'Sante": {
+      "calc_key": "KSante",
+      "lv3": {
+        "camp_dps": 47.8,
+        "raw_dps": 67.87,
+        "cc": 0.0,
+        "sustain": 140.0,
+        "hp": 802.0,
+        "armor": 44.0,
+        "mr": 33.0,
+        "ehp_phys": 1154.88
+      },
+      "lv6": {
+        "damage_carry": 592.6,
+        "damage_mage": 611.0,
+        "raw_phys": 861.54,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 140.0,
+        "hp": 1099.0,
+        "armor": 57.0,
+        "mr": 38.0
+      },
+      "lv11": {
+        "raw_total": 1289.92,
+        "ehp_phys": 3053.96
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 71.3,
+      "jg_aoe_dps": 137.7,
+      "jg_clear_speed": 4.6265,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1759.9,
+      "level_sensitivity": 0.6336,
+      "eff_cc6": 3.05,
+      "low_econ_utility": 689.0
+    },
+    "Kai'Sa": {
+      "calc_key": "Kaisa",
+      "lv3": {
+        "camp_dps": 45.77,
+        "raw_dps": 65.0,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 790.0,
+        "armor": 31.0,
+        "mr": 35.0,
+        "ehp_phys": 1034.9
+      },
+      "lv6": {
+        "damage_carry": 669.9,
+        "damage_mage": 689.8,
+        "raw_phys": 640.46,
+        "raw_mag": 311.36,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 324.2,
+        "hp": 1043.0,
+        "armor": 42.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1538.12,
+        "ehp_phys": 2486.7
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 69.3,
+      "jg_aoe_dps": 102.2,
+      "jg_clear_speed": 4.4436,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1269.9,
+      "level_sensitivity": 0.6475,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 324.2
+    },
+    "Kalista": {
+      "calc_key": "Kalista",
+      "lv3": {
+        "camp_dps": 46.86,
+        "raw_dps": 66.54,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 728.0,
+        "armor": 32.0,
+        "mr": 35.0,
+        "ehp_phys": 960.96
+      },
+      "lv6": {
+        "damage_carry": 558.6,
+        "damage_mage": 578.6,
+        "raw_phys": 809.98,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 1.0,
+        "sustain_supp": 0.0,
+        "hp": 1010.0,
+        "armor": 45.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1240.23,
+        "ehp_phys": 2652.0
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 70.4,
+      "jg_aoe_dps": 119.7,
+      "jg_clear_speed": 4.5384,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1016.0,
+      "level_sensitivity": 0.671,
+      "eff_cc6": 2.0,
+      "low_econ_utility": 360.0
+    },
+    "Karma": {
+      "calc_key": "Karma",
+      "lv3": {
+        "camp_dps": 36.24,
+        "raw_dps": 51.46,
+        "cc": 1.6,
+        "sustain": 160.0,
+        "hp": 791.0,
+        "armor": 35.0,
+        "mr": 32.0,
+        "ehp_phys": 1067.85
+      },
+      "lv6": {
+        "damage_carry": 544.4,
+        "damage_mage": 557.7,
+        "raw_phys": 365.98,
+        "raw_mag": 399.98,
+        "raw_true": 0.0,
+        "cc": 1.6,
+        "sustain_supp": 160.0,
+        "hp": 1061.0,
+        "armor": 48.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1149.97,
+        "ehp_phys": 2727.92
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 59.7,
+      "jg_aoe_dps": 105.3,
+      "jg_clear_speed": 4.3975,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1362.9,
+      "level_sensitivity": 0.6193,
+      "eff_cc6": 2.0,
+      "low_econ_utility": 520.0
+    },
+    "Karthus": {
+      "calc_key": "Karthus",
+      "lv3": {
+        "camp_dps": 61.27,
+        "raw_dps": 87.01,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 782.0,
+        "armor": 28.0,
+        "mr": 32.0,
+        "ehp_phys": 1000.96
+      },
+      "lv6": {
+        "damage_carry": 1090.9,
+        "damage_mage": 1111.3,
+        "raw_phys": 354.04,
+        "raw_mag": 1110.54,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.25,
+        "hp": 1054.0,
+        "armor": 40.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 2078.97,
+        "ehp_phys": 2567.7
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 84.8,
+      "jg_aoe_dps": 139.1,
+      "jg_clear_speed": 4.7025,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1056.0,
+      "level_sensitivity": 0.5798,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.2
+    },
+    "Kassadin": {
+      "calc_key": "Kassadin",
+      "lv3": {
+        "camp_dps": 58.69,
+        "raw_dps": 83.34,
+        "cc": 0.0,
+        "sustain": 240.0,
+        "hp": 813.0,
+        "armor": 27.0,
+        "mr": 32.0,
+        "ehp_phys": 1032.51
+      },
+      "lv6": {
+        "damage_carry": 693.0,
+        "damage_mage": 709.6,
+        "raw_phys": 296.06,
+        "raw_mag": 665.28,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 280.0,
+        "hp": 1092.0,
+        "armor": 37.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1552.62,
+        "ehp_phys": 2555.28
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 82.2,
+      "jg_aoe_dps": 135.6,
+      "jg_clear_speed": 4.675,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1447.5,
+      "level_sensitivity": 0.6616,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 280.0
+    },
+    "Katarina": {
+      "calc_key": "Katarina",
+      "lv3": {
+        "camp_dps": 42.58,
+        "raw_dps": 60.47,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 831.0,
+        "armor": 39.0,
+        "mr": 35.0,
+        "ehp_phys": 1155.09
+      },
+      "lv6": {
+        "damage_carry": 782.4,
+        "damage_mage": 800.1,
+        "raw_phys": 425.95,
+        "raw_mag": 669.34,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1099.0,
+        "armor": 51.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1800.95,
+        "ehp_phys": 2802.6
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 66.1,
+      "jg_aoe_dps": 113.9,
+      "jg_clear_speed": 4.4841,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1210.1,
+      "level_sensitivity": 0.6665,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Kayle": {
+      "calc_key": "Kayle",
+      "lv3": {
+        "camp_dps": 35.57,
+        "raw_dps": 50.5,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 806.0,
+        "armor": 32.0,
+        "mr": 24.0,
+        "ehp_phys": 1063.92
+      },
+      "lv6": {
+        "damage_carry": 547.5,
+        "damage_mage": 560.8,
+        "raw_phys": 300.03,
+        "raw_mag": 464.94,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1033.0,
+        "armor": 43.0,
+        "mr": 27.0
+      },
+      "lv11": {
+        "raw_total": 1471.62,
+        "ehp_phys": 2407.51
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 59.1,
+      "jg_aoe_dps": 104.4,
+      "jg_clear_speed": 4.3879,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1118.9,
+      "level_sensitivity": 0.7768,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Kayn": {
+      "calc_key": "Kayn",
+      "lv3": {
+        "camp_dps": 57.81,
+        "raw_dps": 82.1,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 807.0,
+        "armor": 45.0,
+        "mr": 35.0,
+        "ehp_phys": 1170.15
+      },
+      "lv6": {
+        "damage_carry": 869.7,
+        "damage_mage": 900.7,
+        "raw_phys": 1261.03,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1062.0,
+        "armor": 56.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1884.05,
+        "ehp_phys": 2759.43
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 81.3,
+      "jg_aoe_dps": 154.7,
+      "jg_clear_speed": 4.7478,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1405.1,
+      "level_sensitivity": 0.5798,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Kennen": {
+      "calc_key": "Kennen",
+      "lv3": {
+        "camp_dps": 62.68,
+        "raw_dps": 89.0,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 725.0,
+        "armor": 36.0,
+        "mr": 32.0,
+        "ehp_phys": 986.0
+      },
+      "lv6": {
+        "damage_carry": 1023.1,
+        "damage_mage": 1044.6,
+        "raw_phys": 440.95,
+        "raw_mag": 985.04,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 967.0,
+        "armor": 49.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 2317.97,
+        "ehp_phys": 2476.8
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 86.2,
+      "jg_aoe_dps": 141.0,
+      "jg_clear_speed": 4.7172,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1041.0,
+      "level_sensitivity": 0.6723,
+      "eff_cc6": 1.25,
+      "low_econ_utility": 225.0
+    },
+    "Kha'Zix": {
+      "calc_key": "Khazix",
+      "lv3": {
+        "camp_dps": 87.11,
+        "raw_dps": 123.7,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 789.0,
+        "armor": 38.0,
+        "mr": 35.0,
+        "ehp_phys": 1088.82
+      },
+      "lv6": {
+        "damage_carry": 998.8,
+        "damage_mage": 1029.7,
+        "raw_phys": 1117.97,
+        "raw_mag": 312.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1034.0,
+        "armor": 49.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2174.02,
+        "ehp_phys": 2555.28
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 110.6,
+      "jg_aoe_dps": 204.5,
+      "jg_clear_speed": 5.036,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1143.8,
+      "level_sensitivity": 0.5894,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Kindred": {
+      "calc_key": "Kindred",
+      "lv3": {
+        "camp_dps": 45.81,
+        "raw_dps": 65.06,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 748.0,
+        "armor": 36.0,
+        "mr": 35.0,
+        "ehp_phys": 1017.28
+      },
+      "lv6": {
+        "damage_carry": 528.8,
+        "damage_mage": 544.4,
+        "raw_phys": 638.01,
+        "raw_mag": 122.78,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1006.0,
+        "armor": 48.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1053.33,
+        "ehp_phys": 2563.6
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.5,
+        "eff_monster_mult": 1.225,
+        "bonus_monster_flat": 37.5,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 85.9,
+      "jg_aoe_dps": 162.4,
+      "jg_clear_speed": 4.7985,
+      "jg_monster_mod": 0.2654,
+      "jg_clear_sustain": 1252.3,
+      "level_sensitivity": 0.5532,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Kled": {
+      "calc_key": "Kled",
+      "lv3": {
+        "camp_dps": 45.29,
+        "raw_dps": 64.31,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 534.0,
+        "armor": 43.0,
+        "mr": 31.0,
+        "ehp_phys": 763.62
+      },
+      "lv6": {
+        "damage_carry": 677.4,
+        "damage_mage": 694.7,
+        "raw_phys": 851.75,
+        "raw_mag": 127.26,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 742.0,
+        "armor": 56.0,
+        "mr": 36.0
+      },
+      "lv11": {
+        "raw_total": 1929.38,
+        "ehp_phys": 2076.07
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 45.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 76.3,
+      "jg_aoe_dps": 109.2,
+      "jg_clear_speed": 4.5228,
+      "jg_monster_mod": 0.075,
+      "jg_clear_sustain": 998.6,
+      "level_sensitivity": 0.8821,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Kog'Maw": {
+      "calc_key": "KogMaw",
+      "lv3": {
+        "camp_dps": 60.76,
+        "raw_dps": 86.28,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 781.0,
+        "armor": 31.0,
+        "mr": 35.0,
+        "ehp_phys": 1023.11
+      },
+      "lv6": {
+        "damage_carry": 772.0,
+        "damage_mage": 780.8,
+        "raw_phys": 435.27,
+        "raw_mag": 622.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.64,
+        "hp": 1026.0,
+        "armor": 42.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2010.02,
+        "ehp_phys": 2451.52
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 84.3,
+      "jg_aoe_dps": 138.4,
+      "jg_clear_speed": 4.6971,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1078.1,
+      "level_sensitivity": 0.7918,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.6
+    },
+    "LeBlanc": {
+      "calc_key": "Leblanc",
+      "lv3": {
+        "camp_dps": 85.63,
+        "raw_dps": 121.6,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 757.0,
+        "armor": 28.0,
+        "mr": 32.0,
+        "ehp_phys": 968.96
+      },
+      "lv6": {
+        "damage_carry": 903.5,
+        "damage_mage": 922.4,
+        "raw_phys": 384.03,
+        "raw_mag": 875.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1025.0,
+        "armor": 39.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1838.97,
+        "ehp_phys": 2458.14
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 109.1,
+      "jg_aoe_dps": 172.0,
+      "jg_clear_speed": 4.9303,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1024.0,
+      "level_sensitivity": 0.593,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 270.0
+    },
+    "Lee Sin": {
+      "calc_key": "LeeSin",
+      "lv3": {
+        "camp_dps": 54.35,
+        "raw_dps": 77.18,
+        "cc": 0.0,
+        "sustain": 120.0,
+        "hp": 804.0,
+        "armor": 43.0,
+        "mr": 35.0,
+        "ehp_phys": 1149.72
+      },
+      "lv6": {
+        "damage_carry": 697.2,
+        "damage_mage": 721.0,
+        "raw_phys": 897.8,
+        "raw_mag": 106.12,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 240.0,
+        "hp": 1072.0,
+        "armor": 54.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1961.47,
+        "ehp_phys": 2787.75
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 77.9,
+      "jg_aoe_dps": 129.8,
+      "jg_clear_speed": 4.6271,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1384.7,
+      "level_sensitivity": 0.8212,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 420.0
+    },
+    "Leona": {
+      "calc_key": "Leona",
+      "lv3": {
+        "camp_dps": 39.59,
+        "raw_dps": 56.22,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 795.0,
+        "armor": 50.0,
+        "mr": 35.0,
+        "ehp_phys": 1192.5
+      },
+      "lv6": {
+        "damage_carry": 620.6,
+        "damage_mage": 636.0,
+        "raw_phys": 287.95,
+        "raw_mag": 573.72,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1045.0,
+        "armor": 62.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1289.47,
+        "ehp_phys": 2834.2
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 63.1,
+      "jg_aoe_dps": 123.7,
+      "jg_clear_speed": 4.5149,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1247.5,
+      "level_sensitivity": 0.5853,
+      "eff_cc6": 3.25,
+      "low_econ_utility": 585.0
+    },
+    "Lillia": {
+      "calc_key": "Lillia",
+      "lv3": {
+        "camp_dps": 63.26,
+        "raw_dps": 86.9,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 760.0,
+        "armor": 29.0,
+        "mr": 34.0,
+        "ehp_phys": 980.4
+      },
+      "lv6": {
+        "damage_carry": 784.3,
+        "damage_mage": 800.6,
+        "raw_phys": 438.04,
+        "raw_mag": 510.02,
+        "raw_true": 110.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1020.0,
+        "armor": 40.0,
+        "mr": 38.0
+      },
+      "lv11": {
+        "raw_total": 1486.0,
+        "ehp_phys": 2456.86
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 86.8,
+      "jg_aoe_dps": 186.1,
+      "jg_clear_speed": 4.8863,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1215.4,
+      "level_sensitivity": 0.5625,
+      "eff_cc6": 2.0,
+      "low_econ_utility": 360.0
+    },
+    "Lissandra": {
+      "calc_key": "Lissandra",
+      "lv3": {
+        "camp_dps": 44.93,
+        "raw_dps": 63.8,
+        "cc": 1.25,
+        "sustain": 0.0,
+        "hp": 782.0,
+        "armor": 28.0,
+        "mr": 32.0,
+        "ehp_phys": 1000.96
+      },
+      "lv6": {
+        "damage_carry": 703.8,
+        "damage_mage": 719.9,
+        "raw_phys": 395.96,
+        "raw_mag": 589.96,
+        "raw_true": 0.0,
+        "cc": 1.25,
+        "sustain_supp": 0.0,
+        "hp": 1054.0,
+        "armor": 39.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1594.12,
+        "ehp_phys": 2520.15
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 68.4,
+      "jg_aoe_dps": 148.5,
+      "jg_clear_speed": 4.6583,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1056.0,
+      "level_sensitivity": 0.6685,
+      "eff_cc6": 3.15,
+      "low_econ_utility": 567.0
+    },
+    "Locke": {
+      "calc_key": "Locke",
+      "lv3": {
+        "camp_dps": 51.65,
+        "raw_dps": 73.34,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 781.0,
+        "armor": 38.0,
+        "mr": 35.0,
+        "ehp_phys": 1077.78
+      },
+      "lv6": {
+        "damage_carry": 647.1,
+        "damage_mage": 662.8,
+        "raw_phys": 419.99,
+        "raw_mag": 489.72,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1051.0,
+        "armor": 49.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1504.2,
+        "ehp_phys": 2663.44
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 75.1,
+      "jg_aoe_dps": 108.0,
+      "jg_clear_speed": 4.5103,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1132.8,
+      "level_sensitivity": 0.6772,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Lucian": {
+      "calc_key": "Lucian",
+      "lv3": {
+        "camp_dps": 61.06,
+        "raw_dps": 86.7,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 788.0,
+        "armor": 34.0,
+        "mr": 35.0,
+        "ehp_phys": 1055.92
+      },
+      "lv6": {
+        "damage_carry": 1189.2,
+        "damage_mage": 1230.6,
+        "raw_phys": 1645.06,
+        "raw_mag": 75.04,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1036.0,
+        "armor": 45.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2585.78,
+        "ehp_phys": 2504.7
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 84.6,
+      "jg_aoe_dps": 160.2,
+      "jg_clear_speed": 4.7841,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1110.9,
+      "level_sensitivity": 0.5853,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Lulu": {
+      "calc_key": "Lulu",
+      "lv3": {
+        "camp_dps": 49.72,
+        "raw_dps": 70.6,
+        "cc": 0.0,
+        "sustain": 140.0,
+        "hp": 701.0,
+        "armor": 33.0,
+        "mr": 32.0,
+        "ehp_phys": 932.33
+      },
+      "lv6": {
+        "damage_carry": 673.8,
+        "damage_mage": 688.7,
+        "raw_phys": 341.95,
+        "raw_mag": 600.04,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 140.0,
+        "hp": 928.0,
+        "armor": 44.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1484.95,
+        "ehp_phys": 2277.52
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 73.2,
+      "jg_aoe_dps": 123.5,
+      "jg_clear_speed": 4.5732,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1197.3,
+      "level_sensitivity": 0.6404,
+      "eff_cc6": 3.0,
+      "low_econ_utility": 680.0
+    },
+    "Lux": {
+      "calc_key": "Lux",
+      "lv3": {
+        "camp_dps": 46.34,
+        "raw_dps": 65.8,
+        "cc": 0.0,
+        "sustain": 80.0,
+        "hp": 726.0,
+        "armor": 29.0,
+        "mr": 32.0,
+        "ehp_phys": 936.54
+      },
+      "lv6": {
+        "damage_carry": 777.2,
+        "damage_mage": 794.6,
+        "raw_phys": 401.93,
+        "raw_mag": 685.02,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 160.0,
+        "hp": 971.0,
+        "armor": 42.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1545.95,
+        "ehp_phys": 2419.83
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 69.8,
+      "jg_aoe_dps": 135.2,
+      "jg_clear_speed": 4.6076,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1111.5,
+      "level_sensitivity": 0.5886,
+      "eff_cc6": 2.0,
+      "low_econ_utility": 520.0
+    },
+    "Malphite": {
+      "calc_key": "Malphite",
+      "lv3": {
+        "camp_dps": 56.62,
+        "raw_dps": 80.4,
+        "cc": 0.0,
+        "sustain": 81.8,
+        "hp": 818.0,
+        "armor": 47.0,
+        "mr": 31.0,
+        "ehp_phys": 1202.46
+      },
+      "lv6": {
+        "damage_carry": 826.9,
+        "damage_mage": 848.0,
+        "raw_phys": 614.45,
+        "raw_mag": 552.44,
+        "raw_true": 0.0,
+        "cc": 1.5,
+        "sustain_supp": 215.2,
+        "hp": 1076.0,
+        "armor": 60.0,
+        "mr": 36.0
+      },
+      "lv11": {
+        "raw_total": 1697.1,
+        "ehp_phys": 2887.74
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.8,
+        "eff_monster_mult": 1.36,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 100.5,
+      "jg_aoe_dps": 160.4,
+      "jg_clear_speed": 4.8554,
+      "jg_monster_mod": 0.3075,
+      "jg_clear_sustain": 1380.2,
+      "level_sensitivity": 0.5659,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 485.2
+    },
+    "Malzahar": {
+      "calc_key": "Malzahar",
+      "lv3": {
+        "camp_dps": 72.15,
+        "raw_dps": 102.45,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 729.0,
+        "armor": 25.0,
+        "mr": 32.0,
+        "ehp_phys": 911.25
+      },
+      "lv6": {
+        "damage_carry": 983.8,
+        "damage_mage": 1004.2,
+        "raw_phys": 401.93,
+        "raw_mag": 967.96,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 979.0,
+        "armor": 37.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 2026.03,
+        "ehp_phys": 2330.94
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 95.6,
+      "jg_aoe_dps": 153.8,
+      "jg_clear_speed": 4.8107,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1226.2,
+      "level_sensitivity": 0.6084,
+      "eff_cc6": 4.5,
+      "low_econ_utility": 810.0
+    },
+    "Maokai": {
+      "calc_key": "Maokai",
+      "lv3": {
+        "camp_dps": 62.19,
+        "raw_dps": 88.31,
+        "cc": 1.0,
+        "sustain": 0.0,
+        "hp": 826.0,
+        "armor": 43.0,
+        "mr": 35.0,
+        "ehp_phys": 1181.18
+      },
+      "lv6": {
+        "damage_carry": 884.2,
+        "damage_mage": 903.3,
+        "raw_phys": 539.02,
+        "raw_mag": 703.64,
+        "raw_true": 0.0,
+        "cc": 1.0,
+        "sustain_supp": 0.0,
+        "hp": 1096.0,
+        "armor": 56.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1814.03,
+        "ehp_phys": 2934.01
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 225.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 123.2,
+      "jg_aoe_dps": 191.0,
+      "jg_clear_speed": 5.0415,
+      "jg_monster_mod": 0.375,
+      "jg_clear_sustain": 1236.2,
+      "level_sensitivity": 0.5879,
+      "eff_cc6": 4.15,
+      "low_econ_utility": 747.0
+    },
+    "Master Yi": {
+      "calc_key": "MasterYi",
+      "lv3": {
+        "camp_dps": 48.49,
+        "raw_dps": 67.18,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 795.0,
+        "armor": 40.0,
+        "mr": 35.0,
+        "ehp_phys": 1113.0
+      },
+      "lv6": {
+        "damage_carry": 600.0,
+        "damage_mage": 617.9,
+        "raw_phys": 725.07,
+        "raw_mag": 0.0,
+        "raw_true": 100.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1055.0,
+        "armor": 51.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1194.33,
+        "ehp_phys": 2684.92
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 80.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 85.3,
+      "jg_aoe_dps": 139.9,
+      "jg_clear_speed": 4.7084,
+      "jg_monster_mod": 0.1333,
+      "jg_clear_sustain": 1168.0,
+      "level_sensitivity": 0.5665,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Mel": {
+      "calc_key": "Mel",
+      "lv3": {
+        "camp_dps": 42.26,
+        "raw_dps": 60.01,
+        "cc": 0.0,
+        "sustain": 80.0,
+        "hp": 776.0,
+        "armor": 29.0,
+        "mr": 32.0,
+        "ehp_phys": 1001.04
+      },
+      "lv6": {
+        "damage_carry": 610.7,
+        "damage_mage": 625.5,
+        "raw_phys": 401.93,
+        "raw_mag": 456.82,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 160.0,
+        "hp": 1021.0,
+        "armor": 42.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1515.5,
+        "ehp_phys": 2503.33
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 65.8,
+      "jg_aoe_dps": 113.4,
+      "jg_clear_speed": 4.4798,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1176.0,
+      "level_sensitivity": 0.7457,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 430.0
+    },
+    "Milio": {
+      "calc_key": "Milio",
+      "lv3": {
+        "camp_dps": 35.82,
+        "raw_dps": 50.87,
+        "cc": 0.0,
+        "sustain": 135.0,
+        "hp": 690.0,
+        "armor": 33.0,
+        "mr": 32.0,
+        "ehp_phys": 917.7
+      },
+      "lv6": {
+        "damage_carry": 430.2,
+        "damage_mage": 441.8,
+        "raw_phys": 365.98,
+        "raw_mag": 243.46,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 181.0,
+        "hp": 908.0,
+        "armor": 44.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 919.0,
+        "ehp_phys": 2211.12
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 59.3,
+      "jg_aoe_dps": 104.8,
+      "jg_clear_speed": 4.3916,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1175.2,
+      "level_sensitivity": 0.5995,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 361.0
+    },
+    "Miss Fortune": {
+      "calc_key": "MissFortune",
+      "lv3": {
+        "camp_dps": 45.48,
+        "raw_dps": 64.58,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 772.0,
+        "armor": 31.0,
+        "mr": 35.0,
+        "ehp_phys": 1011.32
+      },
+      "lv6": {
+        "damage_carry": 1135.2,
+        "damage_mage": 1174.7,
+        "raw_phys": 1572.08,
+        "raw_mag": 70.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1020.0,
+        "armor": 41.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2619.97,
+        "ehp_phys": 2403.2
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 69.0,
+      "jg_aoe_dps": 117.8,
+      "jg_clear_speed": 4.5212,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1066.3,
+      "level_sensitivity": 0.6333,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Mordekaiser": {
+      "calc_key": "Mordekaiser",
+      "lv3": {
+        "camp_dps": 55.27,
+        "raw_dps": 78.49,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 798.0,
+        "armor": 43.0,
+        "mr": 35.0,
+        "ehp_phys": 1141.14
+      },
+      "lv6": {
+        "damage_carry": 692.7,
+        "damage_mage": 703.8,
+        "raw_phys": 384.95,
+        "raw_mag": 588.98,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1056.0,
+        "armor": 54.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1542.53,
+        "ehp_phys": 2710.92
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 78.8,
+      "jg_aoe_dps": 131.0,
+      "jg_clear_speed": 4.6375,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1376.1,
+      "level_sensitivity": 0.6254,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Morgana": {
+      "calc_key": "Morgana",
+      "lv3": {
+        "camp_dps": 46.23,
+        "raw_dps": 65.65,
+        "cc": 2.0,
+        "sustain": 100.0,
+        "hp": 783.0,
+        "armor": 31.0,
+        "mr": 32.0,
+        "ehp_phys": 1025.73
+      },
+      "lv6": {
+        "damage_carry": 851.7,
+        "damage_mage": 870.4,
+        "raw_phys": 419.99,
+        "raw_mag": 770.0,
+        "raw_true": 0.0,
+        "cc": 4.0,
+        "sustain_supp": 200.0,
+        "hp": 1041.0,
+        "armor": 42.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1812.03,
+        "ehp_phys": 2499.66
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.7,
+        "eff_monster_mult": 1.315,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 84.3,
+      "jg_aoe_dps": 138.5,
+      "jg_clear_speed": 4.6975,
+      "jg_monster_mod": 0.2738,
+      "jg_clear_sustain": 1410.7,
+      "level_sensitivity": 0.6069,
+      "eff_cc6": 5.0,
+      "low_econ_utility": 1100.0
+    },
+    "Naafiri": {
+      "calc_key": "Naafiri",
+      "lv3": {
+        "camp_dps": 47.09,
+        "raw_dps": 66.87,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 765.0,
+        "armor": 34.0,
+        "mr": 35.0,
+        "ehp_phys": 1025.1
+      },
+      "lv6": {
+        "damage_carry": 619.0,
+        "damage_mage": 641.4,
+        "raw_phys": 897.04,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 223.61,
+        "hp": 1025.0,
+        "armor": 45.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1562.4,
+        "ehp_phys": 2526.15
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 70.6,
+      "jg_aoe_dps": 136.5,
+      "jg_clear_speed": 4.6174,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1260.1,
+      "level_sensitivity": 0.7207,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 223.6
+    },
+    "Nami": {
+      "calc_key": "Nami",
+      "lv3": {
+        "camp_dps": 43.87,
+        "raw_dps": 62.3,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 690.0,
+        "armor": 37.0,
+        "mr": 32.0,
+        "ehp_phys": 945.3
+      },
+      "lv6": {
+        "damage_carry": 616.2,
+        "damage_mage": 631.0,
+        "raw_phys": 395.96,
+        "raw_mag": 469.98,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 908.0,
+        "armor": 50.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1317.0,
+        "ehp_phys": 2331.0
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 67.4,
+      "jg_aoe_dps": 131.0,
+      "jg_clear_speed": 4.5747,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1000.3,
+      "level_sensitivity": 0.6162,
+      "eff_cc6": 2.0,
+      "low_econ_utility": 360.0
+    },
+    "Nasus": {
+      "calc_key": "Nasus",
+      "lv3": {
+        "camp_dps": 50.77,
+        "raw_dps": 72.1,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 803.0,
+        "armor": 41.0,
+        "mr": 35.0,
+        "ehp_phys": 1132.23
+      },
+      "lv6": {
+        "damage_carry": 958.7,
+        "damage_mage": 969.9,
+        "raw_phys": 738.07,
+        "raw_mag": 627.48,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1061.0,
+        "armor": 53.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2401.88,
+        "ehp_phys": 2735.25
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 74.3,
+      "jg_aoe_dps": 124.9,
+      "jg_clear_speed": 4.5857,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1187.2,
+      "level_sensitivity": 0.7219,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Nautilus": {
+      "calc_key": "Nautilus",
+      "lv3": {
+        "camp_dps": 59.26,
+        "raw_dps": 84.15,
+        "cc": 0.0,
+        "sustain": 227.0,
+        "hp": 794.0,
+        "armor": 46.0,
+        "mr": 35.0,
+        "ehp_phys": 1159.24
+      },
+      "lv6": {
+        "damage_carry": 827.7,
+        "damage_mage": 850.2,
+        "raw_phys": 707.93,
+        "raw_mag": 464.94,
+        "raw_true": 0.0,
+        "cc": 1.0,
+        "sustain_supp": 266.58,
+        "hp": 1041.0,
+        "armor": 59.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1684.07,
+        "ehp_phys": 2773.68
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 125.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 103.6,
+      "jg_aoe_dps": 164.5,
+      "jg_clear_speed": 4.8829,
+      "jg_monster_mod": 0.2083,
+      "jg_clear_sustain": 1554.7,
+      "level_sensitivity": 0.5558,
+      "eff_cc6": 4.65,
+      "low_econ_utility": 1103.6
+    },
+    "Neeko": {
+      "calc_key": "Neeko",
+      "lv3": {
+        "camp_dps": 44.57,
+        "raw_dps": 63.3,
+        "cc": 0.7,
+        "sustain": 0.0,
+        "hp": 763.0,
+        "armor": 29.0,
+        "mr": 32.0,
+        "ehp_phys": 984.27
+      },
+      "lv6": {
+        "damage_carry": 663.4,
+        "damage_mage": 678.2,
+        "raw_phys": 348.07,
+        "raw_mag": 580.02,
+        "raw_true": 0.0,
+        "cc": 0.7,
+        "sustain_supp": 230.0,
+        "hp": 1021.0,
+        "armor": 42.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 2069.95,
+        "ehp_phys": 2543.41
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 35.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 73.9,
+      "jg_aoe_dps": 142.1,
+      "jg_clear_speed": 4.6596,
+      "jg_monster_mod": 0.2083,
+      "jg_clear_sustain": 1299.3,
+      "level_sensitivity": 0.9923,
+      "eff_cc6": 2.25,
+      "low_econ_utility": 635.0
+    },
+    "Nidalee": {
+      "calc_key": "Nidalee",
+      "lv3": {
+        "camp_dps": 67.52,
+        "raw_dps": 95.88,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 771.0,
+        "armor": 39.0,
+        "mr": 32.0,
+        "ehp_phys": 1071.69
+      },
+      "lv6": {
+        "damage_carry": 1000.9,
+        "damage_mage": 1023.0,
+        "raw_phys": 503.98,
+        "raw_mag": 895.02,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1041.0,
+        "armor": 52.0,
+        "mr": 36.0
+      },
+      "lv11": {
+        "raw_total": 1947.02,
+        "ehp_phys": 2756.16
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 91.0,
+      "jg_aoe_dps": 171.2,
+      "jg_clear_speed": 4.8527,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1126.7,
+      "level_sensitivity": 0.5668,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Nilah": {
+      "calc_key": "Nilah",
+      "lv3": {
+        "camp_dps": 45.04,
+        "raw_dps": 63.95,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 719.0,
+        "armor": 33.0,
+        "mr": 35.0,
+        "ehp_phys": 956.27
+      },
+      "lv6": {
+        "damage_carry": 515.9,
+        "damage_mage": 534.3,
+        "raw_phys": 748.02,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 969.0,
+        "armor": 44.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 908.07,
+        "ehp_phys": 2387.84
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 68.5,
+      "jg_aoe_dps": 117.2,
+      "jg_clear_speed": 4.5156,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1011.3,
+      "level_sensitivity": 0.4626,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Nocturne": {
+      "calc_key": "Nocturne",
+      "lv3": {
+        "camp_dps": 58.98,
+        "raw_dps": 83.75,
+        "cc": 1.25,
+        "sustain": 0.0,
+        "hp": 816.0,
+        "armor": 44.0,
+        "mr": 34.0,
+        "ehp_phys": 1175.04
+      },
+      "lv6": {
+        "damage_carry": 659.1,
+        "damage_mage": 681.4,
+        "raw_phys": 871.03,
+        "raw_mag": 79.94,
+        "raw_true": 0.0,
+        "cc": 1.25,
+        "sustain_supp": 0.0,
+        "hp": 1086.0,
+        "armor": 55.0,
+        "mr": 38.0
+      },
+      "lv11": {
+        "raw_total": 1429.9,
+        "ehp_phys": 2819.25
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 82.5,
+      "jg_aoe_dps": 136.0,
+      "jg_clear_speed": 4.6782,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1230.0,
+      "level_sensitivity": 0.5892,
+      "eff_cc6": 2.25,
+      "low_econ_utility": 405.0
+    },
+    "Nunu & Willump": {
+      "calc_key": "Nunu",
+      "lv3": {
+        "camp_dps": 56.69,
+        "raw_dps": 80.5,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 743.0,
+        "armor": 35.0,
+        "mr": 35.0,
+        "ehp_phys": 1003.05
+      },
+      "lv6": {
+        "damage_carry": 1075.0,
+        "damage_mage": 1098.3,
+        "raw_phys": 511.02,
+        "raw_mag": 989.94,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 130.0,
+        "hp": 966.0,
+        "armor": 46.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2094.0,
+        "ehp_phys": 2324.0
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 80.2,
+      "jg_aoe_dps": 152.8,
+      "jg_clear_speed": 4.7349,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1218.1,
+      "level_sensitivity": 0.5215,
+      "eff_cc6": 2.37,
+      "low_econ_utility": 556.6
+    },
+    "Olaf": {
+      "calc_key": "Olaf",
+      "lv3": {
+        "camp_dps": 68.32,
+        "raw_dps": 92.5,
+        "cc": 0.0,
+        "sustain": 20.0,
+        "hp": 821.0,
+        "armor": 41.0,
+        "mr": 35.0,
+        "ehp_phys": 1157.61
+      },
+      "lv6": {
+        "damage_carry": 858.8,
+        "damage_mage": 885.2,
+        "raw_phys": 1072.07,
+        "raw_mag": 0.0,
+        "raw_true": 119.5,
+        "cc": 0.0,
+        "sustain_supp": 41.0,
+        "hp": 1115.0,
+        "armor": 52.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1814.98,
+        "ehp_phys": 2905.08
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 90.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 106.8,
+      "jg_aoe_dps": 168.9,
+      "jg_clear_speed": 4.9108,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1242.6,
+      "level_sensitivity": 0.6186,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 41.0
+    },
+    "Orianna": {
+      "calc_key": "Orianna",
+      "lv3": {
+        "camp_dps": 52.93,
+        "raw_dps": 75.16,
+        "cc": 0.0,
+        "sustain": 165.0,
+        "hp": 727.0,
+        "armor": 26.0,
+        "mr": 28.0,
+        "ehp_phys": 916.02
+      },
+      "lv6": {
+        "damage_carry": 825.6,
+        "damage_mage": 842.5,
+        "raw_phys": 324.05,
+        "raw_mag": 824.88,
+        "raw_true": 0.0,
+        "cc": 0.75,
+        "sustain_supp": 110.0,
+        "hp": 1000.0,
+        "armor": 37.0,
+        "mr": 31.0
+      },
+      "lv11": {
+        "raw_total": 2009.05,
+        "ehp_phys": 2402.1
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 76.4,
+      "jg_aoe_dps": 164.9,
+      "jg_clear_speed": 4.7643,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1218.5,
+      "level_sensitivity": 0.751,
+      "eff_cc6": 0.75,
+      "low_econ_utility": 245.0
+    },
+    "Ornn": {
+      "calc_key": "Ornn",
+      "lv3": {
+        "camp_dps": 57.01,
+        "raw_dps": 80.95,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 821.0,
+        "armor": 41.0,
+        "mr": 35.0,
+        "ehp_phys": 1157.61
+      },
+      "lv6": {
+        "damage_carry": 868.9,
+        "damage_mage": 885.4,
+        "raw_phys": 739.3,
+        "raw_mag": 497.84,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1091.0,
+        "armor": 54.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1922.95,
+        "ehp_phys": 2892.64
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 80.5,
+      "jg_aoe_dps": 173.3,
+      "jg_clear_speed": 4.8142,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1552.6,
+      "level_sensitivity": 0.638,
+      "eff_cc6": 2.25,
+      "low_econ_utility": 405.0
+    },
+    "Pantheon": {
+      "calc_key": "Pantheon",
+      "lv3": {
+        "camp_dps": 47.5,
+        "raw_dps": 67.45,
+        "cc": 1.0,
+        "sustain": 0.0,
+        "hp": 811.0,
+        "armor": 47.0,
+        "mr": 31.0,
+        "ehp_phys": 1192.17
+      },
+      "lv6": {
+        "damage_carry": 784.0,
+        "damage_mage": 804.1,
+        "raw_phys": 795.36,
+        "raw_mag": 300.02,
+        "raw_true": 0.0,
+        "cc": 1.0,
+        "sustain_supp": 0.0,
+        "hp": 1081.0,
+        "armor": 60.0,
+        "mr": 36.0
+      },
+      "lv11": {
+        "raw_total": 1654.83,
+        "ehp_phys": 2938.98
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 71.0,
+      "jg_aoe_dps": 120.5,
+      "jg_clear_speed": 4.5464,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1407.2,
+      "level_sensitivity": 0.605,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Poppy": {
+      "calc_key": "Poppy",
+      "lv3": {
+        "camp_dps": 73.19,
+        "raw_dps": 103.94,
+        "cc": 1.6,
+        "sustain": 0.0,
+        "hp": 772.0,
+        "armor": 42.0,
+        "mr": 35.0,
+        "ehp_phys": 1096.24
+      },
+      "lv6": {
+        "damage_carry": 1188.6,
+        "damage_mage": 1214.5,
+        "raw_phys": 1231.5,
+        "raw_mag": 472.36,
+        "raw_true": 0.0,
+        "cc": 1.6,
+        "sustain_supp": 0.0,
+        "hp": 1044.0,
+        "armor": 55.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2858.5,
+        "ehp_phys": 2819.25
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 96.7,
+      "jg_aoe_dps": 180.8,
+      "jg_clear_speed": 4.9094,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1331.2,
+      "level_sensitivity": 0.7099,
+      "eff_cc6": 3.5,
+      "low_econ_utility": 630.0
+    },
+    "Pyke": {
+      "calc_key": "Pyke",
+      "lv3": {
+        "camp_dps": 51.94,
+        "raw_dps": 73.75,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 832.0,
+        "armor": 44.0,
+        "mr": 35.0,
+        "ehp_phys": 1198.08
+      },
+      "lv6": {
+        "damage_carry": 644.8,
+        "damage_mage": 667.9,
+        "raw_phys": 934.98,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1104.0,
+        "armor": 56.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1225.0,
+        "ehp_phys": 2910.3
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 75.4,
+      "jg_aoe_dps": 126.5,
+      "jg_clear_speed": 4.5994,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1253.1,
+      "level_sensitivity": 0.5,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Qiyana": {
+      "calc_key": "Qiyana",
+      "lv3": {
+        "camp_dps": 67.25,
+        "raw_dps": 95.5,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 760.0,
+        "armor": 38.0,
+        "mr": 35.0,
+        "ehp_phys": 1048.8
+      },
+      "lv6": {
+        "damage_carry": 930.9,
+        "damage_mage": 960.4,
+        "raw_phys": 1293.16,
+        "raw_mag": 56.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1044.0,
+        "armor": 49.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2146.23,
+        "ehp_phys": 2718.3
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.75,
+        "eff_monster_mult": 1.337,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 113.4,
+      "jg_aoe_dps": 177.8,
+      "jg_clear_speed": 4.9655,
+      "jg_monster_mod": 0.4404,
+      "jg_clear_sustain": 1443.8,
+      "level_sensitivity": 0.6691,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 270.0
+    },
+    "Quinn": {
+      "calc_key": "Quinn",
+      "lv3": {
+        "camp_dps": 65.29,
+        "raw_dps": 92.71,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 723.0,
+        "armor": 35.0,
+        "mr": 35.0,
+        "ehp_phys": 976.05
+      },
+      "lv6": {
+        "damage_carry": 812.4,
+        "damage_mage": 841.5,
+        "raw_phys": 1178.1,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 988.0,
+        "armor": 47.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1972.6,
+        "ehp_phys": 2541.76
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 88.8,
+      "jg_aoe_dps": 144.5,
+      "jg_clear_speed": 4.7439,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1031.1,
+      "level_sensitivity": 0.7122,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Rakan": {
+      "calc_key": "Rakan",
+      "lv3": {
+        "camp_dps": 42.88,
+        "raw_dps": 60.9,
+        "cc": 0.0,
+        "sustain": 55.6,
+        "hp": 756.0,
+        "armor": 37.0,
+        "mr": 35.0,
+        "ehp_phys": 1035.72
+      },
+      "lv6": {
+        "damage_carry": 555.4,
+        "damage_mage": 570.2,
+        "raw_phys": 455.94,
+        "raw_mag": 329.98,
+        "raw_true": 0.0,
+        "cc": 1.0,
+        "sustain_supp": 188.2,
+        "hp": 1001.0,
+        "armor": 49.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1521.0,
+        "ehp_phys": 2558.67
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 66.4,
+      "jg_aoe_dps": 114.3,
+      "jg_clear_speed": 4.488,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1354.1,
+      "level_sensitivity": 0.8254,
+      "eff_cc6": 2.5,
+      "low_econ_utility": 638.2
+    },
+    "Rammus": {
+      "calc_key": "Rammus",
+      "lv3": {
+        "camp_dps": 48.18,
+        "raw_dps": 68.41,
+        "cc": 1.2,
+        "sustain": 0.0,
+        "hp": 792.0,
+        "armor": 42.0,
+        "mr": 35.0,
+        "ehp_phys": 1124.64
+      },
+      "lv6": {
+        "damage_carry": 598.5,
+        "damage_mage": 615.1,
+        "raw_phys": 539.63,
+        "raw_mag": 309.96,
+        "raw_true": 0.0,
+        "cc": 1.2,
+        "sustain_supp": 0.0,
+        "hp": 1040.0,
+        "armor": 53.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1483.25,
+        "ehp_phys": 2648.28
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 80.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 85.0,
+      "jg_aoe_dps": 161.0,
+      "jg_clear_speed": 4.7891,
+      "jg_monster_mod": 0.4333,
+      "jg_clear_sustain": 1599.6,
+      "level_sensitivity": 0.7051,
+      "eff_cc6": 3.15,
+      "low_econ_utility": 567.0
+    },
+    "Rek'Sai": {
+      "calc_key": "RekSai",
+      "lv3": {
+        "camp_dps": 77.13,
+        "raw_dps": 109.52,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 746.0,
+        "armor": 42.0,
+        "mr": 35.0,
+        "ehp_phys": 1059.32
+      },
+      "lv6": {
+        "damage_carry": 994.2,
+        "damage_mage": 1021.2,
+        "raw_phys": 1159.59,
+        "raw_mag": 270.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 991.0,
+        "armor": 53.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2610.52,
+        "ehp_phys": 2556.06
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 100.6,
+      "jg_aoe_dps": 187.5,
+      "jg_clear_speed": 4.9468,
+      "jg_monster_mod": 0.3,
+      "jg_clear_sustain": 1534.3,
+      "level_sensitivity": 0.7559,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Rell": {
+      "calc_key": "Rell",
+      "lv3": {
+        "camp_dps": 39.82,
+        "raw_dps": 56.54,
+        "cc": 0.0,
+        "sustain": 210.1,
+        "hp": 773.0,
+        "armor": 36.0,
+        "mr": 31.0,
+        "ehp_phys": 1051.28
+      },
+      "lv6": {
+        "damage_carry": 588.3,
+        "damage_mage": 601.3,
+        "raw_phys": 401.93,
+        "raw_mag": 427.28,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 266.81,
+        "hp": 1031.0,
+        "armor": 46.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1186.77,
+        "ehp_phys": 2529.45
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 63.3,
+      "jg_aoe_dps": 138.0,
+      "jg_clear_speed": 4.5843,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1581.4,
+      "level_sensitivity": 0.5558,
+      "eff_cc6": 1.45,
+      "low_econ_utility": 527.8
+    },
+    "Renata Glasc": {
+      "calc_key": "Renata",
+      "lv3": {
+        "camp_dps": 36.69,
+        "raw_dps": 52.1,
+        "cc": 0.0,
+        "sustain": 50.0,
+        "hp": 684.0,
+        "armor": 34.0,
+        "mr": 32.0,
+        "ehp_phys": 916.56
+      },
+      "lv6": {
+        "damage_carry": 436.3,
+        "damage_mage": 447.5,
+        "raw_phys": 365.98,
+        "raw_mag": 252.28,
+        "raw_true": 0.0,
+        "cc": 1.25,
+        "sustain_supp": 100.0,
+        "hp": 916.0,
+        "armor": 46.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 881.25,
+        "ehp_phys": 2301.6
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 60.2,
+      "jg_aoe_dps": 105.9,
+      "jg_clear_speed": 4.4039,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1046.6,
+      "level_sensitivity": 0.5732,
+      "eff_cc6": 3.25,
+      "low_econ_utility": 685.0
+    },
+    "Renekton": {
+      "calc_key": "Renekton",
+      "lv3": {
+        "camp_dps": 55.18,
+        "raw_dps": 78.36,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 824.0,
+        "armor": 43.0,
+        "mr": 31.0,
+        "ehp_phys": 1178.32
+      },
+      "lv6": {
+        "damage_carry": 1326.3,
+        "damage_mage": 1357.3,
+        "raw_phys": 934.03,
+        "raw_mag": 900.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.25,
+        "hp": 1098.0,
+        "armor": 56.0,
+        "mr": 36.0
+      },
+      "lv11": {
+        "raw_total": 3633.26,
+        "ehp_phys": 2957.54
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 78.7,
+      "jg_aoe_dps": 150.2,
+      "jg_clear_speed": 4.7174,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1393.3,
+      "level_sensitivity": 0.8538,
+      "eff_cc6": 0.75,
+      "low_econ_utility": 135.2
+    },
+    "Rengar": {
+      "calc_key": "Rengar",
+      "lv3": {
+        "camp_dps": 47.09,
+        "raw_dps": 66.87,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 743.0,
+        "armor": 40.0,
+        "mr": 35.0,
+        "ehp_phys": 1040.2
+      },
+      "lv6": {
+        "damage_carry": 566.1,
+        "damage_mage": 586.8,
+        "raw_phys": 727.79,
+        "raw_mag": 49.98,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 15.0,
+        "hp": 1001.0,
+        "armor": 51.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1363.29,
+        "ehp_phys": 2570.13
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 70.6,
+      "jg_aoe_dps": 120.0,
+      "jg_clear_speed": 4.5413,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1275.2,
+      "level_sensitivity": 0.7266,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 15.0
+    },
+    "Riven": {
+      "calc_key": "Riven",
+      "lv3": {
+        "camp_dps": 48.76,
+        "raw_dps": 69.24,
+        "cc": 0.0,
+        "sustain": 70.0,
+        "hp": 778.0,
+        "armor": 39.0,
+        "mr": 35.0,
+        "ehp_phys": 1081.42
+      },
+      "lv6": {
+        "damage_carry": 746.8,
+        "damage_mage": 773.5,
+        "raw_phys": 1082.93,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 140.0,
+        "hp": 1025.0,
+        "armor": 50.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1614.55,
+        "ehp_phys": 2593.76
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 72.3,
+      "jg_aoe_dps": 139.3,
+      "jg_clear_speed": 4.6388,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1241.4,
+      "level_sensitivity": 0.589,
+      "eff_cc6": 0.75,
+      "low_econ_utility": 275.0
+    },
+    "Rumble": {
+      "calc_key": "Rumble",
+      "lv3": {
+        "camp_dps": 52.22,
+        "raw_dps": 74.16,
+        "cc": 0.0,
+        "sustain": 56.8,
+        "hp": 795.0,
+        "armor": 43.0,
+        "mr": 30.0,
+        "ehp_phys": 1136.85
+      },
+      "lv6": {
+        "damage_carry": 1050.2,
+        "damage_mage": 1069.1,
+        "raw_phys": 462.06,
+        "raw_mag": 983.63,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 134.67,
+        "hp": 1055.0,
+        "armor": 55.0,
+        "mr": 34.0
+      },
+      "lv11": {
+        "raw_total": 2409.9,
+        "ehp_phys": 2762.97
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 75.7,
+      "jg_aoe_dps": 126.9,
+      "jg_clear_speed": 4.6027,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1457.0,
+      "level_sensitivity": 0.6783,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 134.7
+    },
+    "Ryze": {
+      "calc_key": "Ryze",
+      "lv3": {
+        "camp_dps": 53.91,
+        "raw_dps": 76.55,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 803.0,
+        "armor": 28.0,
+        "mr": 34.0,
+        "ehp_phys": 1027.84
+      },
+      "lv6": {
+        "damage_carry": 656.8,
+        "damage_mage": 672.3,
+        "raw_phys": 401.93,
+        "raw_mag": 519.96,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1110.0,
+        "armor": 39.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1171.02,
+        "ehp_phys": 2715.72
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 77.4,
+      "jg_aoe_dps": 110.3,
+      "jg_clear_speed": 4.5349,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1082.8,
+      "level_sensitivity": 0.5152,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Samira": {
+      "calc_key": "Samira",
+      "lv3": {
+        "camp_dps": 51.64,
+        "raw_dps": 73.32,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 789.0,
+        "armor": 33.0,
+        "mr": 35.0,
+        "ehp_phys": 1049.37
+      },
+      "lv6": {
+        "damage_carry": 902.5,
+        "damage_mage": 932.6,
+        "raw_phys": 1101.75,
+        "raw_mag": 194.32,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1057.0,
+        "armor": 45.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2211.4,
+        "ehp_phys": 2635.26
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 75.1,
+      "jg_aoe_dps": 144.2,
+      "jg_clear_speed": 4.6748,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1264.4,
+      "level_sensitivity": 0.7128,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Sejuani": {
+      "calc_key": "Sejuani",
+      "lv3": {
+        "camp_dps": 73.12,
+        "raw_dps": 103.83,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 798.0,
+        "armor": 42.0,
+        "mr": 35.0,
+        "ehp_phys": 1133.16
+      },
+      "lv6": {
+        "damage_carry": 922.8,
+        "damage_mage": 946.8,
+        "raw_phys": 713.59,
+        "raw_mag": 589.96,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1080.0,
+        "armor": 56.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1898.12,
+        "ehp_phys": 2966.6
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 96.6,
+      "jg_aoe_dps": 180.7,
+      "jg_clear_speed": 4.9087,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1528.2,
+      "level_sensitivity": 0.6085,
+      "eff_cc6": 3.0,
+      "low_econ_utility": 540.0
+    },
+    "Senna": {
+      "calc_key": "Senna",
+      "lv3": {
+        "camp_dps": 68.27,
+        "raw_dps": 96.94,
+        "cc": 1.25,
+        "sustain": 0.0,
+        "hp": 661.0,
+        "armor": 31.0,
+        "mr": 35.0,
+        "ehp_phys": 865.91
+      },
+      "lv6": {
+        "damage_carry": 965.6,
+        "damage_mage": 993.1,
+        "raw_phys": 1406.07,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 1.25,
+        "sustain_supp": 360.0,
+        "hp": 882.0,
+        "armor": 41.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2056.78,
+        "ehp_phys": 2097.6
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 91.8,
+      "jg_aoe_dps": 124.7,
+      "jg_clear_speed": 4.6781,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1180.9,
+      "level_sensitivity": 0.5747,
+      "eff_cc6": 2.25,
+      "low_econ_utility": 765.0
+    },
+    "Seraphine": {
+      "calc_key": "Seraphine",
+      "lv3": {
+        "camp_dps": 45.26,
+        "raw_dps": 64.28,
+        "cc": 1.1,
+        "sustain": 60.0,
+        "hp": 710.0,
+        "armor": 32.0,
+        "mr": 32.0,
+        "ehp_phys": 937.2
+      },
+      "lv6": {
+        "damage_carry": 807.0,
+        "damage_mage": 828.5,
+        "raw_phys": 371.94,
+        "raw_mag": 749.84,
+        "raw_true": 0.0,
+        "cc": 3.45,
+        "sustain_supp": 120.0,
+        "hp": 945.0,
+        "armor": 43.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1523.2,
+        "ehp_phys": 2288.52
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 68.8,
+      "jg_aoe_dps": 133.3,
+      "jg_clear_speed": 4.5934,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1262.2,
+      "level_sensitivity": 0.5257,
+      "eff_cc6": 3.45,
+      "low_econ_utility": 741.0
+    },
+    "Sett": {
+      "calc_key": "Sett",
+      "lv3": {
+        "camp_dps": 49.45,
+        "raw_dps": 66.86,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 838.0,
+        "armor": 40.0,
+        "mr": 31.0,
+        "ehp_phys": 1173.2
+      },
+      "lv6": {
+        "damage_carry": 753.1,
+        "damage_mage": 774.2,
+        "raw_phys": 978.59,
+        "raw_mag": 0.0,
+        "raw_true": 80.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1120.0,
+        "armor": 52.0,
+        "mr": 36.0
+      },
+      "lv11": {
+        "raw_total": 1537.67,
+        "ehp_phys": 2905.8
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 73.0,
+      "jg_aoe_dps": 140.5,
+      "jg_clear_speed": 4.6476,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1228.2,
+      "level_sensitivity": 0.5797,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Shaco": {
+      "calc_key": "Shaco",
+      "lv3": {
+        "camp_dps": 60.43,
+        "raw_dps": 85.81,
+        "cc": 0.5,
+        "sustain": 0.0,
+        "hp": 776.0,
+        "armor": 36.0,
+        "mr": 35.0,
+        "ehp_phys": 1055.36
+      },
+      "lv6": {
+        "damage_carry": 933.0,
+        "damage_mage": 959.2,
+        "raw_phys": 855.42,
+        "raw_mag": 469.98,
+        "raw_true": 0.0,
+        "cc": 0.5,
+        "sustain_supp": 0.0,
+        "hp": 1021.0,
+        "armor": 46.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2026.03,
+        "ehp_phys": 2473.35
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 45.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 91.4,
+      "jg_aoe_dps": 148.1,
+      "jg_clear_speed": 4.7701,
+      "jg_monster_mod": 0.375,
+      "jg_clear_sustain": 1530.4,
+      "level_sensitivity": 0.5939,
+      "eff_cc6": 4.4,
+      "low_econ_utility": 792.0
+    },
+    "Shen": {
+      "calc_key": "Shen",
+      "lv3": {
+        "camp_dps": 58.63,
+        "raw_dps": 83.25,
+        "cc": 0.0,
+        "sustain": 55.6,
+        "hp": 756.0,
+        "armor": 40.0,
+        "mr": 35.0,
+        "ehp_phys": 1058.4
+      },
+      "lv6": {
+        "damage_carry": 762.9,
+        "damage_mage": 771.9,
+        "raw_phys": 136.02,
+        "raw_mag": 912.1,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 136.97,
+        "hp": 1001.0,
+        "armor": 51.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1525.12,
+        "ehp_phys": 2529.09
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 82.1,
+      "jg_aoe_dps": 135.5,
+      "jg_clear_speed": 4.6744,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1356.8,
+      "level_sensitivity": 0.5642,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 407.0
+    },
+    "Shyvana": {
+      "calc_key": "Shyvana",
+      "lv3": {
+        "camp_dps": 52.07,
+        "raw_dps": 73.94,
+        "cc": 0.0,
+        "sustain": 78.0,
+        "hp": 765.0,
+        "armor": 41.0,
+        "mr": 35.0,
+        "ehp_phys": 1078.65
+      },
+      "lv6": {
+        "damage_carry": 710.9,
+        "damage_mage": 729.7,
+        "raw_phys": 679.63,
+        "raw_mag": 333.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 156.0,
+        "hp": 1000.0,
+        "armor": 51.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1353.55,
+        "ehp_phys": 2480.3
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 75.6,
+      "jg_aoe_dps": 126.7,
+      "jg_clear_speed": 4.6009,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1250.6,
+      "level_sensitivity": 0.4896,
+      "eff_cc6": 0.75,
+      "low_econ_utility": 291.0
+    },
+    "Singed": {
+      "calc_key": "Singed",
+      "lv3": {
+        "camp_dps": 46.17,
+        "raw_dps": 65.57,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 792.0,
+        "armor": 40.0,
+        "mr": 35.0,
+        "ehp_phys": 1108.8
+      },
+      "lv6": {
+        "damage_carry": 489.5,
+        "damage_mage": 501.5,
+        "raw_phys": 455.94,
+        "raw_mag": 241.36,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1029.0,
+        "armor": 51.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1048.2,
+        "ehp_phys": 2551.32
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 69.7,
+      "jg_aoe_dps": 118.7,
+      "jg_clear_speed": 4.5299,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1343.8,
+      "level_sensitivity": 0.5726,
+      "eff_cc6": 2.0,
+      "low_econ_utility": 360.0
+    },
+    "Sion": {
+      "calc_key": "Sion",
+      "lv3": {
+        "camp_dps": 64.43,
+        "raw_dps": 91.49,
+        "cc": 0.0,
+        "sustain": 245.3,
+        "hp": 783.0,
+        "armor": 42.0,
+        "mr": 35.0,
+        "ehp_phys": 1111.86
+      },
+      "lv6": {
+        "damage_carry": 1121.3,
+        "damage_mage": 1148.0,
+        "raw_phys": 1313.06,
+        "raw_mag": 253.54,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 280.07,
+        "hp": 999.0,
+        "armor": 53.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 3039.63,
+        "ehp_phys": 2453.14
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.65,
+        "eff_monster_mult": 1.292,
+        "bonus_monster_flat": 49.5,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 115.0,
+      "jg_aoe_dps": 244.0,
+      "jg_clear_speed": 5.1592,
+      "jg_monster_mod": 0.4887,
+      "jg_clear_sustain": 1694.8,
+      "level_sensitivity": 0.7726,
+      "eff_cc6": 2.75,
+      "low_econ_utility": 775.1
+    },
+    "Sivir": {
+      "calc_key": "Sivir",
+      "lv3": {
+        "camp_dps": 45.41,
+        "raw_dps": 64.48,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 753.0,
+        "armor": 36.0,
+        "mr": 35.0,
+        "ehp_phys": 1024.08
+      },
+      "lv6": {
+        "damage_carry": 670.3,
+        "damage_mage": 694.3,
+        "raw_phys": 972.01,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 1.5,
+        "hp": 1011.0,
+        "armor": 46.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1361.67,
+        "ehp_phys": 2496.45
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 68.9,
+      "jg_aoe_dps": 117.7,
+      "jg_clear_speed": 4.5203,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1079.1,
+      "level_sensitivity": 0.5461,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 1.5
+    },
+    "Skarner": {
+      "calc_key": "Skarner",
+      "lv3": {
+        "camp_dps": 46.39,
+        "raw_dps": 65.88,
+        "cc": 0.0,
+        "sustain": 63.4,
+        "hp": 792.0,
+        "armor": 40.0,
+        "mr": 35.0,
+        "ehp_phys": 1108.8
+      },
+      "lv6": {
+        "damage_carry": 735.5,
+        "damage_mage": 758.7,
+        "raw_phys": 854.81,
+        "raw_mag": 200.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 170.22,
+        "hp": 1064.0,
+        "armor": 51.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1771.72,
+        "ehp_phys": 2743.4
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 69.9,
+      "jg_aoe_dps": 135.3,
+      "jg_clear_speed": 4.6083,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1438.9,
+      "level_sensitivity": 0.6936,
+      "eff_cc6": 2.6,
+      "low_econ_utility": 638.2
+    },
+    "Smolder": {
+      "calc_key": "Smolder",
+      "lv3": {
+        "camp_dps": 54.46,
+        "raw_dps": 76.58,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 722.0,
+        "armor": 30.0,
+        "mr": 35.0,
+        "ehp_phys": 938.6
+      },
+      "lv6": {
+        "damage_carry": 721.6,
+        "damage_mage": 745.6,
+        "raw_phys": 1012.55,
+        "raw_mag": 0.0,
+        "raw_true": 23.9,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 970.0,
+        "armor": 40.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1605.75,
+        "ehp_phys": 2308.68
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 0.825,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 68.4,
+      "jg_aoe_dps": 117.1,
+      "jg_clear_speed": 4.5143,
+      "jg_monster_mod": -0.1924,
+      "jg_clear_sustain": 1173.6,
+      "level_sensitivity": 0.6247,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Sona": {
+      "calc_key": "Sona",
+      "lv3": {
+        "camp_dps": 32.81,
+        "raw_dps": 46.59,
+        "cc": 0.0,
+        "sustain": 25.0,
+        "hp": 684.0,
+        "armor": 32.0,
+        "mr": 32.0,
+        "ehp_phys": 902.88
+      },
+      "lv6": {
+        "damage_carry": 588.2,
+        "damage_mage": 602.2,
+        "raw_phys": 365.98,
+        "raw_mag": 460.04,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 50.0,
+        "hp": 909.0,
+        "armor": 43.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1290.0,
+        "ehp_phys": 2198.87
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 56.3,
+      "jg_aoe_dps": 89.2,
+      "jg_clear_speed": 4.2783,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 995.4,
+      "level_sensitivity": 0.6267,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 320.0
+    },
+    "Soraka": {
+      "calc_key": "Soraka",
+      "lv3": {
+        "camp_dps": 38.63,
+        "raw_dps": 54.85,
+        "cc": 1.0,
+        "sustain": 0.0,
+        "hp": 735.0,
+        "armor": 39.0,
+        "mr": 32.0,
+        "ehp_phys": 1021.65
+      },
+      "lv6": {
+        "damage_carry": 585.0,
+        "damage_mage": 599.0,
+        "raw_phys": 371.94,
+        "raw_mag": 449.96,
+        "raw_true": 0.0,
+        "cc": 1.0,
+        "sustain_supp": 0.0,
+        "hp": 953.0,
+        "armor": 52.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1046.0,
+        "ehp_phys": 2423.52
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 62.1,
+      "jg_aoe_dps": 122.1,
+      "jg_clear_speed": 4.5009,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1076.7,
+      "level_sensitivity": 0.4729,
+      "eff_cc6": 2.0,
+      "low_econ_utility": 360.0
+    },
+    "Swain": {
+      "calc_key": "Swain",
+      "lv3": {
+        "camp_dps": 49.86,
+        "raw_dps": 70.8,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 741.0,
+        "armor": 32.0,
+        "mr": 33.0,
+        "ehp_phys": 978.12
+      },
+      "lv6": {
+        "damage_carry": 758.1,
+        "damage_mage": 775.3,
+        "raw_phys": 414.02,
+        "raw_mag": 647.5,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 986.0,
+        "armor": 44.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1814.48,
+        "ehp_phys": 2430.24
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 73.4,
+      "jg_aoe_dps": 158.6,
+      "jg_clear_speed": 4.7249,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1213.1,
+      "level_sensitivity": 0.7105,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 270.0
+    },
+    "Sylas": {
+      "calc_key": "Sylas",
+      "lv3": {
+        "camp_dps": 50.62,
+        "raw_dps": 71.88,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 780.0,
+        "armor": 37.0,
+        "mr": 36.0,
+        "ehp_phys": 1068.6
+      },
+      "lv6": {
+        "damage_carry": 673.4,
+        "damage_mage": 685.5,
+        "raw_phys": 145.96,
+        "raw_mag": 784.56,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1082.0,
+        "armor": 50.0,
+        "mr": 42.0
+      },
+      "lv11": {
+        "raw_total": 1764.4,
+        "ehp_phys": 2924.25
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.15,
+        "eff_monster_mult": 1.067,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 77.5,
+      "jg_aoe_dps": 129.3,
+      "jg_clear_speed": 4.6232,
+      "jg_monster_mod": 0.0649,
+      "jg_clear_sustain": 1303.6,
+      "level_sensitivity": 0.8489,
+      "eff_cc6": 0.5,
+      "low_econ_utility": 90.0
+    },
+    "Syndra": {
+      "calc_key": "Syndra",
+      "lv3": {
+        "camp_dps": 51.27,
+        "raw_dps": 72.44,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 730.0,
+        "armor": 31.0,
+        "mr": 32.0,
+        "ehp_phys": 956.3
+      },
+      "lv6": {
+        "damage_carry": 897.8,
+        "damage_mage": 916.6,
+        "raw_phys": 390.0,
+        "raw_mag": 849.94,
+        "raw_true": 8.4,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 978.0,
+        "armor": 41.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1729.72,
+        "ehp_phys": 2336.0
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 74.8,
+      "jg_aoe_dps": 161.5,
+      "jg_clear_speed": 4.7431,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1271.3,
+      "level_sensitivity": 0.5398,
+      "eff_cc6": 1.25,
+      "low_econ_utility": 225.0
+    },
+    "Tahm Kench": {
+      "calc_key": "TahmKench",
+      "lv3": {
+        "camp_dps": 50.12,
+        "raw_dps": 71.17,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 792.0,
+        "armor": 46.0,
+        "mr": 35.0,
+        "ehp_phys": 1156.32
+      },
+      "lv6": {
+        "damage_carry": 948.1,
+        "damage_mage": 963.6,
+        "raw_phys": 414.02,
+        "raw_mag": 911.54,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1047.0,
+        "armor": 58.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2212.2,
+        "ehp_phys": 2779.2
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 73.6,
+      "jg_aoe_dps": 124.1,
+      "jg_clear_speed": 4.578,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1211.3,
+      "level_sensitivity": 0.6745,
+      "eff_cc6": 2.5,
+      "low_econ_utility": 450.0
+    },
+    "Taliyah": {
+      "calc_key": "Taliyah",
+      "lv3": {
+        "camp_dps": 58.66,
+        "raw_dps": 83.3,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 703.0,
+        "armor": 25.0,
+        "mr": 30.0,
+        "ehp_phys": 878.75
+      },
+      "lv6": {
+        "damage_carry": 790.5,
+        "damage_mage": 808.4,
+        "raw_phys": 425.95,
+        "raw_mag": 680.54,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 961.0,
+        "armor": 37.0,
+        "mr": 33.0
+      },
+      "lv11": {
+        "raw_total": 1644.47,
+        "ehp_phys": 2326.17
+      },
+      "monster_mods": {
+        "raw_monster_mult": 2.25,
+        "eff_monster_mult": 1.562,
+        "bonus_monster_flat": 36.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 121.1,
+      "jg_aoe_dps": 188.2,
+      "jg_clear_speed": 5.0259,
+      "jg_monster_mod": 0.656,
+      "jg_clear_sustain": 1093.8,
+      "level_sensitivity": 0.6265,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Talon": {
+      "calc_key": "Talon",
+      "lv3": {
+        "camp_dps": 55.55,
+        "raw_dps": 78.88,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 819.0,
+        "armor": 37.0,
+        "mr": 39.0,
+        "ehp_phys": 1122.03
+      },
+      "lv6": {
+        "damage_carry": 709.6,
+        "damage_mage": 734.9,
+        "raw_phys": 1028.92,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1089.0,
+        "armor": 49.0,
+        "mr": 44.0
+      },
+      "lv11": {
+        "raw_total": 1477.52,
+        "ehp_phys": 2759.94
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 79.0,
+      "jg_aoe_dps": 131.4,
+      "jg_clear_speed": 4.6405,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1177.0,
+      "level_sensitivity": 0.5685,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Taric": {
+      "calc_key": "Taric",
+      "lv3": {
+        "camp_dps": 40.78,
+        "raw_dps": 57.9,
+        "cc": 1.5,
+        "sustain": 55.4,
+        "hp": 791.0,
+        "armor": 46.0,
+        "mr": 31.0,
+        "ehp_phys": 1154.86
+      },
+      "lv6": {
+        "damage_carry": 449.8,
+        "damage_mage": 462.4,
+        "raw_phys": 414.02,
+        "raw_mag": 224.98,
+        "raw_true": 0.0,
+        "cc": 1.5,
+        "sustain_supp": 147.52,
+        "hp": 1036.0,
+        "armor": 57.0,
+        "mr": 36.0
+      },
+      "lv11": {
+        "raw_total": 801.07,
+        "ehp_phys": 2694.92
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 64.3,
+      "jg_aoe_dps": 111.4,
+      "jg_clear_speed": 4.4602,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1293.0,
+      "level_sensitivity": 0.4553,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 417.5
+    },
+    "Teemo": {
+      "calc_key": "Teemo",
+      "lv3": {
+        "camp_dps": 48.77,
+        "raw_dps": 69.25,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 768.0,
+        "armor": 31.0,
+        "mr": 32.0,
+        "ehp_phys": 1006.08
+      },
+      "lv6": {
+        "damage_carry": 809.9,
+        "damage_mage": 828.5,
+        "raw_phys": 462.06,
+        "raw_mag": 672.98,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1026.0,
+        "armor": 42.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1532.3,
+        "ehp_phys": 2490.64
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.6,
+        "eff_monster_mult": 1.27,
+        "bonus_monster_flat": 38.4,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 91.8,
+      "jg_aoe_dps": 124.7,
+      "jg_clear_speed": 4.6788,
+      "jg_monster_mod": 0.303,
+      "jg_clear_sustain": 1061.1,
+      "level_sensitivity": 0.5298,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Thresh": {
+      "calc_key": "Thresh",
+      "lv3": {
+        "camp_dps": 76.83,
+        "raw_dps": 109.11,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 797.0,
+        "armor": 33.0,
+        "mr": 32.0,
+        "ehp_phys": 1060.01
+      },
+      "lv6": {
+        "damage_carry": 1068.6,
+        "damage_mage": 1090.1,
+        "raw_phys": 390.0,
+        "raw_mag": 1095.5,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1094.0,
+        "armor": 33.0,
+        "mr": 36.0
+      },
+      "lv11": {
+        "raw_total": 1947.45,
+        "ehp_phys": 2225.09
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 100.3,
+      "jg_aoe_dps": 133.2,
+      "jg_clear_speed": 4.7548,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1275.0,
+      "level_sensitivity": 0.4201,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 270.0
+    },
+    "Tristana": {
+      "calc_key": "Tristana",
+      "lv3": {
+        "camp_dps": 49.3,
+        "raw_dps": 70.01,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 790.0,
+        "armor": 36.0,
+        "mr": 35.0,
+        "ehp_phys": 1074.4
+      },
+      "lv6": {
+        "damage_carry": 801.5,
+        "damage_mage": 825.7,
+        "raw_phys": 850.07,
+        "raw_mag": 294.98,
+        "raw_true": 0.0,
+        "cc": 0.4,
+        "sustain_supp": 0.0,
+        "hp": 1043.0,
+        "armor": 46.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1615.03,
+        "ehp_phys": 2532.75
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 72.8,
+      "jg_aoe_dps": 140.2,
+      "jg_clear_speed": 4.6457,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1129.4,
+      "level_sensitivity": 0.5368,
+      "eff_cc6": 0.7,
+      "low_econ_utility": 126.0
+    },
+    "Trundle": {
+      "calc_key": "Trundle",
+      "lv3": {
+        "camp_dps": 52.03,
+        "raw_dps": 73.88,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 812.0,
+        "armor": 44.0,
+        "mr": 35.0,
+        "ehp_phys": 1169.28
+      },
+      "lv6": {
+        "damage_carry": 791.4,
+        "damage_mage": 810.5,
+        "raw_phys": 928.25,
+        "raw_mag": 212.24,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1084.0,
+        "armor": 55.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1907.3,
+        "ehp_phys": 2842.4
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 75.5,
+      "jg_aoe_dps": 108.4,
+      "jg_clear_speed": 4.5145,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1224.3,
+      "level_sensitivity": 0.682,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Tryndamere": {
+      "calc_key": "Tryndamere",
+      "lv3": {
+        "camp_dps": 41.62,
+        "raw_dps": 59.1,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 855.0,
+        "armor": 40.0,
+        "mr": 35.0,
+        "ehp_phys": 1197.0
+      },
+      "lv6": {
+        "damage_carry": 402.8,
+        "damage_mage": 417.1,
+        "raw_phys": 584.0,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1123.0,
+        "armor": 52.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 814.98,
+        "ehp_phys": 2877.0
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 65.1,
+      "jg_aoe_dps": 112.6,
+      "jg_clear_speed": 4.4714,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1252.0,
+      "level_sensitivity": 0.5405,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Twisted Fate": {
+      "calc_key": "TwistedFate",
+      "lv3": {
+        "camp_dps": 54.11,
+        "raw_dps": 76.83,
+        "cc": 2.0,
+        "sustain": 0.0,
+        "hp": 763.0,
+        "armor": 30.0,
+        "mr": 32.0,
+        "ehp_phys": 991.9
+      },
+      "lv6": {
+        "damage_carry": 713.7,
+        "damage_mage": 730.6,
+        "raw_phys": 434.06,
+        "raw_mag": 567.7,
+        "raw_true": 0.0,
+        "cc": 2.0,
+        "sustain_supp": 0.0,
+        "hp": 1031.0,
+        "armor": 41.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1319.75,
+        "ehp_phys": 2514.24
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 77.6,
+      "jg_aoe_dps": 129.4,
+      "jg_clear_speed": 4.6243,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1046.9,
+      "level_sensitivity": 0.5235,
+      "eff_cc6": 2.0,
+      "low_econ_utility": 360.0
+    },
+    "Twitch": {
+      "calc_key": "Twitch",
+      "lv3": {
+        "camp_dps": 40.6,
+        "raw_dps": 56.9,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 775.0,
+        "armor": 33.0,
+        "mr": 35.0,
+        "ehp_phys": 1030.75
+      },
+      "lv6": {
+        "damage_carry": 609.2,
+        "damage_mage": 628.4,
+        "raw_phys": 779.08,
+        "raw_mag": 0.0,
+        "raw_true": 72.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1017.0,
+        "armor": 43.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1222.58,
+        "ehp_phys": 2413.8
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 64.1,
+      "jg_aoe_dps": 111.2,
+      "jg_clear_speed": 4.4579,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1085.8,
+      "level_sensitivity": 0.5481,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Udyr": {
+      "calc_key": "Udyr",
+      "lv3": {
+        "camp_dps": 35.64,
+        "raw_dps": 50.61,
+        "cc": 0.75,
+        "sustain": 61.0,
+        "hp": 800.0,
+        "armor": 38.0,
+        "mr": 35.0,
+        "ehp_phys": 1104.0
+      },
+      "lv6": {
+        "damage_carry": 477.4,
+        "damage_mage": 490.3,
+        "raw_phys": 610.16,
+        "raw_mag": 79.94,
+        "raw_true": 0.0,
+        "cc": 0.75,
+        "sustain_supp": 131.04,
+        "hp": 1027.0,
+        "armor": 50.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1101.77,
+        "ehp_phys": 2530.12
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 59.1,
+      "jg_aoe_dps": 92.0,
+      "jg_clear_speed": 4.3168,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1430.5,
+      "level_sensitivity": 0.6195,
+      "eff_cc6": 0.75,
+      "low_econ_utility": 266.0
+    },
+    "Urgot": {
+      "calc_key": "Urgot",
+      "lv3": {
+        "camp_dps": 70.0,
+        "raw_dps": 99.41,
+        "cc": 0.0,
+        "sustain": 110.0,
+        "hp": 805.0,
+        "armor": 43.0,
+        "mr": 35.0,
+        "ehp_phys": 1151.15
+      },
+      "lv6": {
+        "damage_carry": 902.8,
+        "damage_mage": 933.3,
+        "raw_phys": 1310.6,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 110.0,
+        "hp": 1058.0,
+        "armor": 56.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2389.45,
+        "ehp_phys": 2790.0
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 93.5,
+      "jg_aoe_dps": 175.4,
+      "jg_clear_speed": 4.8779,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1811.1,
+      "level_sensitivity": 0.7568,
+      "eff_cc6": 3.0,
+      "low_econ_utility": 650.0
+    },
+    "Varus": {
+      "calc_key": "Varus",
+      "lv3": {
+        "camp_dps": 48.47,
+        "raw_dps": 68.82,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 755.0,
+        "armor": 30.0,
+        "mr": 35.0,
+        "ehp_phys": 981.5
+      },
+      "lv6": {
+        "damage_carry": 674.8,
+        "damage_mage": 692.7,
+        "raw_phys": 712.06,
+        "raw_mag": 253.54,
+        "raw_true": 0.0,
+        "cc": 2.0,
+        "sustain_supp": 0.0,
+        "hp": 1015.0,
+        "armor": 40.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1611.05,
+        "ehp_phys": 2418.39
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 72.0,
+      "jg_aoe_dps": 138.8,
+      "jg_clear_speed": 4.6351,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1036.5,
+      "level_sensitivity": 0.6852,
+      "eff_cc6": 2.0,
+      "low_econ_utility": 360.0
+    },
+    "Vayne": {
+      "calc_key": "Vayne",
+      "lv3": {
+        "camp_dps": 53.78,
+        "raw_dps": 71.46,
+        "cc": 1.5,
+        "sustain": 0.0,
+        "hp": 702.0,
+        "armor": 30.0,
+        "mr": 35.0,
+        "ehp_phys": 912.6
+      },
+      "lv6": {
+        "damage_carry": 875.5,
+        "damage_mage": 897.4,
+        "raw_phys": 1089.21,
+        "raw_mag": 0.0,
+        "raw_true": 127.3,
+        "cc": 1.5,
+        "sustain_supp": 0.0,
+        "hp": 957.0,
+        "armor": 41.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2450.78,
+        "ehp_phys": 2370.02
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 140.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 100.6,
+      "jg_aoe_dps": 133.5,
+      "jg_clear_speed": 4.7572,
+      "jg_monster_mod": 0.2333,
+      "jg_clear_sustain": 967.6,
+      "level_sensitivity": 0.8855,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 270.0
+    },
+    "Veigar": {
+      "calc_key": "Veigar",
+      "lv3": {
+        "camp_dps": 45.88,
+        "raw_dps": 65.15,
+        "cc": 1.5,
+        "sustain": 0.0,
+        "hp": 739.0,
+        "armor": 26.0,
+        "mr": 34.0,
+        "ehp_phys": 931.14
+      },
+      "lv6": {
+        "damage_carry": 705.6,
+        "damage_mage": 722.8,
+        "raw_phys": 378.06,
+        "raw_mag": 608.3,
+        "raw_true": 0.0,
+        "cc": 1.5,
+        "sustain_supp": 0.0,
+        "hp": 1007.0,
+        "armor": 39.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1419.5,
+        "ehp_phys": 2505.92
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 69.4,
+      "jg_aoe_dps": 134.4,
+      "jg_clear_speed": 4.6015,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 986.1,
+      "level_sensitivity": 0.6147,
+      "eff_cc6": 2.5,
+      "low_econ_utility": 450.0
+    },
+    "Vel'Koz": {
+      "calc_key": "Velkoz",
+      "lv3": {
+        "camp_dps": 51.37,
+        "raw_dps": 71.85,
+        "cc": 0.75,
+        "sustain": 0.0,
+        "hp": 740.0,
+        "armor": 29.0,
+        "mr": 32.0,
+        "ehp_phys": 954.6
+      },
+      "lv6": {
+        "damage_carry": 1077.6,
+        "damage_mage": 1098.2,
+        "raw_phys": 401.93,
+        "raw_mag": 990.08,
+        "raw_true": 77.7,
+        "cc": 0.75,
+        "sustain_supp": 0.0,
+        "hp": 993.0,
+        "armor": 41.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 2218.4,
+        "ehp_phys": 2420.55
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 74.9,
+      "jg_aoe_dps": 161.7,
+      "jg_clear_speed": 4.7445,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1009.6,
+      "level_sensitivity": 0.6191,
+      "eff_cc6": 0.75,
+      "low_econ_utility": 135.0
+    },
+    "Vex": {
+      "calc_key": "Vex",
+      "lv3": {
+        "camp_dps": 47.01,
+        "raw_dps": 66.75,
+        "cc": 0.0,
+        "sustain": 50.0,
+        "hp": 743.0,
+        "armor": 30.0,
+        "mr": 30.0,
+        "ehp_phys": 965.9
+      },
+      "lv6": {
+        "damage_carry": 814.5,
+        "damage_mage": 832.2,
+        "raw_phys": 390.0,
+        "raw_mag": 747.32,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 100.0,
+        "hp": 1001.0,
+        "armor": 41.0,
+        "mr": 33.0
+      },
+      "lv11": {
+        "raw_total": 1657.6,
+        "ehp_phys": 2434.86
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 70.5,
+      "jg_aoe_dps": 152.8,
+      "jg_clear_speed": 4.687,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1095.9,
+      "level_sensitivity": 0.5913,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 370.0
+    },
+    "Vi": {
+      "calc_key": "Vi",
+      "lv3": {
+        "camp_dps": 47.43,
+        "raw_dps": 67.36,
+        "cc": 0.0,
+        "sustain": 97.2,
+        "hp": 810.0,
+        "armor": 37.0,
+        "mr": 35.0,
+        "ehp_phys": 1109.7
+      },
+      "lv6": {
+        "damage_carry": 649.5,
+        "damage_mage": 668.5,
+        "raw_phys": 914.56,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 257.0,
+        "hp": 1070.0,
+        "armor": 49.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1604.19,
+        "ehp_phys": 2694.96
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 70.9,
+      "jg_aoe_dps": 120.4,
+      "jg_clear_speed": 4.5455,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1310.5,
+      "level_sensitivity": 0.7222,
+      "eff_cc6": 1.3,
+      "low_econ_utility": 491.0
+    },
+    "Viego": {
+      "calc_key": "Viego",
+      "lv3": {
+        "camp_dps": 64.42,
+        "raw_dps": 91.48,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 791.0,
+        "armor": 41.0,
+        "mr": 35.0,
+        "ehp_phys": 1115.31
+      },
+      "lv6": {
+        "damage_carry": 836.1,
+        "damage_mage": 855.0,
+        "raw_phys": 1138.17,
+        "raw_mag": 79.94,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1061.0,
+        "armor": 52.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2049.78,
+        "ehp_phys": 2759.64
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 87.9,
+      "jg_aoe_dps": 120.8,
+      "jg_clear_speed": 4.6418,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1350.3,
+      "level_sensitivity": 0.697,
+      "eff_cc6": 1.25,
+      "low_econ_utility": 225.0
+    },
+    "Viktor": {
+      "calc_key": "Viktor",
+      "lv3": {
+        "camp_dps": 43.49,
+        "raw_dps": 61.75,
+        "cc": 0.0,
+        "sustain": 51.8,
+        "hp": 748.0,
+        "armor": 29.0,
+        "mr": 32.0,
+        "ehp_phys": 964.92
+      },
+      "lv6": {
+        "damage_carry": 922.3,
+        "damage_mage": 941.5,
+        "raw_phys": 390.0,
+        "raw_mag": 895.02,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 138.81,
+        "hp": 995.0,
+        "armor": 40.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1886.95,
+        "ehp_phys": 2394.36
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 67.0,
+      "jg_aoe_dps": 115.1,
+      "jg_clear_speed": 4.4958,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1097.6,
+      "level_sensitivity": 0.5936,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 408.8
+    },
+    "Vladimir": {
+      "calc_key": "Vladimir",
+      "lv3": {
+        "camp_dps": 49.67,
+        "raw_dps": 70.53,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 762.0,
+        "armor": 31.0,
+        "mr": 32.0,
+        "ehp_phys": 998.22
+      },
+      "lv6": {
+        "damage_carry": 752.6,
+        "damage_mage": 769.5,
+        "raw_phys": 401.93,
+        "raw_mag": 651.28,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1034.0,
+        "armor": 42.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1491.28,
+        "ehp_phys": 2550.95
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 73.2,
+      "jg_aoe_dps": 140.8,
+      "jg_clear_speed": 4.6503,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1053.2,
+      "level_sensitivity": 0.5767,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Volibear": {
+      "calc_key": "Volibear",
+      "lv3": {
+        "camp_dps": 76.18,
+        "raw_dps": 108.18,
+        "cc": 0.0,
+        "sustain": 112.4,
+        "hp": 803.0,
+        "armor": 43.0,
+        "mr": 35.0,
+        "ehp_phys": 1148.29
+      },
+      "lv6": {
+        "damage_carry": 1023.9,
+        "damage_mage": 1052.4,
+        "raw_phys": 1158.67,
+        "raw_mag": 310.66,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 297.04,
+        "hp": 1061.0,
+        "armor": 56.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2159.8,
+        "ehp_phys": 2829.03
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 99.7,
+      "jg_aoe_dps": 159.2,
+      "jg_clear_speed": 4.848,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1371.9,
+      "level_sensitivity": 0.5896,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 477.0
+    },
+    "Warwick": {
+      "calc_key": "Warwick",
+      "lv3": {
+        "camp_dps": 71.79,
+        "raw_dps": 101.94,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 766.0,
+        "armor": 39.0,
+        "mr": 35.0,
+        "ehp_phys": 1064.74
+      },
+      "lv6": {
+        "damage_carry": 979.7,
+        "damage_mage": 999.1,
+        "raw_phys": 675.04,
+        "raw_mag": 708.4,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1011.0,
+        "armor": 50.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 2211.52,
+        "ehp_phys": 2561.08
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 95.3,
+      "jg_aoe_dps": 128.2,
+      "jg_clear_speed": 4.7103,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1299.7,
+      "level_sensitivity": 0.6437,
+      "eff_cc6": 2.5,
+      "low_econ_utility": 450.0
+    },
+    "Wukong": {
+      "calc_key": "MonkeyKing",
+      "lv3": {
+        "camp_dps": 50.62,
+        "raw_dps": 71.88,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 756.0,
+        "armor": 38.0,
+        "mr": 31.0,
+        "ehp_phys": 1043.28
+      },
+      "lv6": {
+        "damage_carry": 833.6,
+        "damage_mage": 857.2,
+        "raw_phys": 1092.24,
+        "raw_mag": 79.94,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.4,
+        "hp": 1001.0,
+        "armor": 50.0,
+        "mr": 36.0
+      },
+      "lv11": {
+        "raw_total": 1661.6,
+        "ehp_phys": 2543.88
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 74.1,
+      "jg_aoe_dps": 124.7,
+      "jg_clear_speed": 4.5839,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1278.3,
+      "level_sensitivity": 0.5559,
+      "eff_cc6": 0.6,
+      "low_econ_utility": 108.4
+    },
+    "Xayah": {
+      "calc_key": "Xayah",
+      "lv3": {
+        "camp_dps": 67.61,
+        "raw_dps": 96.0,
+        "cc": 1.25,
+        "sustain": 0.0,
+        "hp": 788.0,
+        "armor": 31.0,
+        "mr": 35.0,
+        "ehp_phys": 1032.28
+      },
+      "lv6": {
+        "damage_carry": 878.3,
+        "damage_mage": 909.6,
+        "raw_phys": 1273.57,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 1.25,
+        "sustain_supp": 0.0,
+        "hp": 1053.0,
+        "armor": 42.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1769.95,
+        "ehp_phys": 2541.78
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 91.1,
+      "jg_aoe_dps": 171.3,
+      "jg_clear_speed": 4.8536,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1087.3,
+      "level_sensitivity": 0.5448,
+      "eff_cc6": 1.25,
+      "low_econ_utility": 225.0
+    },
+    "Xerath": {
+      "calc_key": "Xerath",
+      "lv3": {
+        "camp_dps": 42.82,
+        "raw_dps": 60.8,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 752.0,
+        "armor": 29.0,
+        "mr": 32.0,
+        "ehp_phys": 970.08
+      },
+      "lv6": {
+        "damage_carry": 1087.5,
+        "damage_mage": 1109.4,
+        "raw_phys": 401.93,
+        "raw_mag": 1110.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1015.0,
+        "armor": 41.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 2245.92,
+        "ehp_phys": 2487.38
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 66.3,
+      "jg_aoe_dps": 129.2,
+      "jg_clear_speed": 4.5603,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1025.1,
+      "level_sensitivity": 0.6117,
+      "eff_cc6": 2.25,
+      "low_econ_utility": 405.0
+    },
+    "Xin Zhao": {
+      "calc_key": "XinZhao",
+      "lv3": {
+        "camp_dps": 57.2,
+        "raw_dps": 81.23,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 776.0,
+        "armor": 41.0,
+        "mr": 35.0,
+        "ehp_phys": 1094.16
+      },
+      "lv6": {
+        "damage_carry": 876.1,
+        "damage_mage": 901.0,
+        "raw_phys": 1223.54,
+        "raw_mag": 49.98,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1039.0,
+        "armor": 52.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1969.35,
+        "ehp_phys": 2697.0
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 1.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 80.7,
+      "jg_aoe_dps": 153.6,
+      "jg_clear_speed": 4.7408,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1309.2,
+      "level_sensitivity": 0.6271,
+      "eff_cc6": 0.75,
+      "low_econ_utility": 135.0
+    },
+    "Yasuo": {
+      "calc_key": "Yasuo",
+      "lv3": {
+        "camp_dps": 57.15,
+        "raw_dps": 81.16,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 752.0,
+        "armor": 39.0,
+        "mr": 35.0,
+        "ehp_phys": 1045.28
+      },
+      "lv6": {
+        "damage_carry": 823.9,
+        "damage_mage": 852.2,
+        "raw_phys": 1120.57,
+        "raw_mag": 70.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1024.0,
+        "armor": 50.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1694.4,
+        "ehp_phys": 2674.6
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 80.7,
+      "jg_aoe_dps": 113.6,
+      "jg_clear_speed": 4.5691,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1100.3,
+      "level_sensitivity": 0.5822,
+      "eff_cc6": 1.9,
+      "low_econ_utility": 342.0
+    },
+    "Yone": {
+      "calc_key": "Yone",
+      "lv3": {
+        "camp_dps": 54.55,
+        "raw_dps": 76.38,
+        "cc": 0.0,
+        "sustain": 80.0,
+        "hp": 775.0,
+        "armor": 40.0,
+        "mr": 35.0,
+        "ehp_phys": 1085.0
+      },
+      "lv6": {
+        "damage_carry": 805.1,
+        "damage_mage": 828.8,
+        "raw_phys": 871.49,
+        "raw_mag": 147.42,
+        "raw_true": 93.3,
+        "cc": 0.0,
+        "sustain_supp": 80.0,
+        "hp": 1035.0,
+        "armor": 51.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1710.18,
+        "ehp_phys": 2665.93
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 78.1,
+      "jg_aoe_dps": 149.1,
+      "jg_clear_speed": 4.7099,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1260.0,
+      "level_sensitivity": 0.6217,
+      "eff_cc6": 1.75,
+      "low_econ_utility": 395.0
+    },
+    "Yorick": {
+      "calc_key": "Yorick",
+      "lv3": {
+        "camp_dps": 72.63,
+        "raw_dps": 103.13,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 818.0,
+        "armor": 43.0,
+        "mr": 35.0,
+        "ehp_phys": 1169.74
+      },
+      "lv6": {
+        "damage_carry": 1265.6,
+        "damage_mage": 1301.9,
+        "raw_phys": 1345.94,
+        "raw_mag": 463.68,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1100.0,
+        "armor": 54.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 3415.88,
+        "ehp_phys": 2887.5
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 96.1,
+      "jg_aoe_dps": 154.4,
+      "jg_clear_speed": 4.8152,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1484.7,
+      "level_sensitivity": 0.7961,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Yunara": {
+      "calc_key": "Yunara",
+      "lv3": {
+        "camp_dps": 38.45,
+        "raw_dps": 54.6,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 752.0,
+        "armor": 31.0,
+        "mr": 35.0,
+        "ehp_phys": 985.12
+      },
+      "lv6": {
+        "damage_carry": 519.1,
+        "damage_mage": 533.5,
+        "raw_phys": 468.94,
+        "raw_mag": 267.96,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1024.0,
+        "armor": 42.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1213.97,
+        "ehp_phys": 2550.2
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 61.9,
+      "jg_aoe_dps": 108.3,
+      "jg_clear_speed": 4.4285,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1040.1,
+      "level_sensitivity": 0.7006,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Yuumi": {
+      "calc_key": "Yuumi",
+      "lv3": {
+        "camp_dps": 33.17,
+        "raw_dps": 47.1,
+        "cc": 0.0,
+        "sustain": 65.0,
+        "hp": 602.0,
+        "armor": 31.0,
+        "mr": 27.0,
+        "ehp_phys": 788.62
+      },
+      "lv6": {
+        "damage_carry": 551.7,
+        "damage_mage": 565.1,
+        "raw_phys": 365.98,
+        "raw_mag": 410.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 130.0,
+        "hp": 773.0,
+        "armor": 42.0,
+        "mr": 29.0
+      },
+      "lv11": {
+        "raw_total": 1106.0,
+        "ehp_phys": 1790.1
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 56.7,
+      "jg_aoe_dps": 89.6,
+      "jg_clear_speed": 4.2833,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 941.1,
+      "level_sensitivity": 0.528,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 130.0
+    },
+    "Zaahen": {
+      "calc_key": "Zaahen",
+      "lv3": {
+        "camp_dps": 50.09,
+        "raw_dps": 71.13,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 808.0,
+        "armor": 43.0,
+        "mr": 35.0,
+        "ehp_phys": 1155.44
+      },
+      "lv6": {
+        "damage_carry": 791.7,
+        "damage_mage": 817.9,
+        "raw_phys": 1112.33,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1090.0,
+        "armor": 56.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1573.6,
+        "ehp_phys": 2952.0
+      },
+      "monster_mods": {
+        "raw_monster_mult": 2.0,
+        "eff_monster_mult": 1.45,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 96.1,
+      "jg_aoe_dps": 179.9,
+      "jg_clear_speed": 4.904,
+      "jg_monster_mod": 0.3716,
+      "jg_clear_sustain": 1390.4,
+      "level_sensitivity": 0.5754,
+      "eff_cc6": 1.25,
+      "low_econ_utility": 225.0
+    },
+    "Zac": {
+      "calc_key": "Zac",
+      "lv3": {
+        "camp_dps": 55.05,
+        "raw_dps": 78.17,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 846.0,
+        "armor": 41.0,
+        "mr": 35.0,
+        "ehp_phys": 1192.86
+      },
+      "lv6": {
+        "damage_carry": 858.9,
+        "damage_mage": 875.5,
+        "raw_phys": 438.04,
+        "raw_mag": 764.82,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1116.0,
+        "armor": 54.0,
+        "mr": 40.0
+      },
+      "lv11": {
+        "raw_total": 1832.55,
+        "ehp_phys": 2937.39
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 78.6,
+      "jg_aoe_dps": 150.0,
+      "jg_clear_speed": 4.7158,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1427.9,
+      "level_sensitivity": 0.6163,
+      "eff_cc6": 1.0,
+      "low_econ_utility": 180.0
+    },
+    "Zed": {
+      "calc_key": "Zed",
+      "lv3": {
+        "camp_dps": 51.48,
+        "raw_dps": 73.1,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 800.0,
+        "armor": 39.0,
+        "mr": 32.0,
+        "ehp_phys": 1112.0
+      },
+      "lv6": {
+        "damage_carry": 723.8,
+        "damage_mage": 749.6,
+        "raw_phys": 1049.43,
+        "raw_mag": 0.0,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1045.0,
+        "armor": 51.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 1488.02,
+        "ehp_phys": 2634.79
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 0.912,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 70.4,
+      "jg_aoe_dps": 136.2,
+      "jg_clear_speed": 4.6156,
+      "jg_monster_mod": -0.0921,
+      "jg_clear_sustain": 1167.0,
+      "level_sensitivity": 0.5438,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Zeri": {
+      "calc_key": "Zeri",
+      "lv3": {
+        "camp_dps": 105.03,
+        "raw_dps": 149.14,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 762.0,
+        "armor": 30.0,
+        "mr": 35.0,
+        "ehp_phys": 990.6
+      },
+      "lv6": {
+        "damage_carry": 1231.2,
+        "damage_mage": 1267.6,
+        "raw_phys": 1264.7,
+        "raw_mag": 491.68,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1034.0,
+        "armor": 41.0,
+        "mr": 37.0
+      },
+      "lv11": {
+        "raw_total": 2227.68,
+        "ehp_phys": 2519.65
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 1.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 128.5,
+      "jg_aoe_dps": 161.4,
+      "jg_clear_speed": 4.9721,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1225.6,
+      "level_sensitivity": 0.4983,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Ziggs": {
+      "calc_key": "Ziggs",
+      "lv3": {
+        "camp_dps": 50.91,
+        "raw_dps": 72.3,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 762.0,
+        "armor": 28.0,
+        "mr": 32.0,
+        "ehp_phys": 975.36
+      },
+      "lv6": {
+        "damage_carry": 916.7,
+        "damage_mage": 936.0,
+        "raw_phys": 401.93,
+        "raw_mag": 875.98,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1025.0,
+        "armor": 40.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1917.98,
+        "ehp_phys": 2488.32
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 74.4,
+      "jg_aoe_dps": 143.0,
+      "jg_clear_speed": 4.6659,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1030.4,
+      "level_sensitivity": 0.6174,
+      "eff_cc6": 0.0,
+      "low_econ_utility": 0.0
+    },
+    "Zilean": {
+      "calc_key": "Zilean",
+      "lv3": {
+        "camp_dps": 32.89,
+        "raw_dps": 46.7,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 716.0,
+        "armor": 31.0,
+        "mr": 32.0,
+        "ehp_phys": 937.96
+      },
+      "lv6": {
+        "damage_carry": 385.3,
+        "damage_mage": 396.5,
+        "raw_phys": 384.03,
+        "raw_mag": 165.06,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 953.0,
+        "armor": 44.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 846.0,
+        "ehp_phys": 2378.88
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 56.4,
+      "jg_aoe_dps": 100.8,
+      "jg_clear_speed": 4.3486,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 993.0,
+      "level_sensitivity": 0.6371,
+      "eff_cc6": 1.5,
+      "low_econ_utility": 270.0
+    },
+    "Zoe": {
+      "calc_key": "Zoe",
+      "lv3": {
+        "camp_dps": 175.05,
+        "raw_dps": 248.57,
+        "cc": 0.0,
+        "sustain": 0.0,
+        "hp": 786.0,
+        "armor": 28.0,
+        "mr": 32.0,
+        "ehp_phys": 1006.08
+      },
+      "lv6": {
+        "damage_carry": 1832.0,
+        "damage_mage": 1865.3,
+        "raw_phys": 425.95,
+        "raw_mag": 2107.42,
+        "raw_true": 0.0,
+        "cc": 0.0,
+        "sustain_supp": 0.0,
+        "hp": 1049.0,
+        "armor": 40.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 4958.7,
+        "ehp_phys": 2527.2
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 0.0
+      },
+      "jg_single_dps": 198.5,
+      "jg_aoe_dps": 292.7,
+      "jg_clear_speed": 5.4886,
+      "jg_monster_mod": 0.0,
+      "jg_clear_sustain": 1061.1,
+      "level_sensitivity": 0.8391,
+      "eff_cc6": 2.25,
+      "low_econ_utility": 405.0
+    },
+    "Zyra": {
+      "calc_key": "Zyra",
+      "lv3": {
+        "camp_dps": 48.48,
+        "raw_dps": 68.84,
+        "cc": 1.0,
+        "sustain": 0.0,
+        "hp": 711.0,
+        "armor": 35.0,
+        "mr": 32.0,
+        "ehp_phys": 959.85
+      },
+      "lv6": {
+        "damage_carry": 810.2,
+        "damage_mage": 828.0,
+        "raw_phys": 395.96,
+        "raw_mag": 735.84,
+        "raw_true": 0.0,
+        "cc": 1.0,
+        "sustain_supp": 0.0,
+        "hp": 941.0,
+        "armor": 46.0,
+        "mr": 35.0
+      },
+      "lv11": {
+        "raw_total": 1668.75,
+        "ehp_phys": 2307.4
+      },
+      "monster_mods": {
+        "raw_monster_mult": 1.0,
+        "eff_monster_mult": 1.0,
+        "bonus_monster_flat": 0.0,
+        "monster_heal": 0.0,
+        "monster_cc": 0.0,
+        "grove_clear": 0.0,
+        "summon_tank": 1.0
+      },
+      "jg_single_dps": 72.0,
+      "jg_aoe_dps": 138.8,
+      "jg_clear_speed": 4.6352,
+      "jg_monster_mod": 0.15,
+      "jg_clear_sustain": 1274.8,
+      "level_sensitivity": 0.577,
+      "eff_cc6": 4.0,
+      "low_econ_utility": 720.0
+    }
+  }
+}
