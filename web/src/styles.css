@@ -407,3 +407,117 @@ tr.clickable { cursor: pointer; }
   font-size: 12px;
   padding: 18px 0;
 }
+
+/* Entity Icons & Polish */
+.entity-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  vertical-align: middle;
+}
+
+.clickable-inline {
+  cursor: pointer;
+  transition: opacity 0.12s ease;
+}
+.clickable-inline:hover {
+  opacity: 0.85;
+  text-decoration: underline;
+}
+
+.pair-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+}
+
+.pair-plus {
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.champ-icon {
+  display: inline-block;
+  object-fit: cover;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-elev);
+  flex-shrink: 0;
+}
+
+.item-icon {
+  display: inline-block;
+  object-fit: cover;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: var(--bg-elev);
+  flex-shrink: 0;
+}
+
+.icon-fallback {
+  display: inline-grid;
+  place-items: center;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-elev);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.item-pill {
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 3px 8px 3px 5px;
+  font-size: 12px;
+  gap: 6px;
+}
+
+.item-role-prefix {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding-left: 3px;
+}
+
+.team-logo-wrap {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.team-monogram {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--bg-elev);
+  border: 1.5px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.slot-row-rich {
+  display: grid;
+  grid-template-columns: 62px 28px 1fr 28px;
+  gap: 8px;
+  align-items: center;
+}
+
+.role-label-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: center;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 0;
+}
+

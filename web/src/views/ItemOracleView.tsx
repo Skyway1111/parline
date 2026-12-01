@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, MetaPayload } from "../api";
+import { ChampIcon, ItemIcon, labelRole } from "../ui";
 
 interface OraclePreset {
   id: string;
@@ -158,7 +159,7 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
       {/* 10-Champ Context Strip */}
       <div className="grid-2">
         <div className="card">
-          <div className="card-title" style={{ color: "var(--blue)" }}>Allies (Subject: {subject.champion})</div>
+          <div className="card-title" style={{ color: "var(--blue)" }}>Allies (Evaluating: {subject.champion})</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
             {preset.allies.map((a, idx) => (
               <div
@@ -166,18 +167,23 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
-                  padding: "5px 8px",
-                  borderRadius: 6,
+                  alignItems: "center",
+                  padding: "6px 10px",
+                  borderRadius: 7,
                   background: idx === preset.subjectIndex ? "var(--teal-soft)" : "var(--bg-elev)",
                   border: idx === preset.subjectIndex ? "1px solid rgba(45,212,191,0.4)" : "1px solid var(--border)",
                   fontSize: 12,
                 }}
               >
-                <span>
-                  <strong className={idx === preset.subjectIndex ? "pos" : ""}>{a.champion}</strong>{" "}
-                  <span className="mono" style={{ color: "var(--text-dim)", fontSize: 11 }}>Lv{a.level}</span>
+                <span className="entity-inline">
+                  <ChampIcon name={a.champion} size={24} borderColor={idx === preset.subjectIndex ? "var(--teal)" : "rgba(56,189,248,0.45)"} />
+                  <strong className={idx === preset.subjectIndex ? "pos" : ""}>{a.champion}</strong>
+                  <span className="mono" style={{ color: "var(--text-dim)", fontSize: 11 }}>Lv {a.level}</span>
                 </span>
-                <span style={{ color: "var(--text-muted)", fontSize: 11.5 }}>{a.items.join(" · ")}</span>
+                <span className="pair-inline">
+                  {a.items.map((it) => <ItemIcon key={it} name={it} size={22} />)}
+                  <ItemIcon name={a.boots} size={20} />
+                </span>
               </div>
             ))}
           </div>
@@ -192,18 +198,23 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
-                  padding: "5px 8px",
-                  borderRadius: 6,
+                  alignItems: "center",
+                  padding: "6px 10px",
+                  borderRadius: 7,
                   background: "var(--bg-elev)",
                   border: "1px solid var(--border)",
                   fontSize: 12,
                 }}
               >
-                <span>
-                  <strong>{e.champion}</strong>{" "}
-                  <span className="mono" style={{ color: "var(--text-dim)", fontSize: 11 }}>Lv{e.level}</span>
+                <span className="entity-inline">
+                  <ChampIcon name={e.champion} size={24} borderColor="rgba(251,113,133,0.45)" />
+                  <strong>{e.champion}</strong>
+                  <span className="mono" style={{ color: "var(--text-dim)", fontSize: 11 }}>Lv {e.level}</span>
                 </span>
-                <span style={{ color: "var(--text-muted)", fontSize: 11.5 }}>{e.items.join(" · ")}</span>
+                <span className="pair-inline">
+                  {e.items.map((it) => <ItemIcon key={it} name={it} size={22} />)}
+                  <ItemIcon name={e.boots} size={20} />
+                </span>
               </div>
             ))}
           </div>
@@ -216,7 +227,10 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
       {!busy && ranked.length > 0 && (
         <div className="card">
           <div className="card-title">
-            <span>Causal Item Ranking for {subject.champion} ({subject.role})</span>
+            <span className="entity-inline">
+              <ChampIcon name={subject.champion} size={22} />
+              Causal Item Ranking for {subject.champion} ({labelRole(subject.role)})
+            </span>
             <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
               Normalized to 2,500g · ΔW vs pool mean
             </span>
@@ -243,7 +257,12 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
                   return (
                     <tr key={r.item}>
                       <td className="mono" style={{ color: i === 0 ? "var(--teal)" : "var(--text-dim)" }}>#{i + 1}</td>
-                      <td style={{ fontWeight: 600, color: i === 0 ? "var(--teal)" : "var(--text)" }}>{r.item}</td>
+                      <td style={{ fontWeight: 600, color: i === 0 ? "var(--teal)" : "var(--text)" }}>
+                        <span className="entity-inline">
+                          <ItemIcon name={r.item} size={24} />
+                          <span>{r.item}</span>
+                        </span>
+                      </td>
                       <td className="mono" style={{ color: "var(--text-muted)" }}>{r.gold}g</td>
                       <td className={`mono ${r.delta_w_pp >= 0 ? "pos" : "neg"}`} style={{ fontWeight: 700 }}>
                         {r.delta_w_pp >= 0 ? "+" : ""}{r.delta_w_pp.toFixed(2)}pp

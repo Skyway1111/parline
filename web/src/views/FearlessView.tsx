@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
 import { api, MetaPayload } from "../api";
+import {
+  ChampChip,
+  ChampIcon,
+  ItemChip,
+  formatThreatRole,
+  labelRole,
+  labelStrategy,
+} from "../ui";
 
 const ROLES = ["top", "jng", "mid", "bot", "sup"] as const;
 
@@ -156,17 +164,17 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                 <option value="red">Red</option>
               </select>
             </label>
-            <label className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+            <label style={{ fontSize: 12, color: "var(--text-muted)" }}>
               Pick Role{" "}
               <select value={targetRole} onChange={(e) => setTargetRole(e.target.value)}>
-                {ROLES.map((r) => <option key={r} value={r}>{r.toUpperCase()}</option>)}
+                {ROLES.map((r) => <option key={r} value={r}>{labelRole(r)}</option>)}
               </select>
             </label>
-            <label className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-              Choke Role{" "}
+            <label style={{ fontSize: 12, color: "var(--text-muted)" }}>
+              Choke Strategy{" "}
               <select value={chokeRole} onChange={(e) => setChokeRole(e.target.value)}>
                 <option value="none">None (Greedy)</option>
-                {ROLES.map((r) => <option key={r} value={r}>Pinch {r.toUpperCase()}</option>)}
+                {ROLES.map((r) => <option key={r} value={r}>Pinch {labelRole(r)} Pool</option>)}
               </select>
             </label>
           </div>
@@ -183,8 +191,13 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
           <div className="side-col">
             <div className="side-head" style={{ color: "var(--blue)" }}>Blue Board</div>
             {ROLES.map((r) => (
-              <div className="slot-row" key={`fb-${r}`}>
-                <span className="role-tag">{r}</span>
+              <div className="slot-row-rich" style={{ gridTemplateColumns: "62px 26px 1fr" }} key={`fb-${r}`}>
+                <span className="role-label-pill">{labelRole(r)}</span>
+                {bluePartial[r] ? (
+                  <ChampIcon name={bluePartial[r]} size={26} borderColor="rgba(56, 189, 248, 0.55)" />
+                ) : (
+                  <span className="icon-fallback" style={{ width: 26, height: 26, borderRadius: 6, fontSize: 10 }}>?</span>
+                )}
                 <select
                   value={bluePartial[r] ?? ""}
                   onChange={(e) => {
@@ -194,7 +207,7 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                     setBluePartial(next);
                   }}
                 >
-                  <option value="">— Open ({r}) —</option>
+                  <option value="">— Open ({labelRole(r)}) —</option>
                   {meta.champions.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
@@ -204,8 +217,13 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
           <div className="side-col">
             <div className="side-head" style={{ color: "var(--rose)" }}>Red Board</div>
             {ROLES.map((r) => (
-              <div className="slot-row" key={`fr-${r}`}>
-                <span className="role-tag">{r}</span>
+              <div className="slot-row-rich" style={{ gridTemplateColumns: "62px 26px 1fr" }} key={`fr-${r}`}>
+                <span className="role-label-pill">{labelRole(r)}</span>
+                {redPartial[r] ? (
+                  <ChampIcon name={redPartial[r]} size={26} borderColor="rgba(251, 113, 133, 0.55)" />
+                ) : (
+                  <span className="icon-fallback" style={{ width: 26, height: 26, borderRadius: 6, fontSize: 10 }}>?</span>
+                )}
                 <select
                   value={redPartial[r] ?? ""}
                   onChange={(e) => {
@@ -215,7 +233,7 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                     setRedPartial(next);
                   }}
                 >
-                  <option value="">— Open ({r}) —</option>
+                  <option value="">— Open ({labelRole(r)}) —</option>
                   {meta.champions.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
@@ -228,7 +246,7 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
       <div className="grid-asymmetric">
         <div className="card">
           <div className="card-title">
-            <span>Recommended {side.toUpperCase()} {targetRole.toUpperCase()} Picks</span>
+            <span>Recommended {side === "blue" ? "Blue" : "Red"} {labelRole(targetRole)} Picks</span>
             <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>Click a row to lock into board</span>
           </div>
           <div className="table-wrap">
@@ -255,23 +273,27 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                     }}
                   >
                     <td className="mono" style={{ color: idx === 0 ? "var(--teal)" : "var(--text-dim)" }}>#{idx + 1}</td>
-                    <td style={{ fontWeight: 600, color: idx === 0 ? "var(--teal)" : "var(--text)" }}>{r.champion}</td>
+                    <td style={{ fontWeight: 600 }}>
+                      <ChampChip name={r.champion} size={22} side={idx === 0 ? undefined : undefined} />
+                    </td>
                     <td className="mono">{r.minimax_win_pct?.toFixed(2)}%</td>
                     <td className={`mono ${(r.item_unlock_pp ?? 0) >= 0 ? "pos" : "neg"}`}>
                       {r.item_unlock_pp !== undefined ? `${r.item_unlock_pp >= 0 ? "+" : ""}${r.item_unlock_pp.toFixed(2)}pp` : "—"}
                     </td>
-                    <td className="mono" style={{ fontWeight: 700 }}>
+                    <td className="mono" style={{ fontWeight: 700, color: idx === 0 ? "var(--teal)" : "var(--text)" }}>
                       {(r.series_adjusted_win_pct ?? r.closed_loop_win_pct ?? r.minimax_win_pct).toFixed(2)}%
                     </td>
                     <td className="mono" style={{ color: "var(--amber)" }}>
                       {r.par_25m_gold >= 0 ? "+" : ""}{Math.round(r.par_25m_gold)}g
                     </td>
-                    <td style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                      {r.prescribed_items
-                        ? Object.entries(r.prescribed_items)
-                            .map(([k, v]) => `${k}:${v}`)
-                            .join(" · ")
-                        : "—"}
+                    <td>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        {r.prescribed_items
+                          ? Object.entries(r.prescribed_items).map(([k, v]) => (
+                              <ItemChip key={k} name={String(v)} rolePrefix={k} size={18} />
+                            ))
+                          : "—"}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -284,14 +306,14 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
           <div className="card-title">Phase-2 Ban Targets</div>
           <div className="card-sub">Ranked by minimax damage inflicted + Fearless choke bonus</div>
           {banRecs.length === 0 ? (
-            <div className="loading">All opponent roles are locked — open a red/blue slot to see Phase-2 ban impact.</div>
+            <div className="loading">All opponent roles are locked — open a Red or Blue slot to see Phase-2 ban impact.</div>
           ) : (
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
                     <th>Ban</th>
-                    <th>Roles</th>
+                    <th>Threat Roles</th>
                     <th>Ban Value</th>
                     <th>Par Damage</th>
                   </tr>
@@ -299,9 +321,11 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                 <tbody>
                   {banRecs.map((b) => (
                     <tr key={b.ban_champion}>
-                      <td style={{ fontWeight: 600 }}>{b.ban_champion}</td>
-                      <td className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                        {(b.threat_roles || []).join(", ")}
+                      <td style={{ fontWeight: 600 }}>
+                        <ChampChip name={b.ban_champion} size={22} />
+                      </td>
+                      <td style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                        {(b.threat_roles || []).map(formatThreatRole).join(", ")}
                       </td>
                       <td className="mono pos">+{b.ban_value_pp}pp</td>
                       <td className="mono warn">{Math.round(b.par_damage_gold)}g</td>
@@ -320,7 +344,10 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
           <div className="card">
             <div className="card-title">Fearless G1 → G5 Role-Pool Attrition Cliffs</div>
             <div className="card-sub">
-              Most vulnerable order: <span className="mono warn">{attrition.most_vulnerable_roles_order.join(" → ").toUpperCase()}</span>
+              Most vulnerable order:{" "}
+              <span className="warn" style={{ fontWeight: 600 }}>
+                {attrition.most_vulnerable_roles_order.map(labelRole).join(" → ")}
+              </span>
             </div>
             <div className="table-wrap">
               <table>
@@ -329,7 +356,7 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                     <th>Role</th>
                     <th>Viable Pool</th>
                     <th>G5 Cliff</th>
-                    <th>+3 Ban Choke Tax</th>
+                    <th>+3 Ban Tax</th>
                     <th>Tier-S Core</th>
                   </tr>
                 </thead>
@@ -339,11 +366,17 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                     if (!row) return null;
                     return (
                       <tr key={r}>
-                        <td className="mono" style={{ textTransform: "uppercase", fontWeight: 700 }}>{r}</td>
+                        <td style={{ fontWeight: 600 }}>{labelRole(r)}</td>
                         <td className="mono">{row.viable_pool_n}</td>
                         <td className="mono neg">{row.g5_quality_cliff_g}g</td>
                         <td className="mono warn">{row.choke_leverage_g45_g}g</td>
-                        <td style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{row.tier_s_champs.join(", ")}</td>
+                        <td>
+                          <span className="pair-inline">
+                            {row.tier_s_champs.map((ch: string) => (
+                              <ChampIcon key={ch} name={ch} size={22} />
+                            ))}
+                          </span>
+                        </td>
                       </tr>
                     );
                   })}
@@ -355,12 +388,12 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
 
         <div className="card">
           <div className="card-title">
-            <span>Full Bo5 Strategy DP Simulator (Greedy vs Role-Choke vs Save-Ace)</span>
+            <span>Full Bo5 Strategy DP Simulator</span>
             <button className="btn-ghost" onClick={runBo5Solver} disabled={solvingBo5}>
               {solvingBo5 ? "Simulating…" : "Run 24-Rollout Bo5"}
             </button>
           </div>
-          <div className="card-sub">Exact dynamic programming over (wins_A, wins_B) states with 0 → 40 permanent Fearless lockouts.</div>
+          <div className="card-sub">Exact dynamic programming over (wins A, wins B) states with 0 → 40 permanent Fearless lockouts.</div>
           {bo5Sim ? (
             <div className="table-wrap">
               <table>
@@ -375,7 +408,7 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                 <tbody>
                   {bo5Sim.all_strategies.map((s: any) => (
                     <tr key={s.strategy_a}>
-                      <td className="mono" style={{ fontWeight: 600 }}>{s.strategy_a}</td>
+                      <td style={{ fontWeight: 600 }}>{labelStrategy(s.strategy_a)}</td>
                       <td className="mono">{s.bo5_series_win_pct.toFixed(2)}%</td>
                       <td className={`mono ${s.delta_vs_greedy_pp >= 0 ? "pos" : "neg"}`}>
                         {s.delta_vs_greedy_pp >= 0 ? "+" : ""}{s.delta_vs_greedy_pp.toFixed(2)}pp

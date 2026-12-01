@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, MetaPayload } from "./api";
+import { AssetsContext } from "./ui";
 import { DraftLabView } from "./views/DraftLabView";
 import { FearlessView } from "./views/FearlessView";
 import { ChampionView } from "./views/ChampionView";
@@ -61,6 +62,7 @@ export function App() {
         </div>
       </header>
 
+      <AssetsContext.Provider value={meta?.assets ?? { champions: {}, items: {}, teams: {} }}>
       <main className="page">
         {err && (
           <div className="card" style={{ borderColor: "var(--rose)" }}>
@@ -76,6 +78,7 @@ export function App() {
         {meta && tab === "items" && <ItemOracleView meta={meta} />}
         {meta && tab === "teams" && <TeamDnaView />}
       </main>
+      </AssetsContext.Provider>
     </>
   );
 }

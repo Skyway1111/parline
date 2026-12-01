@@ -103,6 +103,7 @@ def api_meta() -> dict[str, Any]:
         "role_pools": st.copilot.role_pools,
         "deep_role_pools": st.role_champions,
         "presets": PRESET_MATCHUPS,
+        "assets": st.assets_manifest,
         "calculator_available": st.calc_ready,
         "counts": {
             "champions": len(st.champions),

@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
 import { api, DraftAnalysis, MetaPayload } from "../api";
+import {
+  ChampChip,
+  ChampIcon,
+  ChampPair,
+  ItemChip,
+  formatDamageTag,
+  labelRole,
+  labelUnit,
+} from "../ui";
 
 const ROLES = ["top", "jng", "mid", "bot", "sup"] as const;
 
@@ -115,27 +124,25 @@ export function DraftLabView({
           <div className="side-col">
             <div className="side-head" style={{ color: "var(--blue)" }}>Blue Side</div>
             {ROLES.map((r, i) => (
-              <div className="slot-row" key={`b-${r}`}>
-                <span className="role-tag">{r}</span>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <select
-                    style={{ flex: 1 }}
-                    value={blue[i]}
-                    onChange={(e) => updateSlot("blue", i, e.target.value)}
-                  >
-                    {meta.champions.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                  <button
-                    className="btn-ghost"
-                    style={{ padding: "4px 8px", fontSize: 11 }}
-                    title={`Inspect ${blue[i]} dossier`}
-                    onClick={() => onInspectChampion(blue[i])}
-                  >
-                    ↗
-                  </button>
-                </div>
+              <div className="slot-row-rich" key={`b-${r}`}>
+                <span className="role-label-pill">{labelRole(r)}</span>
+                <ChampIcon name={blue[i]} size={28} borderColor="rgba(56, 189, 248, 0.55)" />
+                <select
+                  value={blue[i]}
+                  onChange={(e) => updateSlot("blue", i, e.target.value)}
+                >
+                  {meta.champions.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+                <button
+                  className="btn-ghost"
+                  style={{ padding: "4px 6px", fontSize: 11 }}
+                  title={`Inspect ${blue[i]} dossier`}
+                  onClick={() => onInspectChampion(blue[i])}
+                >
+                  ↗
+                </button>
               </div>
             ))}
           </div>
@@ -152,27 +159,25 @@ export function DraftLabView({
           <div className="side-col">
             <div className="side-head" style={{ color: "var(--rose)" }}>Red Side</div>
             {ROLES.map((r, i) => (
-              <div className="slot-row" key={`r-${r}`}>
-                <span className="role-tag">{r}</span>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <select
-                    style={{ flex: 1 }}
-                    value={red[i]}
-                    onChange={(e) => updateSlot("red", i, e.target.value)}
-                  >
-                    {meta.champions.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                  <button
-                    className="btn-ghost"
-                    style={{ padding: "4px 8px", fontSize: 11 }}
-                    title={`Inspect ${red[i]} dossier`}
-                    onClick={() => onInspectChampion(red[i])}
-                  >
-                    ↗
-                  </button>
-                </div>
+              <div className="slot-row-rich" key={`r-${r}`}>
+                <span className="role-label-pill">{labelRole(r)}</span>
+                <ChampIcon name={red[i]} size={28} borderColor="rgba(251, 113, 133, 0.55)" />
+                <select
+                  value={red[i]}
+                  onChange={(e) => updateSlot("red", i, e.target.value)}
+                >
+                  {meta.champions.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+                <button
+                  className="btn-ghost"
+                  style={{ padding: "4px 6px", fontSize: 11 }}
+                  title={`Inspect ${red[i]} dossier`}
+                  onClick={() => onInspectChampion(red[i])}
+                >
+                  ↗
+                </button>
               </div>
             ))}
           </div>
@@ -402,11 +407,13 @@ export function DraftLabView({
                   <tbody>
                     {data.lane_counters.map((lc) => (
                       <tr key={lc.role}>
-                        <td className="mono" style={{ textTransform: "uppercase", color: "var(--text-muted)" }}>{lc.role}</td>
+                        <td style={{ fontWeight: 600, color: "var(--text-muted)" }}>{labelRole(lc.role)}</td>
                         <td>
-                          <span style={{ color: "var(--blue)", cursor: "pointer" }} onClick={() => onInspectChampion(lc.blue)}>{lc.blue}</span>
-                          <span style={{ color: "var(--text-dim)" }}> vs </span>
-                          <span style={{ color: "var(--rose)", cursor: "pointer" }} onClick={() => onInspectChampion(lc.red)}>{lc.red}</span>
+                          <span className="pair-inline">
+                            <ChampChip name={lc.blue} size={20} side="blue" onClick={() => onInspectChampion(lc.blue)} />
+                            <span style={{ color: "var(--text-dim)", fontSize: 11, margin: "0 2px" }}>vs</span>
+                            <ChampChip name={lc.red} size={20} side="red" onClick={() => onInspectChampion(lc.red)} />
+                          </span>
                         </td>
                         <td className={`mono ${lc.delta_gd15 >= 0 ? "pos" : "neg"}`}>{fmtGold(lc.delta_gd15)}</td>
                         <td className={`mono ${lc.delta_win_pp >= 0 ? "pos" : "neg"}`}>{fmtPP(lc.delta_win_pp)}</td>
@@ -422,17 +429,17 @@ export function DraftLabView({
             </div>
 
             <div className="card">
-              <div className="card-title">Duo / Trio Synergy Tensor &amp; Damage Profile</div>
+              <div className="card-title">Duo &amp; Trio Synergy + Damage Profile</div>
               <div className="card-sub">
                 Total Synergy: <strong className={data.synergy.total_synergy_win_pp >= 0 ? "pos mono" : "neg mono"}>{fmtPP(data.synergy.total_synergy_win_pp)}</strong>
                 {" · "}GD15 <strong className="mono">{fmtGold(data.synergy.total_synergy_gd15)}</strong>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
                 <span className={`badge ${data.synergy.blue_damage_profile.damage_profile_tag.includes("TAX") ? "badge-rose" : "badge-teal"}`}>
-                  Blue: {data.synergy.blue_damage_profile.damage_profile_tag} ({data.synergy.blue_damage_profile.topside_magic_share_pct}% AP)
+                  Blue · {formatDamageTag(data.synergy.blue_damage_profile.damage_profile_tag)} ({data.synergy.blue_damage_profile.topside_magic_share_pct}% AP)
                 </span>
                 <span className={`badge ${data.synergy.red_damage_profile.damage_profile_tag.includes("TAX") ? "badge-amber" : "badge-blue"}`}>
-                  Red: {data.synergy.red_damage_profile.damage_profile_tag} ({data.synergy.red_damage_profile.topside_magic_share_pct}% AP)
+                  Red · {formatDamageTag(data.synergy.red_damage_profile.damage_profile_tag)} ({data.synergy.red_damage_profile.topside_magic_share_pct}% AP)
                 </span>
               </div>
               <div className="table-wrap">
@@ -449,39 +456,39 @@ export function DraftLabView({
                   <tbody>
                     {Object.entries(data.synergy.empirical_ally_duos).map(([k, v]) => (
                       <tr key={k}>
-                        <td className="mono" style={{ color: "var(--text-muted)" }}>{k}</td>
+                        <td style={{ fontWeight: 600, color: "var(--text-muted)" }}>{labelUnit(k)}</td>
                         <td style={{ fontSize: 12 }}>
-                          <span style={{ color: "var(--blue)" }}>{v.blue_pair}</span>
-                          <span style={{ color: "var(--text-dim)" }}> vs </span>
-                          <span style={{ color: "var(--rose)" }}>{v.red_pair}</span>
+                          <span className="pair-inline" style={{ flexWrap: "wrap" }}>
+                            <ChampPair pairStr={v.blue_pair} side="blue" onInspect={onInspectChampion} />
+                            <span style={{ color: "var(--text-dim)", fontSize: 11, margin: "0 3px" }}>vs</span>
+                            <ChampPair pairStr={v.red_pair} side="red" onInspect={onInspectChampion} />
+                          </span>
                         </td>
                         <td className={`mono ${v.delta_gd15 >= 0 ? "pos" : "neg"}`}>{fmtGold(v.delta_gd15)}</td>
                         <td className={`mono ${v.delta_win_pp >= 0 ? "pos" : "neg"}`}>{fmtPP(v.delta_win_pp)}</td>
-                        <td className="mono" style={{ color: "var(--text-dim)" }}>{v.n_blue}/{v.n_red}</td>
+                        <td className="mono" style={{ color: "var(--text-dim)" }}>{v.n_blue} / {v.n_red}</td>
                       </tr>
                     ))}
                     <tr>
-                      <td className="mono" style={{ color: "var(--amber)" }}>top+jng+mid</td>
-                      <td style={{ fontSize: 12, color: "var(--text-muted)" }}>Structural Grubs / Damage Trio</td>
+                      <td style={{ fontWeight: 600, color: "var(--amber)" }}>Topside Trio</td>
+                      <td style={{ fontSize: 12, color: "var(--text-muted)" }}>Structural Grubs &amp; Damage Profile</td>
                       <td className={`mono ${(data.synergy.structural_gd15_by_group.top_jng_mid_trio ?? 0) >= 0 ? "pos" : "neg"}`}>
                         {fmtGold(data.synergy.structural_gd15_by_group.top_jng_mid_trio ?? 0)}
                       </td>
                       <td className={`mono ${(data.synergy.structural_win_pp_by_group.top_jng_mid_trio ?? 0) >= 0 ? "pos" : "neg"}`}>
                         {fmtPP(data.synergy.structural_win_pp_by_group.top_jng_mid_trio ?? 0)}
                       </td>
-                      <td className="mono" style={{ color: "var(--text-dim)" }}>physics</td>
+                      <td style={{ color: "var(--text-dim)", fontSize: 11 }}>Physics</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
               {data.item_synergy?.blue && (
-                <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--border)", fontSize: 11.5, color: "var(--text-muted)" }}>
-                  <strong>Prescribed Items — Blue:</strong>{" "}
-                  Sup <span className="pos mono">{data.item_synergy.blue.sup_best}</span> · Bot{" "}
-                  <span className="pos mono">{data.item_synergy.blue.bot_best}</span>
-                  {data.item_synergy.blue.jng_best && (
-                    <> · Jng <span className="pos mono">{data.item_synergy.blue.jng_best}</span></>
-                  )}
+                <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--text-muted)" }}>Blue Prescribed Items</span>
+                  {data.item_synergy.blue.sup_best && <ItemChip name={data.item_synergy.blue.sup_best} rolePrefix="sup" />}
+                  {data.item_synergy.blue.bot_best && <ItemChip name={data.item_synergy.blue.bot_best} rolePrefix="bot" />}
+                  {data.item_synergy.blue.jng_best && <ItemChip name={data.item_synergy.blue.jng_best} rolePrefix="jng" />}
                 </div>
               )}
             </div>

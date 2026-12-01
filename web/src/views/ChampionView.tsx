@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, MetaPayload } from "../api";
+import { ChampChip, ChampIcon, labelMechanism, labelRole, labelUnit } from "../ui";
 
 const SPOTLIGHTS = ["Ivern", "Rumble", "Smolder", "Azir", "Jinx", "Lee Sin", "Xin Zhao", "Ambessa", "K'Sante", "Lulu"];
 
@@ -85,7 +86,7 @@ export function ChampionView({
                     setQuery("");
                   }}
                 >
-                  {c}
+                  <ChampChip name={c} size={20} />
                 </div>
               ))}
             </div>
@@ -99,11 +100,13 @@ export function ChampionView({
           <button
             key={c}
             className={`chip ${champ === c ? "active" : ""}`}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, paddingLeft: 6 }}
             onClick={() => {
               setChamp(c);
               setRole(undefined);
             }}
           >
+            <ChampIcon name={c} size={18} />
             {c}
           </button>
         ))}
@@ -115,42 +118,49 @@ export function ChampionView({
         <>
           {/* Champion Header Card */}
           <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <h2 style={{ fontSize: 22, fontWeight: 700 }}>{dossier.champion}</h2>
-                <div className="chip-row">
-                  {dossier.played_roles.map((r: string) => (
-                    <button
-                      key={r}
-                      className={`chip ${dossier.role === r ? "active" : ""}`}
-                      onClick={() => setRole(r)}
-                      style={{ textTransform: "uppercase", fontSize: 11 }}
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <ChampIcon name={dossier.champion} size={52} borderColor="rgba(45, 212, 191, 0.55)" />
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <h2 style={{ fontSize: 22, fontWeight: 700 }}>{dossier.champion}</h2>
+                  <div className="chip-row">
+                    {dossier.played_roles.map((r: string) => (
+                      <button
+                        key={r}
+                        className={`chip ${dossier.role === r ? "active" : ""}`}
+                        onClick={() => setRole(r)}
+                        style={{ fontSize: 11.5 }}
+                      >
+                        {labelRole(r)}
+                      </button>
+                    ))}
+                  </div>
+                  {dossier.meta && (
+                    <span
+                      className={`badge ${
+                        dossier.meta.status === "ACTIVE META"
+                          ? "badge-teal"
+                          : dossier.meta.status.includes("POCKET")
+                          ? "badge-violet"
+                          : "badge-rose"
+                      }`}
                     >
-                      {r}
-                    </button>
-                  ))}
+                      {dossier.meta.status === "ACTIVE META"
+                        ? "Active Meta"
+                        : dossier.meta.status.includes("POCKET")
+                        ? "Pocket / Fearless"
+                        : "Abandoned / Nerfed"}
+                    </span>
+                  )}
                 </div>
                 {dossier.meta && (
-                  <span
-                    className={`badge ${
-                      dossier.meta.status === "ACTIVE META"
-                        ? "badge-teal"
-                        : dossier.meta.status.includes("POCKET")
-                        ? "badge-violet"
-                        : "badge-rose"
-                    }`}
-                  >
-                    {dossier.meta.status}
-                  </span>
+                  <div className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>
+                    Pro Games: {dossier.meta.n_all} · 60d Games: {dossier.meta.n60} · Peak Presence: {dossier.meta.peak_presence_pct}% ·
+                    Abandonment: <strong className={dossier.meta.abandonment_index > 1.65 ? "warn" : "pos"}>{dossier.meta.abandonment_index}</strong> ·
+                    Recency WR: <strong className={dossier.meta.recency_wr_eb_pp >= 0 ? "pos" : "neg"}>{dossier.meta.recency_wr_eb_pp >= 0 ? "+" : ""}{dossier.meta.recency_wr_eb_pp}pp</strong>
+                  </div>
                 )}
               </div>
-              {dossier.meta && (
-                <div className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>
-                  Pro Games: {dossier.meta.n_all} · 60d Games: {dossier.meta.n60} · Peak Presence: {dossier.meta.peak_presence_pct}% ·
-                  Abandonment Index: <strong className={dossier.meta.abandonment_index > 1.65 ? "warn" : "pos"}>{dossier.meta.abandonment_index}</strong> ·
-                  Recency WR: <strong className={dossier.meta.recency_wr_eb_pp >= 0 ? "pos" : "neg"}>{dossier.meta.recency_wr_eb_pp >= 0 ? "+" : ""}{dossier.meta.recency_wr_eb_pp}pp</strong>
-                </div>
-              )}
             </div>
           </div>
 
@@ -209,8 +219,8 @@ export function ChampionView({
                   {Object.entries(dossier.mechanisms as Record<string, number>).map(([k, v]) => {
                     const pct = Math.min(100, Math.abs(v) * 65);
                     return (
-                      <div key={k} style={{ display: "grid", gridTemplateColumns: "110px 1fr 52px", gap: 10, alignItems: "center" }}>
-                        <span className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{k}</span>
+                      <div key={k} style={{ display: "grid", gridTemplateColumns: "148px 1fr 52px", gap: 10, alignItems: "center" }}>
+                        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{labelMechanism(k)}</span>
                         <div className="bar-track">
                           <div style={{ width: `${pct}%`, background: v >= 0 ? "var(--teal)" : "var(--rose)" }} />
                         </div>
@@ -228,7 +238,7 @@ export function ChampionView({
           {/* 1v1 Counters & Ally Duos */}
           <div className="grid-2">
             <div className="card">
-              <div className="card-title">Best &amp; Worst 1v1 Matchups ({dossier.role.toUpperCase()})</div>
+              <div className="card-title">Best &amp; Worst 1v1 Matchups ({labelRole(dossier.role)})</div>
               <div className="card-sub">Click any opponent to jump straight to their dossier</div>
               <div className="grid-2" style={{ gap: 12 }}>
                 <div>
@@ -237,7 +247,7 @@ export function ChampionView({
                     <tbody>
                       {dossier.best_matchups.map((m: any) => (
                         <tr key={m.opponent} className="clickable" onClick={() => setChamp(m.opponent)}>
-                          <td style={{ fontWeight: 600 }}>{m.opponent}</td>
+                          <td style={{ fontWeight: 600 }}><ChampChip name={m.opponent} size={20} /></td>
                           <td className="mono pos">+{m.delta_win_pp}pp</td>
                           <td className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{m.delta_gd15 >= 0 ? "+" : ""}{Math.round(m.delta_gd15)}g</td>
                           <td className="mono" style={{ color: "var(--text-dim)", fontSize: 11 }}>n={m.n_games}</td>
@@ -252,7 +262,7 @@ export function ChampionView({
                     <tbody>
                       {dossier.worst_matchups.map((m: any) => (
                         <tr key={m.opponent} className="clickable" onClick={() => setChamp(m.opponent)}>
-                          <td style={{ fontWeight: 600 }}>{m.opponent}</td>
+                          <td style={{ fontWeight: 600 }}><ChampChip name={m.opponent} size={20} /></td>
                           <td className="mono neg">{m.delta_win_pp}pp</td>
                           <td className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{Math.round(m.delta_gd15)}g</td>
                           <td className="mono" style={{ color: "var(--text-dim)", fontSize: 11 }}>n={m.n_games}</td>
@@ -281,8 +291,8 @@ export function ChampionView({
                   <tbody>
                     {dossier.best_duos.map((d: any) => (
                       <tr key={`${d.group}-${d.partner}`} className="clickable" onClick={() => setChamp(d.partner)}>
-                        <td style={{ fontWeight: 600 }}>{d.partner}</td>
-                        <td className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{d.group}</td>
+                        <td style={{ fontWeight: 600 }}><ChampChip name={d.partner} size={20} /></td>
+                        <td style={{ color: "var(--text-muted)", fontSize: 12 }}>{labelUnit(d.group)}</td>
                         <td className={`mono ${d.delta_win_pp >= 0 ? "pos" : "neg"}`}>
                           {d.delta_win_pp >= 0 ? "+" : ""}{d.delta_win_pp}pp
                         </td>

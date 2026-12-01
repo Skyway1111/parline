@@ -83,6 +83,12 @@ class ParlineStore:
         self.ouroboros_raw: dict[str, Any] = json.loads(
             (self.data_dir / "ouroboros_draft.json").read_text(encoding="utf-8")
         )
+        assets_path = self.data_dir / "assets_manifest.json"
+        self.assets_manifest: dict[str, Any] = (
+            json.loads(assets_path.read_text(encoding="utf-8"))
+            if assets_path.exists()
+            else {"champions": {}, "items": {}, "teams": {}}
+        )
 
         self.calc_ready = calculator_available()
         self.item_oracle = TeamItemOracle(fight_duration=10.0) if self.calc_ready else None

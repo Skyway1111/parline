@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { TeamBadge, labelRole } from "../ui";
 
-const FEATURED_LEAGUES = ["ALL", "WLDs", "LCK", "LPL", "LEC", "LCS"];
+const FEATURED_LEAGUES: Array<{ id: string; label: string }> = [
+  { id: "ALL", label: "All Leagues" },
+  { id: "WLDs", label: "Worlds" },
+  { id: "LCK", label: "LCK" },
+  { id: "LPL", label: "LPL" },
+  { id: "LEC", label: "LEC" },
+  { id: "LCS", label: "LCS" },
+];
 
 export function TeamDnaView() {
   const [league, setLeague] = useState("WLDs");
@@ -38,11 +46,11 @@ export function TeamDnaView() {
         <div className="chip-row">
           {FEATURED_LEAGUES.map((lg) => (
             <button
-              key={lg}
-              className={`chip ${league === lg ? "active" : ""}`}
-              onClick={() => setLeague(lg)}
+              key={lg.id}
+              className={`chip ${league === lg.id ? "active" : ""}`}
+              onClick={() => setLeague(lg.id)}
             >
-              {lg}
+              {lg.label}
             </button>
           ))}
         </div>
@@ -96,7 +104,7 @@ export function TeamDnaView() {
       {/* Team DNA Table + Player POE Leaderboard */}
       <div className="grid-2">
         <div className="card">
-          <div className="card-title">Team DNA Leaderboard ({league})</div>
+          <div className="card-title">Team DNA Leaderboard ({league === "WLDs" ? "Worlds" : league === "ALL" ? "All Leagues" : league})</div>
           <div className="card-sub">Sorted by overall win rate (minimum 18 effective games)</div>
           <div className="table-wrap" style={{ maxHeight: 420, overflowY: "auto" }}>
             <table>
@@ -113,8 +121,8 @@ export function TeamDnaView() {
               <tbody>
                 {teams.slice(0, 40).map((t) => (
                   <tr key={t.team_id}>
-                    <td style={{ fontWeight: 600 }}>
-                      {t.name} <span className="mono" style={{ fontSize: 10, color: "var(--text-dim)" }}>{t.league}</span>
+                    <td>
+                      <TeamBadge name={t.name} league={t.league === "WLDs" ? "Worlds" : t.league} size={22} />
                     </td>
                     <td className="mono" style={{ fontWeight: 700 }}>{t.win_pct}%</td>
                     <td className={`mono ${t.draft_edge_g >= 0 ? "pos" : "neg"}`}>{Math.round(t.draft_edge_g)}g</td>
@@ -138,10 +146,10 @@ export function TeamDnaView() {
                 <button
                   key={r}
                   className={`chip ${role === r ? "active" : ""}`}
-                  style={{ padding: "3px 9px", fontSize: 11, textTransform: "uppercase" }}
+                  style={{ padding: "3px 9px", fontSize: 11 }}
                   onClick={() => setRole(r)}
                 >
-                  {r}
+                  {r === "ALL" ? "All" : labelRole(r)}
                 </button>
               ))}
             </div>
@@ -163,7 +171,7 @@ export function TeamDnaView() {
                 {players.slice(0, 40).map((p, i) => (
                   <tr key={`${p.name}-${p.role}-${i}`}>
                     <td style={{ fontWeight: 600 }}>{p.name}</td>
-                    <td className="mono" style={{ textTransform: "uppercase", color: "var(--text-muted)", fontSize: 11 }}>{p.role}</td>
+                    <td style={{ color: "var(--text-muted)", fontSize: 12 }}>{labelRole(p.role)}</td>
                     <td className={`mono ${p.poe_gd15 >= 0 ? "pos" : "neg"}`} style={{ fontWeight: 700 }}>
                       {p.poe_gd15 >= 0 ? "+" : ""}{Math.round(p.poe_gd15)}g
                     </td>

@@ -6,12 +6,20 @@ export interface PresetMatchup {
   red: string[];
 }
 
+export interface AssetsManifest {
+  ddragon_version?: string;
+  champions: Record<string, string>;
+  items: Record<string, string>;
+  teams: Record<string, { logo: string; abbr: string; color: string }>;
+}
+
 export interface MetaPayload {
   champions: string[];
   roles: string[];
   role_pools: Record<string, string[]>;
   deep_role_pools: Record<string, string[]>;
   presets: PresetMatchup[];
+  assets: AssetsManifest;
   calculator_available: boolean;
   counts: { champions: number; teams: number; players: number };
 }
