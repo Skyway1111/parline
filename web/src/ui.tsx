@@ -164,10 +164,12 @@ export function ChampChip({
 export function ChampPair({
   pairStr,
   side,
+  size = 18,
   onInspect,
 }: {
   pairStr: string;
   side: "blue" | "red";
+  size?: number;
   onInspect?: (c: string) => void;
 }) {
   const parts = pairStr.split("+").map((s) => s.trim()).filter(Boolean);
@@ -176,7 +178,7 @@ export function ChampPair({
       {parts.map((ch, idx) => (
         <span key={`${ch}-${idx}`} className="pair-inline">
           {idx > 0 && <span className="pair-plus">+</span>}
-          <ChampChip name={ch} size={18} side={side} onClick={onInspect ? () => onInspect(ch) : undefined} />
+          <ChampChip name={ch} size={size} side={side} onClick={onInspect ? () => onInspect(ch) : undefined} />
         </span>
       ))}
     </span>

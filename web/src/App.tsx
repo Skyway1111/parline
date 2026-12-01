@@ -22,6 +22,7 @@ export function App() {
   const [meta, setMeta] = useState<MetaPayload | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [focusedChamp, setFocusedChamp] = useState<string>("Ivern");
+  const [oracleDraft, setOracleDraft] = useState<{ blue: string[]; red: string[] } | null>(null);
 
   useEffect(() => {
     api.meta().then(setMeta).catch((e) => setErr(String(e)));
@@ -30,6 +31,11 @@ export function App() {
   const openChampion = (champ: string) => {
     setFocusedChamp(champ);
     setTab("champions");
+  };
+
+  const openItemsForDraft = (blue: string[], red: string[]) => {
+    setOracleDraft({ blue: [...blue], red: [...red] });
+    setTab("items");
   };
 
   return (
@@ -70,12 +76,14 @@ export function App() {
           </div>
         )}
         {!meta && !err && <div className="loading">Booting analytical engines…</div>}
-        {meta && tab === "draft" && <DraftLabView meta={meta} onInspectChampion={openChampion} />}
+        {meta && tab === "draft" && (
+          <DraftLabView meta={meta} onInspectChampion={openChampion} onOpenItemOracle={openItemsForDraft} />
+        )}
         {meta && tab === "fearless" && <FearlessView meta={meta} />}
         {meta && tab === "champions" && (
           <ChampionView meta={meta} initialChampion={focusedChamp} onSelectChampion={setFocusedChamp} />
         )}
-        {meta && tab === "items" && <ItemOracleView meta={meta} />}
+        {meta && tab === "items" && <ItemOracleView meta={meta} customDraft={oracleDraft} />}
         {meta && tab === "teams" && <TeamDnaView />}
       </main>
       </AssetsContext.Provider>

@@ -6,7 +6,6 @@ import {
   ChampPair,
   GradePill,
   InfoTip,
-  ItemChip,
   formatDamageTag,
   labelRole,
   labelUnit,
@@ -19,16 +18,23 @@ function fmtGold(v: number): string {
   return `${r >= 0 ? "+" : ""}${r.toLocaleString()}g`;
 }
 
-function fmtPP(v: number): string {
-  return `${v >= 0 ? "+" : ""}${v.toFixed(2)}pp`;
+function fmtGoldCompact(v: number): string {
+  const r = Math.round(v);
+  return `${r > 0 ? "+" : ""}${r.toLocaleString()}`;
+}
+
+function fmtPP(v: number, digits = 2): string {
+  return `${v >= 0 ? "+" : ""}${v.toFixed(digits)}pp`;
 }
 
 export function DraftLabView({
   meta,
   onInspectChampion,
+  onOpenItemOracle,
 }: {
   meta: MetaPayload;
   onInspectChampion: (champ: string) => void;
+  onOpenItemOracle: (blue: string[], red: string[]) => void;
 }) {
   const [blue, setBlue] = useState<string[]>(meta.presets[0].blue);
   const [red, setRed] = useState<string[]>(meta.presets[0].red);
@@ -89,9 +95,10 @@ export function DraftLabView({
   const parVals = data ? minutes.map((m) => Number(data.scaling_curve.gold_par[String(m)] ?? 0)) : [];
   const expMinutes = [10, 15, 20, 25];
   const expVals = data ? expMinutes.map((m) => Number(data.scaling_curve.expected_gold[String(m)] ?? 0)) : [];
-  const maxAbsGold = Math.max(1200, ...parVals.map(Math.abs), ...expVals.map(Math.abs));
-  const yForGold = (g: number) => 104 - (g / maxAbsGold) * 76;
-  const xForMin = (m: number) => 48 + ((m - 10) / 30) * 490;
+  const rawMaxGold = Math.max(1000, ...parVals.map(Math.abs), ...expVals.map(Math.abs));
+  const maxAbsGold = Math.ceil((rawMaxGold * 1.24) / 100) * 100;
+  const yForGold = (g: number) => 108 - (g / maxAbsGold) * 76;
+  const xForMin = (m: number) => 52 + ((m - 10) / 30) * 486;
 
   return (
     <>
@@ -262,23 +269,54 @@ export function DraftLabView({
             <div className="loading">Computing scaling curve, pick grades &amp; item physics…</div>
           ) : data ? (
             <>
-              <div className="verdict-banner">
+              <div className="verdict-banner" style={{ flexDirection: "column", alignItems: "stretch", gap: 0 }}>
                 <div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: data.story.favored_side === "Blue" ? "var(--teal)" : "var(--rose)" }}>
+                  <div style={{ fontSize: 14.5, fontWeight: 700, color: data.story.favored_side === "Blue" ? "var(--teal)" : "var(--rose)" }}>
                     {data.story.favored_side} Favored · {data.story.favored_win_pct.toFixed(1)}%
-                    <InfoTip text="Equal-skill win odds combining 1v1 lane counters, duo/trio synergies, scaling curves, and each team's best situational item builds." />
+                    <InfoTip text="Equal-skill win odds combining 25m Gold vs Par, 1v1 lane matchups, duo/trio synergies, and optimal 10-champion item builds. The 4 driver chips below add up directly to Blue's win % from 50%." />
                   </div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3, lineHeight: 1.45 }}>
                     {data.story.headline}
                   </div>
                 </div>
+                {data.story.odds_drivers && (
+                  <div className="driver-row">
+                    <span style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                      Blue Odds Bridge
+                    </span>
+                    <span className="driver-chip">
+                      <span style={{ color: "var(--text-muted)" }}>Gold vs Par</span>
+                      <strong className={data.story.odds_drivers.gold_vs_par_pp >= 0 ? "pos" : "neg"}>
+                        {fmtPP(data.story.odds_drivers.gold_vs_par_pp, 1)}
+                      </strong>
+                    </span>
+                    <span className="driver-chip">
+                      <span style={{ color: "var(--text-muted)" }}>1v1</span>
+                      <strong className={data.story.odds_drivers.lane_matchups_pp >= 0 ? "pos" : "neg"}>
+                        {fmtPP(data.story.odds_drivers.lane_matchups_pp, 1)}
+                      </strong>
+                    </span>
+                    <span className="driver-chip">
+                      <span style={{ color: "var(--text-muted)" }}>Synergy</span>
+                      <strong className={data.story.odds_drivers.synergy_pp >= 0 ? "pos" : "neg"}>
+                        {fmtPP(data.story.odds_drivers.synergy_pp, 1)}
+                      </strong>
+                    </span>
+                    <span className="driver-chip">
+                      <span style={{ color: "var(--text-muted)" }}>Items</span>
+                      <strong className={data.story.odds_drivers.items_pp >= 0 ? "pos" : "neg"}>
+                        {fmtPP(data.story.odds_drivers.items_pp, 1)}
+                      </strong>
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="mini-kpi-row">
                 <div className="mini-kpi">
                   <div className="mini-kpi-lbl">
                     Projected @ 25m
-                    <InfoTip text="Expected gold lead for equal-skill pro teams at 25 minutes based on lane matchups, jungle tempo, and skirmish physics." />
+                    <InfoTip text="Expected gold lead for equal-skill pro teams at 25 minutes including 1v1 lane counters, duo/trio tempo, and skirmish physics." />
                   </div>
                   <div className={`mini-kpi-val ${data.summary.expected_gd_25m >= 0 ? "pos" : "neg"}`}>
                     {data.summary.expected_gd_25m >= 0 ? "Blue " : "Red "}
@@ -289,7 +327,7 @@ export function DraftLabView({
                 <div className="mini-kpi">
                   <div className="mini-kpi-lbl">
                     25m Break-Even
-                    <InfoTip text="The Gold-Par line at 25 min: how much gold Blue needs to be 50/50 to win. Negative means Blue can trail in gold and still win half the time." />
+                    <InfoTip text="The Gold-Par line at 25 min: how much gold Blue needs to be 50/50 on the scaling curve alone. Negative means Blue can trail in gold and still break even." />
                   </div>
                   <div className="mini-kpi-val warn">{data.story.par_short}</div>
                 </div>
@@ -309,27 +347,40 @@ export function DraftLabView({
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                 <span style={{ fontSize: 12, fontWeight: 600 }}>
                   Gold Trajectory vs 50/50 Par Line (10m → 40m)
-                  <InfoTip text="When the Teal line (projected gold) stays ABOVE the Amber line (gold needed for 50/50), Blue is winning the draft race." />
+                  <InfoTip text="When the Teal line (projected gold) stays ABOVE the Amber line (gold needed for 50/50), Blue wins the gold-vs-par race. Non-gold 1v1 & synergy edges shown above also shift final win odds." />
                 </span>
               </div>
-              <svg viewBox="0 0 564 214" width="100%" height="214">
+              <svg viewBox="0 0 564 222" width="100%" height="222">
                 <g stroke="var(--border)" strokeWidth="1" strokeDasharray="2,3">
-                  <line x1="44" y1="26" x2="546" y2="26" />
-                  <line x1="44" y1="65" x2="546" y2="65" />
-                  <line x1="44" y1="143" x2="546" y2="143" />
-                  <line x1="44" y1="182" x2="546" y2="182" />
+                  <line x1="48" y1="32" x2="546" y2="32" />
+                  <line x1="48" y1="70" x2="546" y2="70" />
+                  <line x1="48" y1="146" x2="546" y2="146" />
+                  <line x1="48" y1="184" x2="546" y2="184" />
                 </g>
-                <line x1="44" y1="104" x2="546" y2="104" stroke="var(--text-dim)" strokeWidth="1.2" strokeDasharray="4,3" />
+                <line x1="48" y1="108" x2="546" y2="108" stroke="var(--text-dim)" strokeWidth="1.2" strokeDasharray="4,3" />
                 <g fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="end">
-                  <text x="39" y="30">+{Math.round(maxAbsGold)}</text>
-                  <text x="39" y="108">0g</text>
-                  <text x="39" y="185">-{Math.round(maxAbsGold)}</text>
+                  <text x="43" y="36">+{Math.round(maxAbsGold).toLocaleString()}</text>
+                  <text x="43" y="112">0g</text>
+                  <text x="43" y="188">-{Math.round(maxAbsGold).toLocaleString()}</text>
                 </g>
                 {minutes.map((m) => (
-                  <text key={m} x={xForMin(m)} y="203" fill="var(--text-muted)" fontSize="10" fontFamily="var(--font-mono)" textAnchor="middle">
+                  <text key={m} x={xForMin(m)} y="211" fill="var(--text-muted)" fontSize="10" fontFamily="var(--font-mono)" textAnchor="middle">
                     {m}m
                   </text>
                 ))}
+                {/* Subtle shaded gap ribbon between Projected Gold & Par (10m..25m) */}
+                {expVals.length === 4 && (
+                  <polygon
+                    fill={data.summary.par_arbitrage_25m >= 0 ? "rgba(45, 212, 191, 0.09)" : "rgba(251, 113, 133, 0.09)"}
+                    points={[
+                      ...expMinutes.map((m, i) => `${xForMin(m)},${yForGold(expVals[i])}`),
+                      ...[...expMinutes].reverse().map((m) => {
+                        const pi = minutes.indexOf(m);
+                        return `${xForMin(m)},${yForGold(parVals[pi])}`;
+                      }),
+                    ].join(" ")}
+                  />
+                )}
                 {/* Gold-Par curve */}
                 <polyline
                   fill="none"
@@ -337,21 +388,6 @@ export function DraftLabView({
                   strokeWidth="2.5"
                   points={minutes.map((m, i) => `${xForMin(m)},${yForGold(parVals[i])}`).join(" ")}
                 />
-                {minutes.map((m, i) => (
-                  <g key={`par-${m}`}>
-                    <circle cx={xForMin(m)} cy={yForGold(parVals[i])} r="3.6" fill="var(--amber)" />
-                    <text
-                      x={xForMin(m)}
-                      y={yForGold(parVals[i]) - 8}
-                      fill="var(--amber)"
-                      fontSize="9"
-                      fontFamily="var(--font-mono)"
-                      textAnchor="middle"
-                    >
-                      {Math.round(parVals[i])}
-                    </text>
-                  </g>
-                ))}
                 {/* Expected gold curve 10-25m */}
                 <polyline
                   fill="none"
@@ -359,26 +395,51 @@ export function DraftLabView({
                   strokeWidth="2.5"
                   points={expMinutes.map((m, i) => `${xForMin(m)},${yForGold(expVals[i])}`).join(" ")}
                 />
-                {expMinutes.map((m, i) => (
-                  <g key={`exp-${m}`}>
-                    <circle cx={xForMin(m)} cy={yForGold(expVals[i])} r="3.6" fill="var(--teal)" />
-                    <text
-                      x={xForMin(m)}
-                      y={yForGold(expVals[i]) + 14}
-                      fill="var(--teal)"
-                      fontSize="9"
-                      fontFamily="var(--font-mono)"
-                      textAnchor="middle"
-                    >
-                      {Math.round(expVals[i])}
-                    </text>
-                  </g>
-                ))}
+                {/* Smart collision-free dots & labels for EVERY minute */}
+                {minutes.map((m, i) => {
+                  const x = xForMin(m);
+                  const parV = parVals[i];
+                  const yPar = yForGold(parV);
+                  const ei = expMinutes.indexOf(m);
+                  if (ei < 0) {
+                    const lblY = yPar < 28 ? yPar + 15 : yPar - 10;
+                    return (
+                      <g key={`m-${m}`}>
+                        <circle cx={x} cy={yPar} r="3.6" fill="var(--amber)" />
+                        <text x={x} y={lblY} fill="var(--amber)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="middle">
+                          {fmtGoldCompact(parV)}
+                        </text>
+                      </g>
+                    );
+                  }
+                  const expV = expVals[ei];
+                  const yExp = yForGold(expV);
+                  // Higher value (smaller SVG y) ALWAYS goes above its dot; lower value ALWAYS goes below!
+                  const expIsHigher = yExp <= yPar;
+                  const topY = Math.min(yExp, yPar);
+                  const botY = Math.max(yExp, yPar);
+                  const expLblY = expIsHigher ? topY - 10 : botY + 15;
+                  const parLblY = expIsHigher ? botY + 15 : topY - 10;
+                  return (
+                    <g key={`m-${m}`}>
+                      <circle cx={x} cy={yPar} r="3.6" fill="var(--amber)" />
+                      <circle cx={x} cy={yExp} r="3.6" fill="var(--teal)" />
+                      <text x={x} y={expLblY} fill="var(--teal)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="middle">
+                        {fmtGoldCompact(expV)}
+                      </text>
+                      <text x={x} y={parLblY} fill="var(--amber)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="middle">
+                        {fmtGoldCompact(parV)}
+                      </text>
+                    </g>
+                  );
+                })}
               </svg>
-              <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 11, color: "var(--text-muted)" }}>
+              <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 11, color: "var(--text-muted)", alignItems: "center" }}>
                 <span><span className="pos">●</span> Projected Blue Gold</span>
                 <span><span className="warn">●</span> Gold Blue Needs for 50/50</span>
-                <span>Draft {data.summary.blue_win_pct.toFixed(1)}% · Items <strong className={(data.item_synergy?.net_item_unlock_pp ?? 0) >= 0 ? "pos mono" : "neg mono"}>{fmtPP(data.item_synergy?.net_item_unlock_pp ?? 0)}</strong></span>
+                <span style={{ marginLeft: "auto" }}>
+                  25m vs Par: <strong className={`mono ${data.summary.par_arbitrage_25m >= 0 ? "pos" : "neg"}`}>{fmtGold(data.summary.par_arbitrage_25m)}</strong>
+                </span>
               </div>
             </>
           ) : null}
@@ -388,7 +449,7 @@ export function DraftLabView({
       {/* BELOW THE FOLD: Deep-Dive Breakdown (Lane Counters, Synergies, 90s Item Spikes) */}
       {data && (
         <>
-          <div className="grid-2">
+          <div className="grid-lanes-syn">
             {/* 1v1 Lane Counter Matrix */}
             <div className="card">
               <div className="card-title">
@@ -398,7 +459,7 @@ export function DraftLabView({
                 </span>
               </div>
               <div className="table-wrap" style={{ marginTop: 8 }}>
-                <table>
+                <table className="compact-table">
                   <thead>
                     <tr>
                       <th>Role</th>
@@ -449,11 +510,11 @@ export function DraftLabView({
                 </span>
               </div>
               <div className="table-wrap">
-                <table>
+                <table className="compact-table">
                   <thead>
                     <tr>
                       <th>Unit</th>
-                      <th>Blue vs Red Pair</th>
+                      <th>Blue over Red</th>
                       <th>15m Gold</th>
                       <th>Win Shift</th>
                       <th>Sample</th>
@@ -464,11 +525,10 @@ export function DraftLabView({
                       <tr key={k}>
                         <td style={{ fontWeight: 600, color: "var(--text-muted)" }}>{labelUnit(k)}</td>
                         <td style={{ fontSize: 12 }}>
-                          <span className="pair-inline" style={{ flexWrap: "wrap" }}>
-                            <ChampPair pairStr={v.blue_pair} side="blue" onInspect={onInspectChampion} />
-                            <span style={{ color: "var(--text-dim)", fontSize: 11, margin: "0 3px" }}>vs</span>
-                            <ChampPair pairStr={v.red_pair} side="red" onInspect={onInspectChampion} />
-                          </span>
+                          <div className="pair-stack">
+                            <ChampPair pairStr={v.blue_pair} side="blue" size={18} onInspect={onInspectChampion} />
+                            <ChampPair pairStr={v.red_pair} side="red" size={18} onInspect={onInspectChampion} />
+                          </div>
                         </td>
                         <td className={`mono ${v.delta_gd15 >= 0 ? "pos" : "neg"}`}>{fmtGold(v.delta_gd15)}</td>
                         <td className={`mono ${v.delta_win_pp >= 0 ? "pos" : "neg"}`}>{fmtPP(v.delta_win_pp)}</td>
@@ -476,27 +536,46 @@ export function DraftLabView({
                       </tr>
                     ))}
                     <tr>
-                      <td style={{ fontWeight: 600, color: "var(--amber)" }}>Topside Trio</td>
-                      <td style={{ fontSize: 12, color: "var(--text-muted)" }}>Grubs Skirmish &amp; Resist Profile</td>
+                      <td style={{ fontWeight: 600, color: "var(--amber)" }}>
+                        Topside Trio
+                        <span className="unit-sub">Grubs &amp; Resist</span>
+                      </td>
+                      <td style={{ fontSize: 11.5 }}>
+                        <div className="pair-stack">
+                          <span className="pair-row-line">
+                            <ChampChip name={blue[0]} size={17} side="blue" onClick={() => onInspectChampion(blue[0])} />
+                            <span className="pair-plus">+</span>
+                            <ChampChip name={blue[1]} size={17} side="blue" onClick={() => onInspectChampion(blue[1])} />
+                            <span className="pair-plus">+</span>
+                            <ChampChip name={blue[2]} size={17} side="blue" onClick={() => onInspectChampion(blue[2])} />
+                          </span>
+                          <span className="pair-row-line">
+                            <ChampChip name={red[0]} size={17} side="red" onClick={() => onInspectChampion(red[0])} />
+                            <span className="pair-plus">+</span>
+                            <ChampChip name={red[1]} size={17} side="red" onClick={() => onInspectChampion(red[1])} />
+                            <span className="pair-plus">+</span>
+                            <ChampChip name={red[2]} size={17} side="red" onClick={() => onInspectChampion(red[2])} />
+                          </span>
+                        </div>
+                      </td>
                       <td className={`mono ${(data.synergy.structural_gd15_by_group.top_jng_mid_trio ?? 0) >= 0 ? "pos" : "neg"}`}>
                         {fmtGold(data.synergy.structural_gd15_by_group.top_jng_mid_trio ?? 0)}
                       </td>
                       <td className={`mono ${(data.synergy.structural_win_pp_by_group.top_jng_mid_trio ?? 0) >= 0 ? "pos" : "neg"}`}>
                         {fmtPP(data.synergy.structural_win_pp_by_group.top_jng_mid_trio ?? 0)}
                       </td>
-                      <td style={{ color: "var(--text-dim)", fontSize: 11 }}>Physics</td>
+                      <td>
+                        <span
+                          className="model-tag"
+                          title="Estimated from 3v3 Grubs combat simulation and AP/AD resist-stacking profile (no raw trio sample count required)."
+                        >
+                          Model
+                        </span>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
               </div>
-              {data.item_synergy?.blue && (
-                <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--text-muted)" }}>Blue Best Flex Items</span>
-                  {data.item_synergy.blue.sup_best && <ItemChip name={data.item_synergy.blue.sup_best} rolePrefix="sup" />}
-                  {data.item_synergy.blue.bot_best && <ItemChip name={data.item_synergy.blue.bot_best} rolePrefix="bot" />}
-                  {data.item_synergy.blue.jng_best && <ItemChip name={data.item_synergy.blue.jng_best} rolePrefix="jng" />}
-                </div>
-              )}
             </div>
           </div>
 
@@ -505,54 +584,200 @@ export function DraftLabView({
             <div className="card">
               <div className="card-title">
                 <span>
-                  90-Second Item-Spike Power Windows (Equal Champion Levels)
-                  <InfoTip text="Shows 5v5 fight win odds when both teams are equal items (0.5 to 3.0) vs when one team finishes an item 90 seconds earlier than the opponent at the exact same level." />
+                  90-Second Item-Spike Power Windows (Blue Fight Win %, Equal Levels)
+                  <InfoTip text="Blue's 5v5 fight win % at equal items (blue line) vs the asymmetric 90-second spike window when Blue finishes an item first (teal upper dots) or Red finishes first (rose lower dots)." />
                 </span>
+                <button
+                  className="btn-ghost"
+                  style={{ padding: "4px 10px", fontSize: 11.5 }}
+                  onClick={() => onOpenItemOracle(blue, red)}
+                >
+                  Open in Item Oracle →
+                </button>
               </div>
               <div className="grid-asymmetric" style={{ marginTop: 10, alignItems: "center" }}>
-                <svg viewBox="0 0 420 140" width="100%" height="140">
-                  <line x1="38" y1="68" x2="404" y2="68" stroke="var(--text-dim)" strokeDasharray="4,3" />
-                  <text x="32" y="20" fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="end">75%</text>
-                  <text x="32" y="72" fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="end">50%</text>
-                  <text x="32" y="120" fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="end">25%</text>
-                  {(() => {
-                    const stages = ["0.5", "1.0", "1.5", "2.0", "2.5", "3.0"];
-                    const pts = stages.map((st, idx) => {
-                      const v = data.item_spike_clocks!.even_item_curve![st]?.blue_fight_win_pct ?? 50;
-                      return { st, v, x: 56 + idx * 66, y: 120 - ((v - 25) / 50) * 102 };
-                    });
-                    return (
-                      <>
-                        <polyline fill="none" stroke="var(--blue)" strokeWidth="2.5" points={pts.map((p) => `${p.x},${p.y}`).join(" ")} />
-                        {pts.map((p) => (
-                          <g key={p.st}>
-                            <circle cx={p.x} cy={p.y} r="3.8" fill="var(--blue)" />
-                            <text x={p.x} y={p.y - 8} fill="var(--blue)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="middle">
-                              {p.v.toFixed(0)}%
-                            </text>
-                            <text x={p.x} y="135" fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="middle">
-                              {p.st} items
-                            </text>
-                          </g>
-                        ))}
-                      </>
-                    );
-                  })()}
-                </svg>
+                <div>
+                  <svg viewBox="0 0 460 176" width="100%" height="176">
+                    <g stroke="var(--border)" strokeWidth="1" strokeDasharray="2,3">
+                      <line x1="42" y1="20" x2="442" y2="20" />
+                      <line x1="42" y1="146" x2="442" y2="146" />
+                    </g>
+                    <line x1="42" y1="83" x2="442" y2="83" stroke="var(--text-dim)" strokeWidth="1.2" strokeDasharray="4,3" />
+                    <g fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="end">
+                      <text x="36" y="24">85%</text>
+                      <text x="36" y="87">50%</text>
+                      <text x="36" y="150">15%</text>
+                    </g>
+                    {(() => {
+                      const stages = ["0.5", "1.0", "1.5", "2.0", "2.5", "3.0"];
+                      const yForPct = (pct: number) => 146 - ((Math.max(15, Math.min(85, pct)) - 15) / 70) * 126;
+                      const xForIdx = (idx: number) => 66 + idx * 72;
+                      const evenPts = stages.map((st, idx) => {
+                        const v = data.item_spike_clocks!.even_item_curve![st]?.blue_fight_win_pct ?? 50;
+                        return { st, idx, v, x: xForIdx(idx), y: yForPct(v) };
+                      });
+                      const spikeSpecs: Array<{ idx: number; st: string; bk: string; rk: string }> = [
+                        { idx: 1, st: "1.0", bk: "blue_1item_vs_red_0.5", rk: "red_1item_vs_blue_0.5" },
+                        { idx: 3, st: "2.0", bk: "blue_2item_vs_red_1.5", rk: "red_2item_vs_blue_1.5" },
+                        { idx: 5, st: "3.0", bk: "blue_3item_vs_red_2.5", rk: "red_3item_vs_blue_2.5" },
+                      ];
+                      const spikes = spikeSpecs.map((s) => {
+                        const blueFirst = data.item_spike_clocks?.asymmetric_spike_windows?.[s.bk]?.blue_fight_win_pct ?? 50;
+                        const redFirstBluePct = data.item_spike_clocks?.asymmetric_spike_windows?.[s.rk]?.blue_fight_win_pct ?? 50;
+                        return {
+                          ...s,
+                          x: xForIdx(s.idx),
+                          blueFirst,
+                          yBlueFirst: yForPct(blueFirst),
+                          redFirstBluePct,
+                          yRedFirst: yForPct(redFirstBluePct),
+                        };
+                      });
+                      const spikeIdxSet = new Set([1, 3, 5]);
+                      return (
+                        <>
+                          {/* Shaded asymmetric spike envelope across 1.0 -> 3.0 items */}
+                          <polygon
+                            fill="rgba(56, 189, 248, 0.08)"
+                            points={[
+                              ...spikes.map((s) => `${s.x},${s.yBlueFirst}`),
+                              ...[...spikes].reverse().map((s) => `${s.x},${s.yRedFirst}`),
+                            ].join(" ")}
+                          />
+                          {/* Dashed upper (Blue finishes 1st) & lower (Red finishes 1st) spike curves */}
+                          <polyline
+                            fill="none"
+                            stroke="var(--teal)"
+                            strokeWidth="1.5"
+                            strokeDasharray="4,3"
+                            points={spikes.map((s) => `${s.x},${s.yBlueFirst}`).join(" ")}
+                          />
+                          <polyline
+                            fill="none"
+                            stroke="var(--rose)"
+                            strokeWidth="1.5"
+                            strokeDasharray="4,3"
+                            points={spikes.map((s) => `${s.x},${s.yRedFirst}`).join(" ")}
+                          />
+                          {/* Vertical spike range whiskers at 1.0, 2.0, 3.0 */}
+                          {spikes.map((s) => (
+                            <line
+                              key={`w-${s.st}`}
+                              x1={s.x}
+                              y1={s.yBlueFirst}
+                              x2={s.x}
+                              y2={s.yRedFirst}
+                              stroke="var(--border-strong)"
+                              strokeWidth="2"
+                            />
+                          ))}
+                          {/* Even-item baseline line */}
+                          <polyline
+                            fill="none"
+                            stroke="var(--blue)"
+                            strokeWidth="2.5"
+                            points={evenPts.map((p) => `${p.x},${p.y}`).join(" ")}
+                          />
+                          {/* Even-item dots & haloed non-overlapping labels */}
+                          {evenPts.map((p) => (
+                            <g key={p.st}>
+                              <circle cx={p.x} cy={p.y} r="3.6" fill="var(--blue)" />
+                              {spikeIdxSet.has(p.idx) ? (
+                                <text
+                                  x={p.x + 8}
+                                  y={p.y + 3}
+                                  className="svg-lbl"
+                                  fill="var(--blue)"
+                                  fontSize="9"
+                                  fontFamily="var(--font-mono)"
+                                  textAnchor="start"
+                                >
+                                  {p.v.toFixed(0)}%
+                                </text>
+                              ) : (
+                                <text
+                                  x={p.x}
+                                  y={p.y - 8}
+                                  className="svg-lbl"
+                                  fill="var(--blue)"
+                                  fontSize="9"
+                                  fontFamily="var(--font-mono)"
+                                  textAnchor="middle"
+                                >
+                                  {p.v.toFixed(0)}%
+                                </text>
+                              )}
+                              <text x={p.x} y="167" fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="middle">
+                                {p.st} it
+                              </text>
+                            </g>
+                          ))}
+                          {/* Asymmetric upper (Teal) and lower (Rose) spike markers & haloed labels */}
+                          {spikes.map((s) => (
+                            <g key={`sp-${s.st}`}>
+                              <circle cx={s.x} cy={s.yBlueFirst} r="3.8" fill="var(--teal)" />
+                              <text
+                                x={s.x}
+                                y={Math.max(12, s.yBlueFirst - 7)}
+                                className="svg-lbl"
+                                fill="var(--teal)"
+                                fontSize="9.5"
+                                fontWeight="600"
+                                fontFamily="var(--font-mono)"
+                                textAnchor="middle"
+                              >
+                                {s.blueFirst.toFixed(0)}%
+                              </text>
+                              <circle cx={s.x} cy={s.yRedFirst} r="3.8" fill="var(--rose)" />
+                              <text
+                                x={s.x}
+                                y={Math.min(156, s.yRedFirst + 13)}
+                                className="svg-lbl"
+                                fill="var(--rose)"
+                                fontSize="9.5"
+                                fontWeight="600"
+                                fontFamily="var(--font-mono)"
+                                textAnchor="middle"
+                              >
+                                {s.redFirstBluePct.toFixed(0)}%
+                              </text>
+                            </g>
+                          ))}
+                        </>
+                      );
+                    })()}
+                  </svg>
+                  <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
+                    <span><span className="pos">●</span> Blue finishes 1st (+0.5)</span>
+                    <span><span style={{ color: "var(--blue)" }}>●</span> Even items</span>
+                    <span><span className="neg">●</span> Red finishes 1st (Blue win %)</span>
+                  </div>
+                </div>
 
                 <div className="grid-3" style={{ gap: 10 }}>
                   {[
-                    ["1st Item Spike", "blue_1item_vs_red_0.5", "red_1item_vs_blue_0.5"],
-                    ["2nd Item Spike", "blue_2item_vs_red_1.5", "red_2item_vs_blue_1.5"],
-                    ["3rd Item Spike", "blue_3item_vs_red_2.5", "red_3item_vs_blue_2.5"],
-                  ].map(([lbl, bk, rk]) => {
+                    ["1st Item Spike", "1.0", "blue_1item_vs_red_0.5", "red_1item_vs_blue_0.5"],
+                    ["2nd Item Spike", "2.0", "blue_2item_vs_red_1.5", "red_2item_vs_blue_1.5"],
+                    ["3rd Item Spike", "3.0", "blue_3item_vs_red_2.5", "red_3item_vs_blue_2.5"],
+                  ].map(([lbl, st, bk, rk]) => {
+                    const ev = data.item_spike_clocks?.even_item_curve?.[st]?.blue_fight_win_pct ?? 50;
                     const bv = data.item_spike_clocks?.asymmetric_spike_windows?.[bk]?.blue_fight_win_pct ?? 50;
                     const rv = data.item_spike_clocks?.asymmetric_spike_windows?.[rk]?.blue_fight_win_pct ?? 50;
                     return (
                       <div key={lbl} style={{ background: "var(--bg-elev)", borderRadius: 8, padding: "10px 12px", border: "1px solid var(--border)" }}>
                         <div style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 6 }}>{lbl}</div>
-                        <div className="mono pos" style={{ fontSize: 12 }}>If Blue finishes 1st: {bv.toFixed(1)}%</div>
-                        <div className="mono neg" style={{ fontSize: 12, marginTop: 2 }}>If Red finishes 1st: {(100 - rv).toFixed(1)}%</div>
+                        <div className="mono" style={{ fontSize: 11.5, color: "var(--blue)" }}>
+                          Even ({st}v{st}): Blue {ev.toFixed(1)}%
+                        </div>
+                        <div className="mono pos" style={{ fontSize: 11.5, marginTop: 3 }}>
+                          Blue 1st: Blue {bv.toFixed(1)}%
+                        </div>
+                        <div className="mono neg" style={{ fontSize: 11.5, marginTop: 3 }}>
+                          Red 1st: Blue {rv.toFixed(1)}%
+                          <span style={{ display: "block", fontSize: 10.5, color: "var(--text-muted)" }}>
+                            (Red {(100 - rv).toFixed(1)}%)
+                          </span>
+                        </div>
                       </div>
                     );
                   })}

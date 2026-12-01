@@ -64,7 +64,7 @@ const ORACLE_PRESETS: OraclePreset[] = [
     id: "bruiser_3rd",
     label: "Ambessa 3rd Item (DD vs Sterak's vs Black Cleaver)",
     subjectIndex: 0,
-    candidates: ["Death's Dance", "Sterak's Gage", "Black Cleaver", "Sundered Sky", "Spear of Shojin", "Maw of Malmortius"],
+    candidates: ["Death's Dance", "Sterak's Gage", "Black Cleaver", "Spear of Shojin", "Maw of Malmortius", "Randuin's Omen"],
     allies: [
       { champion: "Ambessa", level: 14, role: "top", items: ["Eclipse", "Sundered Sky"], boots: "Plated Steelcaps" },
       { champion: "Vi", level: 13, role: "jungle", items: ["Sundered Sky", "Black Cleaver"], boots: "Plated Steelcaps" },
@@ -102,27 +102,74 @@ const ORACLE_PRESETS: OraclePreset[] = [
   },
 ];
 
-export function ItemOracleView({ meta }: { meta: MetaPayload }) {
-  const [preset, setPreset] = useState<OraclePreset>(ORACLE_PRESETS[0]);
-  const [subjectIdx, setSubjectIdx] = useState<number>(ORACLE_PRESETS[0].subjectIndex);
-  const [candidates, setCandidates] = useState<string[]>(ORACLE_PRESETS[0].candidates);
+const ROLE_STARTERS: Array<{ role: string; level: number; items: string[]; boots: string }> = [
+  { role: "top", level: 13, items: ["Black Cleaver"], boots: "Plated Steelcaps" },
+  { role: "jungle", level: 12, items: ["Sundered Sky"], boots: "Plated Steelcaps" },
+  { role: "mid", level: 13, items: ["Blackfire Torch"], boots: "Sorcerer's Shoes" },
+  { role: "bottom", level: 12, items: ["Kraken Slayer"], boots: "Berserker's Greaves" },
+  { role: "support", level: 10, items: ["Locket of the Iron Solari"], boots: "Plated Steelcaps" },
+];
+
+function buildDraftPreset(blue: string[], red: string[]): OraclePreset {
+  const mk = (champs: string[]) =>
+    champs.map((ch, idx) => ({
+      champion: ch,
+      level: ROLE_STARTERS[idx].level,
+      role: ROLE_STARTERS[idx].role,
+      items: [...ROLE_STARTERS[idx].items],
+      boots: ROLE_STARTERS[idx].boots,
+    }));
+  const allies = mk(blue);
+  const sub = allies[3]; // default to Bot Carry 2nd item
+  return {
+    id: "draft_lab_current",
+    label: `Current Draft (${blue[0]}/${blue[1]} vs ${red[0]}/${red[1]})`,
+    subjectIndex: 3,
+    candidates: ROLE_CANDIDATES[sub.role].filter((c) => !sub.items.includes(c)).slice(0, 6),
+    allies,
+    enemies: mk(red),
+  };
+}
+
+export function ItemOracleView({
+  meta,
+  customDraft,
+}: {
+  meta: MetaPayload;
+  customDraft?: { blue: string[]; red: string[] } | null;
+}) {
+  const initialPreset = customDraft ? buildDraftPreset(customDraft.blue, customDraft.red) : ORACLE_PRESETS[0];
+  const [preset, setPreset] = useState<OraclePreset>(initialPreset);
+  const [subjectIdx, setSubjectIdx] = useState<number>(initialPreset.subjectIndex);
+  const [candidates, setCandidates] = useState<string[]>(initialPreset.candidates);
   const [ranked, setRanked] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!customDraft) return;
+    const p = buildDraftPreset(customDraft.blue, customDraft.red);
+    setPreset(p);
+    setSubjectIdx(p.subjectIndex);
+    setCandidates(p.candidates);
+  }, [customDraft]);
 
   const runOracle = async (p: OraclePreset, sIdx: number, cands: string[]) => {
     if (!meta.calculator_available) return;
     setBusy(true);
     setErr(null);
+    const owned = new Set(p.allies[sIdx]?.items ?? []);
+    const cleanCands = cands.filter((c) => !owned.has(c));
     try {
       const res = await api.itemOracle({
         allies: p.allies,
         enemies: p.enemies,
         subject_index: sIdx,
-        candidates: cands,
+        candidates: cleanCands,
       });
       setRanked(res.ranked_items);
     } catch (e) {
+      setRanked([]);
       setErr(String(e));
     } finally {
       setBusy(false);
@@ -135,9 +182,10 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
   }, [preset, subjectIdx, candidates]);
 
   const selectPreset = (p: OraclePreset) => {
+    const owned = new Set(p.allies[p.subjectIndex]?.items ?? []);
     setPreset(p);
     setSubjectIdx(p.subjectIndex);
-    setCandidates(p.candidates);
+    setCandidates(p.candidates.filter((c) => !owned.has(c)));
   };
 
   const selectSubject = (idx: number) => {
@@ -173,6 +221,14 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
       )}
 
       <div className="chip-row">
+        {customDraft && (
+          <button
+            className={`chip ${preset.id === "draft_lab_current" ? "active" : ""}`}
+            onClick={() => selectPreset(buildDraftPreset(customDraft.blue, customDraft.red))}
+          >
+            From Draft Lab ({customDraft.blue[0]}/{customDraft.blue[1]} vs {customDraft.red[0]}/{customDraft.red[1]})
+          </button>
+        )}
         {ORACLE_PRESETS.map((p) => (
           <button
             key={p.id}

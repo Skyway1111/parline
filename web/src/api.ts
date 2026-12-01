@@ -60,6 +60,12 @@ export interface DraftAnalysis {
     scaler_detail: string;
     best_pick: PickGrade;
     worst_pick: PickGrade;
+    odds_drivers: {
+      gold_vs_par_pp: number;
+      lane_matchups_pp: number;
+      synergy_pp: number;
+      items_pp: number;
+    };
   };
   pick_grades: PickGrade[];
   scaling_curve: {

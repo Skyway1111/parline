@@ -121,11 +121,14 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
         if ch not in st.scaling.id_of:
             raise HTTPException(status_code=400, detail=f"Unknown champion: {ch}")
 
-    # 1. Exact Relative Scaling & Gold-Par Curve (10m -> 40m)
-    curve_obj = st.scaling.evaluate_matchup(req.blue, req.red)
+    # 1. Exact Relative Scaling & Gold-Par Curve (10m -> 40m), reconciled with live meta_slots
+    curve_obj = st.scaling.evaluate_matchup(req.blue, req.red, meta_slots=st.copilot.meta_slots)
     wp_arr, par25_arr, arb25_arr = st.copilot._batch_eval_win_and_par([req.blue], [req.red])
 
-    # 2. All 5 1v1 Lane Counters
+    # 2. All 5 1v1 Lane Counters (use exact batch_draft_counters totals so curve & win% reconcile 1:1!)
+    lc_gd_arr, lc_win_arr = st.lane_counters.batch_draft_counters([req.blue], [req.red])
+    lc_gd_total = float(lc_gd_arr[0])
+    lc_win_total = float(lc_win_arr[0])
     lane_1v1 = []
     for ri, r in enumerate(ROLE_ORDER):
         mc = st.lane_counters.matchup_counter(req.blue[ri], req.red[ri], r)
@@ -142,6 +145,17 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
 
     # 3. Duo / Trio Synergy Tensor & Damage Profile
     synergy = st.synergy.evaluate_synergies(req.blue, req.red)
+
+    # Reconcile plotted expected_gold curve (10m -> 25m) with the exact counter+synergy gold used by win%
+    extra_gd25 = 1.25 * lc_gd_total + 0.45 * float(synergy.get("total_synergy_gd15", 0.0))
+    curve_dict = curve_obj.to_dict()
+    ramp_by_min = {10: 0.55, 15: 0.85, 20: 0.95, 25: 1.0}
+    for m_int, frac in ramp_by_min.items():
+        if m_int in curve_dict["expected_gold"]:
+            adj_exp = round(float(curve_dict["expected_gold"][m_int]) + frac * extra_gd25, 0)
+            curve_dict["expected_gold"][m_int] = adj_exp
+            if m_int in curve_dict["gold_par"]:
+                curve_dict["par_arbitrage"][m_int] = round(adj_exp - float(curve_dict["gold_par"][m_int]), 0)
 
     # 4. Optional Live 10-Champ Item Synergy & Equal-Level 90s Item-Spike Clocks
     item_synergy = None
@@ -237,11 +251,25 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
 
     best_pick = max(pick_grades, key=lambda x: x["delta_vs_avg_pp"])
     worst_pick = min(pick_grades, key=lambda x: x["delta_vs_avg_pp"])
-    exp15 = float(curve_obj.expected_gold.get(15, 0.0))
-    exp25 = float(curve_obj.expected_gold.get(25, 0.0))
-    par25_val = float(curve_obj.gold_par.get(25, 0.0))
+    exp15 = float(curve_dict["expected_gold"].get(15, 0.0))
+    exp25 = float(curve_dict["expected_gold"].get(25, 0.0))
+    par25_val = float(curve_dict["gold_par"].get(25, 0.0))
+    arb25_val = float(arb25_arr[0])
     even40 = float(curve_obj.even_gold_win_pct.get(40, curve_obj.even_gold_win_pct.get(35, 50.0)))
     even15 = float(curve_obj.even_gold_win_pct.get(15, 50.0))
+
+    # Exact additive win-probability driver bridge (sums to closed_loop_blue_win_pct - 50.0!)
+    m25_beta = float(st.scaling.par_models[25]["beta_gold"])
+    gold_logit = 0.36 * (arb25_val / 1000.0) * m25_beta
+    lane_logit = lc_win_total / 25.0
+    syn_logit = (0.6 * float(synergy.get("total_synergy_win_pp", 0.0))) / 25.0
+    total_draft_logit = gold_logit + lane_logit + syn_logit
+    draft_delta_pp = float(wp_arr[0]) - 50.0
+    logit_scale = (draft_delta_pp / total_draft_logit) if abs(total_draft_logit) > 1e-6 else 25.0
+    gold_vs_par_pp = round(gold_logit * logit_scale, 2)
+    lane_matchups_pp = round(lane_logit * logit_scale, 2)
+    synergy_pp = round(syn_logit * logit_scale, 2)
+    items_pp = round(closed_wp - float(wp_arr[0]), 2)
 
     if abs(even40 - 50.0) < 1.5:
         scaler_label = "Even at 40m"
@@ -266,9 +294,30 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
     fav_side = "Blue" if closed_wp >= 50.0 else "Red"
     fav_pct = closed_wp if closed_wp >= 50.0 else (100.0 - closed_wp)
     exp25_side = "Blue" if exp25 >= 0 else "Red"
-    headline = (
-        f"{exp25_side} is projected +{round(abs(exp25)):,}g ahead by 25 min. {par_plain}"
-    )
+    arb_side = "Blue" if arb25_val >= 0 else "Red"
+    non_gold_pp = lane_matchups_pp + synergy_pp + items_pp
+
+    # Never leave a contradiction unexplained: if Gold-vs-Par favors one side while
+    # 1v1 matchups / synergy / items tip the overall win odds to the other side, say WHY explicitly!
+    if (arb25_val > 150 and fav_side == "Red") or (arb25_val < -150 and fav_side == "Blue"):
+        reasons: list[str] = []
+        sign = 1.0 if fav_side == "Blue" else -1.0
+        if sign * lane_matchups_pp >= 0.4:
+            reasons.append(f"1v1 matchups ({lane_matchups_pp:+.1f}pp)")
+        if sign * synergy_pp >= 0.4:
+            reasons.append(f"duo/trio synergy ({synergy_pp:+.1f}pp)")
+        if sign * items_pp >= 0.25:
+            reasons.append(f"item builds ({items_pp:+.1f}pp)")
+        reason_str = " & ".join(reasons) if reasons else f"non-gold matchup edges ({non_gold_pp:+.1f}pp)"
+        headline = (
+            f"{arb_side} projects +{round(abs(arb25_val)):,}g ahead of its 25m break-even "
+            f"({exp25_side} +{round(abs(exp25)):,}g vs {par_short}), but {fav_side}'s {reason_str} tip the win odds."
+        )
+    else:
+        headline = (
+            f"{exp25_side} projects +{round(abs(exp25)):,}g by 25 min "
+            f"({arb_side} +{round(abs(arb25_val)):,}g ahead of 50/50 par). {par_plain}"
+        )
 
     return {
         "blue": req.blue,
@@ -277,7 +326,7 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
             "blue_win_pct": round(float(wp_arr[0]), 2),
             "closed_loop_blue_win_pct": round(closed_wp, 2),
             "par_25m_gold": round(float(par25_arr[0]), 0),
-            "par_arbitrage_25m": round(float(arb25_arr[0]), 0),
+            "par_arbitrage_25m": round(arb25_val, 0),
             "par_tax_g_per_min": round(float(curve_obj.par_tax_g_per_min), 1),
             "blue_deficit_tolerance_25m": round(float(curve_obj.gold_deficit_for_even(25, "blue")), 0),
             "even_gold_win_15m": round(even15, 1),
@@ -295,9 +344,15 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
             "scaler_detail": scaler_detail,
             "best_pick": best_pick,
             "worst_pick": worst_pick,
+            "odds_drivers": {
+                "gold_vs_par_pp": gold_vs_par_pp,
+                "lane_matchups_pp": lane_matchups_pp,
+                "synergy_pp": synergy_pp,
+                "items_pp": items_pp,
+            },
         },
         "pick_grades": pick_grades,
-        "scaling_curve": curve_obj.to_dict(),
+        "scaling_curve": curve_dict,
         "lane_counters": lane_1v1,
         "synergy": synergy,
         "item_synergy": item_synergy,
@@ -387,9 +442,13 @@ def api_item_oracle(req: ItemOracleRequest) -> dict[str, Any]:
         raise HTTPException(status_code=503, detail="league-combat-calculator is not currently available")
     allies = [RosterMember(m.champion, m.level, m.role, tuple(m.items), m.boots) for m in req.allies]
     enemies = [RosterMember(m.champion, m.level, m.role, tuple(m.items), m.boots) for m in req.enemies]
+    owned = set(req.allies[req.subject_index].items)
+    candidates = list(dict.fromkeys(c for c in req.candidates if c not in owned))
+    if not candidates:
+        raise HTTPException(status_code=400, detail="All candidate items are already equipped by the selected champion.")
     try:
         scores = st.item_oracle.evaluate_candidates(
-            allies, enemies, subject_index=req.subject_index, candidates=req.candidates
+            allies, enemies, subject_index=req.subject_index, candidates=candidates
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
