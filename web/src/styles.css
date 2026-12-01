@@ -911,12 +911,20 @@ tr.clickable { cursor: pointer; }
 }
 .th-sort:hover { color: var(--text); }
 
+.prescribed-cell { white-space: normal; }
+.prescribed-wrap { display: flex; gap: 5px; flex-wrap: wrap; }
+
 /* Keep mobile stacking overrides at the end of the cascade so .draft-board never stays 3-col on phones */
 @media (max-width: 900px) {
   .draft-board {
     grid-template-columns: 1fr;
     gap: 12px;
   }
+}
+
+@media (max-width: 640px) {
+  .prescribed-cell { white-space: nowrap; }
+  .prescribed-wrap { flex-wrap: nowrap; }
 }
 
 

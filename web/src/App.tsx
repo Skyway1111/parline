@@ -37,7 +37,7 @@ export function App() {
 
   useEffect(() => {
     const activeBtn = navRef.current?.querySelector(".nav-tab.active") as HTMLElement | null;
-    activeBtn?.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+    activeBtn?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
   }, [tab]);
 
   const switchTab = (next: TabId) => {

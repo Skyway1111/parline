@@ -452,7 +452,10 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
               </thead>
               <tbody>
                 {recs.map((r, idx) => {
-                  const isBlocked = busy || locked.includes(r.champion) || bans.includes(r.champion);
+                  const alreadyPicked =
+                    Object.values(bluePartial).includes(r.champion) ||
+                    Object.values(redPartial).includes(r.champion);
+                  const isBlocked = busy || alreadyPicked || locked.includes(r.champion) || bans.includes(r.champion);
                   return (
                     <tr
                       key={r.champion}
@@ -460,6 +463,8 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                       style={{ opacity: isBlocked ? 0.48 : 1 }}
                       onClick={() => {
                         if (isBlocked) return;
+                        setBusy(true);
+                        setRecs([]);
                         const nextBoard = { ...activeBoard, [targetRole]: r.champion };
                         if (side === "blue") setBluePartial(nextBoard);
                         else setRedPartial(nextBoard);
@@ -486,8 +491,8 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                       <td className="mono" style={{ color: "var(--amber)" }}>
                         {r.par_25m_gold >= 0 ? "+" : ""}{Math.round(r.par_25m_gold)}g
                       </td>
-                      <td style={{ whiteSpace: "normal" }}>
-                        <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                      <td className="prescribed-cell">
+                        <div className="prescribed-wrap">
                           {r.prescribed_items
                             ? Object.entries(r.prescribed_items).map(([k, v]) => (
                                 <ItemChip key={k} name={String(v)} rolePrefix={k} size={17} />

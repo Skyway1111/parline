@@ -167,7 +167,7 @@ export function TeamDnaView() {
           <span>Early Execution vs Mid-Game Conversion ({teams.length} Teams)</span>
           {hovered && (
             <span className="mono pos" style={{ fontSize: 11.5 }}>
-              {hovered.name} ({displayLeague(hovered.primary_league ?? hovered.league)}) · WR {hovered.win_pct}% · Early {Math.round(hovered.early_exec_g)}g · Mid {Math.round(hovered.mid_conv_g)}g · Clutch {hovered.late_clutch_pp >= 0 ? "+" : ""}{hovered.late_clutch_pp}pp
+              {hovered.name} ({displayLeague(hovered.primary_league ?? hovered.league)}) · WR {Number(hovered.win_pct).toFixed(1)}% · Early {Math.round(hovered.early_exec_g)}g · Mid {Math.round(hovered.mid_conv_g)}g · Clutch {hovered.late_clutch_pp >= 0 ? "+" : ""}{Number(hovered.late_clutch_pp).toFixed(1)}pp
             </span>
           )}
         </div>
@@ -202,31 +202,62 @@ export function TeamDnaView() {
                 return Number(b.t.win_pct) - Number(a.t.win_pct);
               });
               const placed: Array<{ x: number; y: number }> = [];
-              const labeledIds = new Set<string>();
+              const labelPos = new Map<string, number>();
               for (const p of labelOrder) {
-                const ly = p.cy - p.r - 3;
-                const collides = placed.some((q) => Math.abs(q.x - p.cx) < 64 && Math.abs(q.y - ly) < 13);
-                if (!collides && labeledIds.size < 16) {
+                const isSel = p.t.name === cmpA || p.t.name === cmpB;
+                const lyAbove = p.cy - p.r - 3;
+                const lyBelow = p.cy + p.r + 11;
+                const collidesAbove = placed.some((q) => Math.abs(q.x - p.cx) < 62 && Math.abs(q.y - lyAbove) < 13);
+                if (isSel) {
+                  // Compare teams are ALWAYS labeled — place below dot if above collides!
+                  const ly = collidesAbove ? lyBelow : lyAbove;
                   placed.push({ x: p.cx, y: ly });
-                  labeledIds.add(p.t.team_id);
+                  labelPos.set(p.t.team_id, ly);
+                } else if (!collidesAbove && labelPos.size < 16) {
+                  placed.push({ x: p.cx, y: lyAbove });
+                  labelPos.set(p.t.team_id, lyAbove);
                 }
               }
-              return pts.map(({ t, cx, cy, r, col }) => (
-                <g
-                  key={t.team_id}
-                  style={{ cursor: "pointer" }}
-                  onMouseEnter={() => setHovered(t)}
-                  onMouseLeave={() => setHovered(null)}
-                  onClick={() => setCmpB(t.name)}
-                >
-                  <circle cx={cx} cy={cy} r={r} fill={col} fillOpacity={0.8} stroke="var(--bg)" strokeWidth="1" />
-                  {labeledIds.has(t.team_id) && (
-                    <text x={cx} y={cy - r - 3} className="svg-lbl" fill="var(--text)" fontSize="10" fontFamily="var(--font-sans)" textAnchor="middle">
-                      {t.name.length > 14 ? t.name.slice(0, 13) + "…" : t.name}
-                    </text>
-                  )}
-                </g>
-              ));
+              return pts.map(({ t, cx, cy, r, col }) => {
+                const isSelA = t.name === cmpA;
+                const isSelB = t.name === cmpB;
+                const ly = labelPos.get(t.team_id);
+                return (
+                  <g
+                    key={t.team_id}
+                    style={{ cursor: "pointer" }}
+                    onMouseEnter={() => setHovered(t)}
+                    onMouseLeave={() => setHovered(null)}
+                    onClick={() => setCmpB(t.name)}
+                  >
+                    {(isSelA || isSelB) && (
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={r + 3.5}
+                        fill="none"
+                        stroke={isSelA ? "var(--blue)" : "var(--rose)"}
+                        strokeWidth="1.8"
+                      />
+                    )}
+                    <circle cx={cx} cy={cy} r={r} fill={col} fillOpacity={0.82} stroke="var(--bg)" strokeWidth="1" />
+                    {ly !== undefined && (
+                      <text
+                        x={cx}
+                        y={ly}
+                        className="svg-lbl"
+                        fill={isSelA ? "var(--blue)" : isSelB ? "var(--rose)" : "var(--text)"}
+                        fontWeight={isSelA || isSelB ? 700 : 400}
+                        fontSize="10"
+                        fontFamily="var(--font-sans)"
+                        textAnchor="middle"
+                      >
+                        {t.name.length > 14 ? t.name.slice(0, 13) + "…" : t.name}
+                      </text>
+                    )}
+                  </g>
+                );
+              });
             })()}
           </svg>
         </div>

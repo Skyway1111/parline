@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import os
+import threading
 from pathlib import Path
 from typing import Any
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query
@@ -16,6 +21,8 @@ from parline.engine import RosterMember, evaluate_draft_item_synergy
 from parline.engine.closed_loop import _default_member
 from parline.roles import ROLE_ORDER
 from parline.store import PRESET_MATCHUPS, get_store
+
+_COMPUTE_LOCK = threading.Lock()
 
 
 def _round_to_target(values: list[float], target: float, digits: int = 1) -> list[float]:
@@ -278,16 +285,17 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
     item_synergy = None
     spike_clocks = None
     if st.calc_ready:
-        if req.include_item_synergy and st.item_oracle is not None:
-            try:
-                item_synergy = evaluate_draft_item_synergy(req.blue, req.red, oracle=st.item_oracle)
-            except Exception as exc:
-                item_synergy = {"error": str(exc)}
-        if req.include_item_clocks and st.item_auditor is not None:
-            try:
-                spike_clocks = st.item_auditor.compute_item_spike_clocks(req.blue, req.red)
-            except Exception as exc:
-                spike_clocks = {"error": str(exc)}
+        with _COMPUTE_LOCK:
+            if req.include_item_synergy and st.item_oracle is not None:
+                try:
+                    item_synergy = evaluate_draft_item_synergy(req.blue, req.red, oracle=st.item_oracle)
+                except Exception as exc:
+                    item_synergy = {"error": str(exc)}
+            if req.include_item_clocks and st.item_auditor is not None:
+                try:
+                    spike_clocks = st.item_auditor.compute_item_spike_clocks(req.blue, req.red)
+                except Exception as exc:
+                    spike_clocks = {"error": str(exc)}
 
     closed_wp = float(wp_arr[0]) + (
         float(item_synergy.get("net_item_unlock_pp", 0.0))
@@ -482,19 +490,20 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
 @app.post("/api/copilot/pick")
 def api_copilot_pick(req: CoPilotPickRequest) -> dict[str, Any]:
     st = get_store()
-    recs = st.copilot.recommend_pick(
-        side=req.side,
-        target_role=req.target_role,
-        blue_partial=req.blue_partial,
-        red_partial=req.red_partial,
-        bans=req.bans,
-        fearless_locked=req.fearless_locked,
-        fearless_game_no=req.fearless_game_no,
-        choke_role=req.choke_role,
-        enemy_comfort_pools=req.enemy_comfort_pools,
-        top_k=req.top_k,
-        use_item_oracle=bool(req.use_item_oracle and st.calc_ready),
-    )
+    with _COMPUTE_LOCK:
+        recs = st.copilot.recommend_pick(
+            side=req.side,
+            target_role=req.target_role,
+            blue_partial=req.blue_partial,
+            red_partial=req.red_partial,
+            bans=req.bans,
+            fearless_locked=req.fearless_locked,
+            fearless_game_no=req.fearless_game_no,
+            choke_role=req.choke_role,
+            enemy_comfort_pools=req.enemy_comfort_pools,
+            top_k=req.top_k,
+            use_item_oracle=bool(req.use_item_oracle and st.calc_ready),
+        )
     return {"recommendations": recs, "deep_bag_active": (req.fearless_game_no >= 3 or len(req.fearless_locked) >= 20)}
 
 
@@ -566,9 +575,10 @@ def api_item_oracle(req: ItemOracleRequest) -> dict[str, Any]:
     if not candidates:
         raise HTTPException(status_code=400, detail="All candidate items are already equipped by the selected champion.")
     try:
-        scores = st.item_oracle.evaluate_candidates(
-            allies, enemies, subject_index=req.subject_index, candidates=candidates
-        )
+        with _COMPUTE_LOCK:
+            scores = st.item_oracle.evaluate_candidates(
+                allies, enemies, subject_index=req.subject_index, candidates=candidates
+            )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {

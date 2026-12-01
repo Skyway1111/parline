@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, DraftAnalysis, MetaPayload, PickGrade } from "../api";
 import type { DraftOracleHandoff } from "../App";
 import {
@@ -76,6 +76,7 @@ export function DraftLabView({
   const [data, setData] = useState<DraftAnalysis | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const reqSeqRef = useRef(0);
 
   const syncHash = (b: string[], r: string[]) => {
     const params = new URLSearchParams({ blue: b.join(","), red: r.join(",") });
@@ -83,15 +84,18 @@ export function DraftLabView({
   };
 
   const runAnalysis = async (b: string[], r: string[]) => {
+    const seq = ++reqSeqRef.current;
     setBusy(true);
     setErr(null);
     try {
       const res = await api.analyzeDraft(b, r);
+      if (seq !== reqSeqRef.current) return;
       setData(res);
     } catch (e) {
+      if (seq !== reqSeqRef.current) return;
       setErr(String(e));
     } finally {
-      setBusy(false);
+      if (seq === reqSeqRef.current) setBusy(false);
     }
   };
 
