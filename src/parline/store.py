@@ -83,6 +83,12 @@ class ParlineStore:
         self.ouroboros_raw: dict[str, Any] = json.loads(
             (self.data_dir / "ouroboros_draft.json").read_text(encoding="utf-8")
         )
+        atlas_path = self.data_dir / "champion_atlas_stats.json"
+        self.atlas_stats_raw: dict[str, Any] = (
+            json.loads(atlas_path.read_text(encoding="utf-8"))
+            if atlas_path.exists()
+            else {"slots": {}, "role_averages": {}}
+        )
         assets_path = self.data_dir / "assets_manifest.json"
         self.assets_manifest: dict[str, Any] = (
             json.loads(assets_path.read_text(encoding="utf-8"))
@@ -178,14 +184,18 @@ class ParlineStore:
                 })
         matchups.sort(key=lambda x: (x["delta_win_pp"], x["delta_gd15"]), reverse=True)
 
-        # 4. Top Empirical Ally Duos from SynergyTrioEngine (tuple: gd15, obj, win_pp, n)
+        # 4. Top & Bottom Empirical Ally Duos from SynergyTrioEngine (tuple: gd15, obj, win_pp, n)
         duos = []
         for grp_name, pair_dict in self.synergy.ally_duos.items():
+            grp_roles = grp_name.split("_")
+            if chosen_role not in grp_roles:
+                continue
+            role_pos = grp_roles.index(chosen_role)
             for key, (gd15_v, obj_v, win_v, n_v) in pair_dict.items():
                 parts = key.split("|")
-                if len(parts) != 2 or champion not in parts:
+                if len(parts) != 2 or parts[role_pos] != champion:
                     continue
-                partner = parts[1] if parts[0] == champion else parts[0]
+                partner = parts[1 - role_pos]
                 if n_v >= 8:
                     duos.append({
                         "group": grp_name,
@@ -197,8 +207,8 @@ class ParlineStore:
                     })
         duos.sort(key=lambda x: (x["delta_win_pp"], x["delta_gd15"]), reverse=True)
 
-        # 5. Ouroboros Causal Mechanisms (if champion|role present)
-        mechanisms = {}
+        # 5. Map & Objective Leverage Fingerprint (normalized z-scores from ouroboros_draft.json)
+        mechanisms: dict[str, float] = {}
         vocab = self.ouroboros_raw.get("champ_role_vocab", [])
         vocab_idx = None
         for idx_v, pair in enumerate(vocab):
@@ -206,9 +216,21 @@ class ParlineStore:
                 vocab_idx = idx_v
                 break
         if vocab_idx is not None:
-            for mname, mvals in (self.ouroboros_raw.get("mechanisms") or {}).items():
-                if isinstance(mvals, list) and vocab_idx < len(mvals):
-                    mechanisms[mname] = round(float(mvals[vocab_idx]), 3)
+            for mname, mobj in (self.ouroboros_raw.get("mechanisms") or {}).items():
+                if isinstance(mobj, dict):
+                    w_arr = mobj.get("champ_role_w")
+                    std_scale = float(mobj.get("std_scale") or 1.0) or 1.0
+                    if isinstance(w_arr, list) and vocab_idx < len(w_arr):
+                        mechanisms[mname] = round(float(w_arr[vocab_idx]) / std_scale, 3)
+                elif isinstance(mobj, list) and vocab_idx < len(mobj):
+                    mechanisms[mname] = round(float(mobj[vocab_idx]), 3)
+
+        # 6. Empirical Duration Curve, Pro Economy & Comp Fit Splits
+        atlas = self.atlas_stats_raw.get("slots", {}).get(f"{champion}|{chosen_role}")
+
+        worst_duos = [d for d in reversed(duos) if d["delta_win_pp"] < 0][:8]
+        if not worst_duos and len(duos) > 4:
+            worst_duos = list(reversed(duos[-6:]))
 
         return {
             "champion": champion,
@@ -216,10 +238,11 @@ class ParlineStore:
             "played_roles": [r for r, _ in slot_entries] or [chosen_role],
             "scaling_curve": curve,
             "meta": meta,
+            "atlas": atlas,
             "best_matchups": matchups[:8],
             "worst_matchups": list(reversed(matchups[-8:])) if len(matchups) > 8 else list(reversed(matchups)),
             "best_duos": duos[:8],
-            "worst_duos": list(reversed(duos[-6:])) if len(duos) > 6 else [],
+            "worst_duos": worst_duos,
             "mechanisms": mechanisms,
         }
 
