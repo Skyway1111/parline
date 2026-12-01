@@ -8,7 +8,6 @@ import {
   ChampionPicker,
   GradePill,
   InfoTip,
-  formatDamageTag,
   labelRole,
   labelUnit,
 } from "../ui";
@@ -364,27 +363,27 @@ export function DraftLabView({
                 {data.story.odds_drivers && (
                   <div className="driver-row">
                     <span style={{ fontSize: 10.5, fontWeight: 600, color: "var(--text-dim)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                      Blue Odds Bridge
+                      Pure Physics Bridge
                     </span>
-                    <span className="driver-chip">
-                      <span style={{ color: "var(--text-muted)" }}>Gold vs Par</span>
-                      <strong className={data.story.odds_drivers.gold_vs_par_pp >= 0 ? "pos" : "neg"}>
-                        {fmtPP(data.story.odds_drivers.gold_vs_par_pp, 1)}
+                    <span className="driver-chip" title="Even-gold 25m 5v5 spatial-temporal Lanchester combat simulation (range, frontline buffer, mobility evasion, sustain, ally shields)">
+                      <span style={{ color: "var(--text-muted)" }}>Teamfight</span>
+                      <strong className={data.story.odds_drivers.teamfight_pp >= 0 ? "pos" : "neg"}>
+                        {fmtPP(data.story.odds_drivers.teamfight_pp, 1)}
                       </strong>
                     </span>
-                    <span className="driver-chip">
-                      <span style={{ color: "var(--text-muted)" }}>1v1</span>
-                      <strong className={data.story.odds_drivers.lane_matchups_pp >= 0 ? "pos" : "neg"}>
-                        {fmtPP(data.story.odds_drivers.lane_matchups_pp, 1)}
+                    <span className="driver-chip" title="Comp architecture & macro levers (frontline structure, damage-mix resist tax, AoE CC, global reach, enchanter synergy, Ornn upgrades)">
+                      <span style={{ color: "var(--text-muted)" }}>Comp &amp; Macro</span>
+                      <strong className={data.story.odds_drivers.comp_macro_pp >= 0 ? "pos" : "neg"}>
+                        {fmtPP(data.story.odds_drivers.comp_macro_pp, 1)}
                       </strong>
                     </span>
-                    <span className="driver-chip">
-                      <span style={{ color: "var(--text-muted)" }}>Synergy</span>
-                      <strong className={data.story.odds_drivers.synergy_pp >= 0 ? "pos" : "neg"}>
-                        {fmtPP(data.story.odds_drivers.synergy_pp, 1)}
+                    <span className="driver-chip" title="Win% shift from projected 25m gold trajectory (5-lane 1v1 physics + 3v3 Grubs skirmish + global tempo)">
+                      <span style={{ color: "var(--text-muted)" }}>Gold Tempo</span>
+                      <strong className={data.story.odds_drivers.gold_tempo_pp >= 0 ? "pos" : "neg"}>
+                        {fmtPP(data.story.odds_drivers.gold_tempo_pp, 1)}
                       </strong>
                     </span>
-                    <span className="driver-chip">
+                    <span className="driver-chip" title="Live 10-champion combat-calculator Item Oracle unlock">
                       <span style={{ color: "var(--text-muted)" }}>Items</span>
                       {data.item_synergy?.error ? (
                         <strong className="warn" title={data.item_synergy.error}>N/A</strong>
@@ -536,18 +535,18 @@ export function DraftLabView({
       {data && (
         <>
           <div className="grid-lanes-syn">
-            {/* 1v1 Lane Counter Matrix — reconciled 1:1 with the 1v1 Odds Bridge chip! */}
+            {/* 1v1 Lane Physics — Pure First-Principles (Range, Lv3/Lv6 Combat, Resource Economy, Gold Passives) */}
             <div className="card">
               <div className="card-title">
                 <span>
-                  1v1 Lane Matchups
-                  <InfoTip text="Role-weighted contribution to Blue's win odds (sums directly to the 1v1 chip above). Hover any Impact cell to see raw unweighted lane shift and role weight." />
+                  1v1 Lane Physics (15m)
+                  <InfoTip text="Pure first-principles lane evaluation combining Lv3/Lv6 combat, attack/spell range harass, carry-vs-weakside resource allocation, and exact Riot gold/fasting passives (zero empirical lookup tables)." />
                 </span>
                 <span
-                  className={`mono ${(data.story.odds_drivers?.lane_matchups_pp ?? 0) >= 0 ? "pos" : "neg"}`}
+                  className={`mono ${data.lane_counters.reduce((s, r) => s + r.delta_gd15, 0) >= 0 ? "pos" : "neg"}`}
                   style={{ fontSize: 12 }}
                 >
-                  Net {fmtPP(data.story.odds_drivers?.lane_matchups_pp ?? 0, 1)}
+                  Sum {fmtGold(data.lane_counters.reduce((s, r) => s + r.delta_gd15, 0))}
                 </span>
               </div>
               <div className="table-wrap" style={{ marginTop: 8 }}>
@@ -557,77 +556,66 @@ export function DraftLabView({
                       <th>Role</th>
                       <th>Matchup</th>
                       <th>15m Gold</th>
-                      <th>Odds Impact</th>
-                      <th>Games</th>
+                      <th>Lane Edge</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.lane_counters.map((lc) => {
-                      const impact = lc.weighted_win_pp ?? lc.delta_win_pp;
-                      const lowN = lc.n_games > 0 && lc.n_games < 30;
-                      return (
-                        <tr key={lc.role}>
-                          <td style={{ fontWeight: 600, color: "var(--text-muted)" }}>{labelRole(lc.role)}</td>
-                          <td>
-                            <span className="pair-inline">
-                              <ChampChip name={lc.blue} size={20} side="blue" onClick={() => onInspectChampion(lc.blue, lc.role)} />
-                              <span style={{ color: "var(--text-dim)", fontSize: 11, margin: "0 2px" }}>vs</span>
-                              <ChampChip name={lc.red} size={20} side="red" onClick={() => onInspectChampion(lc.red, lc.role)} />
-                            </span>
-                          </td>
-                          <td className={`mono ${lc.delta_gd15 >= 0 ? "pos" : "neg"}`}>{fmtGold(lc.delta_gd15)}</td>
-                          <td
-                            className={`mono ${impact >= 0 ? "pos" : "neg"}`}
-                            title={`Raw lane shift: ${fmtPP(lc.delta_win_pp, 1)} × role weight ${lc.role_weight ?? 1}`}
-                          >
-                            {fmtPP(impact, 1)}
-                          </td>
-                          <td
-                            className={`mono ${lowN ? "warn" : ""}`}
-                            style={{ color: lowN ? undefined : "var(--text-dim)", fontSize: 11 }}
-                            title={lowN ? "Smaller pro sample (n < 30) — blended with lane combat physics" : undefined}
-                          >
-                            {lc.n_games < 5 ? <span className="model-tag">Model</span> : lc.n_games}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {data.lane_counters.map((lc) => (
+                      <tr key={lc.role}>
+                        <td style={{ fontWeight: 600, color: "var(--text-muted)" }}>{labelRole(lc.role)}</td>
+                        <td>
+                          <span className="pair-inline">
+                            <ChampChip name={lc.blue} size={20} side="blue" onClick={() => onInspectChampion(lc.blue, lc.role)} />
+                            <span style={{ color: "var(--text-dim)", fontSize: 11, margin: "0 2px" }}>vs</span>
+                            <ChampChip name={lc.red} size={20} side="red" onClick={() => onInspectChampion(lc.red, lc.role)} />
+                          </span>
+                        </td>
+                        <td className={`mono ${lc.delta_gd15 >= 0 ? "pos" : "neg"}`}>{fmtGold(lc.delta_gd15)}</td>
+                        <td className={`mono ${lc.lane_win_pct >= 50 ? "pos" : "neg"}`}>
+                          {lc.lane_win_pct.toFixed(1)}%
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
             </div>
 
-            {/* Duo & Trio Synergy + Damage Profile — reconciled 1:1 with the Synergy Odds Bridge chip! */}
+            {/* Coupled 2v2 & 3v3 Skirmish Physics + Damage Profile */}
             <div className="card">
               <div className="card-title">
                 <span>
-                  Duo &amp; Trio Synergy + Damage Profile
-                  <InfoTip text="Combined historical + combat-physics synergy across all 4 pairs, the Topside Trio, and cross-role matchups. Odds Impact sums directly to the Synergy chip above." />
+                  2v2 &amp; 3v3 Skirmish Physics + Damage Profile
+                  <InfoTip text="Coupled 15m Lanchester 2v2 & 3v3 skirmish simulations (adaptive boots/resists on Topside 3v3, CC-to-burst chaining, range & frontline buffer) — 100% consistent with 5v5 physics." />
                 </span>
-                <span
-                  className={`mono ${(data.story.odds_drivers?.synergy_pp ?? 0) >= 0 ? "pos" : "neg"}`}
-                  style={{ fontSize: 12 }}
-                >
-                  Net {fmtPP(data.story.odds_drivers?.synergy_pp ?? 0, 1)}
+                <span className="badge badge-teal" style={{ fontSize: 10.5 }}>
+                  Pure Physics
                 </span>
               </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "8px 0 10px" }}>
-                <span className={`badge ${data.synergy.blue_damage_profile.damage_profile_tag.includes("TAX") ? "badge-rose" : "badge-teal"}`}>
-                  Blue · {formatDamageTag(data.synergy.blue_damage_profile.damage_profile_tag)} ({data.synergy.blue_damage_profile.topside_magic_share_pct}% AP)
-                </span>
-                <span className={`badge ${data.synergy.red_damage_profile.damage_profile_tag.includes("TAX") ? "badge-amber" : "badge-blue"}`}>
-                  Red · {formatDamageTag(data.synergy.red_damage_profile.damage_profile_tag)} ({data.synergy.red_damage_profile.topside_magic_share_pct}% AP)
-                </span>
-              </div>
+              {(() => {
+                const bp = data.synergy.blue_damage_profile;
+                const rp = data.synergy.red_damage_profile;
+                const bSkew = bp.phys_pct >= 72 ? "Heavy AD Tax" : bp.magic_pct >= 62 ? "Heavy AP Tax" : "Balanced";
+                const rSkew = rp.phys_pct >= 72 ? "Heavy AD Tax" : rp.magic_pct >= 62 ? "Heavy AP Tax" : "Balanced";
+                return (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "8px 0 10px" }}>
+                    <span className={`badge ${bSkew !== "Balanced" ? "badge-rose" : "badge-teal"}`}>
+                      Blue · {bSkew} ({bp.phys_pct.toFixed(0)}% AD / {bp.magic_pct.toFixed(0)}% AP)
+                    </span>
+                    <span className={`badge ${rSkew !== "Balanced" ? "badge-amber" : "badge-blue"}`}>
+                      Red · {rSkew} ({rp.phys_pct.toFixed(0)}% AD / {rp.magic_pct.toFixed(0)}% AP)
+                    </span>
+                  </div>
+                );
+              })()}
               <div className="table-wrap">
                 <table className="compact-table">
                   <thead>
                     <tr>
                       <th>Unit</th>
                       <th>Blue over Red</th>
-                      <th>15m Gold</th>
-                      <th>Odds Impact</th>
-                      <th>Sample</th>
+                      <th>Fight Win %</th>
+                      <th>Skirmish Gold</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -635,8 +623,7 @@ export function DraftLabView({
                       <tr key={row.unit}>
                         <td style={{ fontWeight: 600, color: row.kind === "trio" ? "var(--amber)" : "var(--text-muted)" }}>
                           {labelUnit(row.unit)}
-                          {row.kind === "trio" && <span className="unit-sub">Grubs &amp; Resist</span>}
-                          {row.kind === "cross" && <span className="unit-sub">Sup/Bot &amp; Jng/Mid</span>}
+                          {row.kind === "trio" && <span className="unit-sub">Grubs &amp; Adaptive Boots</span>}
                         </td>
                         <td style={{ fontSize: row.kind === "trio" ? 11.5 : 12 }}>
                           {row.kind === "duo" ? (
@@ -644,7 +631,7 @@ export function DraftLabView({
                               <ChampPair pairStr={row.blue_champs.join("+")} side="blue" size={18} onInspect={onInspectChampion} />
                               <ChampPair pairStr={row.red_champs.join("+")} side="red" size={18} onInspect={onInspectChampion} />
                             </div>
-                          ) : row.kind === "trio" ? (
+                          ) : (
                             <div className="pair-stack">
                               <span className="pair-row-line">
                                 {row.blue_champs.map((ch, idx) => (
@@ -663,31 +650,12 @@ export function DraftLabView({
                                 ))}
                               </span>
                             </div>
-                          ) : (
-                            <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                              {row.detail ?? "Cross-lane matchup residuals"}
-                            </span>
                           )}
+                        </td>
+                        <td className={`mono ${row.fight_win_pct >= 50 ? "pos" : "neg"}`}>
+                          {row.fight_win_pct.toFixed(1)}%
                         </td>
                         <td className={`mono ${row.delta_gd15 >= 0 ? "pos" : "neg"}`}>{fmtGold(row.delta_gd15)}</td>
-                        <td
-                          className={`mono ${row.weighted_win_pp >= 0 ? "pos" : "neg"}`}
-                          title={`Unweighted synergy residual: ${fmtPP(row.raw_win_pp, 1)}`}
-                        >
-                          {fmtPP(row.weighted_win_pp, 1)}
-                        </td>
-                        <td className="mono" style={{ color: "var(--text-dim)" }}>
-                          {row.n_blue !== null && row.n_red !== null ? (
-                            `${row.n_blue} / ${row.n_red}`
-                          ) : (
-                            <span
-                              className="model-tag"
-                              title="Modeled from combat simulation / cross-lane Bayesian residuals."
-                            >
-                              Model
-                            </span>
-                          )}
-                        </td>
                       </tr>
                     ))}
                   </tbody>

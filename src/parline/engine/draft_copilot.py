@@ -45,6 +45,7 @@ class DraftCoPilot:
         self,
         scaling_engine: ScalingParEngine,
         *,
+        physics_engine: Any | None = None,
         meta_snapshot: dict[str, Any] | None = None,
         lane_counters: LaneCounterMatrix | None = None,
         synergy_engine: SynergyTrioEngine | None = None,
@@ -53,6 +54,7 @@ class DraftCoPilot:
         pool_size: int = 16,
     ):
         self.engine = scaling_engine
+        self.physics = physics_engine
         self.lane_counters = lane_counters
         self.synergy_engine = synergy_engine
         self.item_oracle = item_oracle
@@ -139,9 +141,13 @@ class DraftCoPilot:
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Vectorized batch evaluation returning ``(blue_win_pct, par_25m_gold, par_arbitrage_25m_gold)``.
 
-        Combines exact Scaling-Par 25m arbitrage (``E[GD25] - Par(25)``) directly into
-        equal-skill Blue win probability (strictly antisymmetric, ~0.05ms per draft!).
+        When ``self.physics`` (PurePhysicsEngine) is attached, evaluates 100% from first-principles
+        combat, economy, and spatial mechanics with zero win/outcome lookup tables!
         """
+        if self.physics is not None:
+            out = self.physics.batch_predict(blue_rows, red_rows, compute_par=True)
+            return out["blue_win_pct"], out["par25"], out["arb25"]
+
         b = len(blue_rows)
         eng = self.engine
         ids = np.empty((b, 10), dtype=np.int64)

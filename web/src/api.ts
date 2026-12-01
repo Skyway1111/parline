@@ -64,9 +64,9 @@ export interface DraftAnalysis {
     best_pick: PickGrade;
     worst_pick: PickGrade;
     odds_drivers: {
-      gold_vs_par_pp: number;
-      lane_matchups_pp: number;
-      synergy_pp: number;
+      teamfight_pp: number;
+      comp_macro_pp: number;
+      gold_tempo_pp: number;
       items_pp: number;
     };
   };
@@ -76,34 +76,23 @@ export interface DraftAnalysis {
     gold_par: Record<string, number>;
     expected_gold: Record<string, number>;
     par_arbitrage: Record<string, number>;
-    par_tax_g_per_min: number;
-    per_role_par_25m: Record<string, number>;
-    interaction_par_25m: number;
-    meta_shift_par_25m: number;
   };
   lane_counters: Array<{
     role: string;
     blue: string;
     red: string;
     delta_gd15: number;
+    lane_win_pct: number;
     delta_win_pp: number;
-    weighted_win_pp?: number;
-    role_weight?: number;
-    phys_gd15: number;
-    emp_gd15: number;
-    n_games: number;
   }>;
   synergy_rows?: Array<{
     unit: string;
-    kind: "duo" | "trio" | "cross";
+    kind: "duo" | "trio";
     blue_champs: string[];
     red_champs: string[];
-    detail?: string;
+    fight_win_pct: number;
     delta_gd15: number;
-    raw_win_pp: number;
-    weighted_win_pp: number;
-    n_blue: number | null;
-    n_red: number | null;
+    delta_win_pp: number;
   }>;
   default_loadouts?: {
     blue: Array<{ champion: string; level: number; role: string; items: string[]; boots: string }>;
@@ -111,37 +100,14 @@ export interface DraftAnalysis {
   };
   synergy: {
     blue_damage_profile: {
-      topside_ap_carries: number;
-      four_carry_ad_count: number;
-      topside_magic_share_pct: number;
-      damage_profile_tag: string;
+      phys_pct: number;
+      magic_pct: number;
     };
     red_damage_profile: {
-      topside_ap_carries: number;
-      four_carry_ad_count: number;
-      topside_magic_share_pct: number;
-      damage_profile_tag: string;
+      phys_pct: number;
+      magic_pct: number;
     };
-    structural_gd15_by_group: Record<string, number>;
-    structural_win_pp_by_group: Record<string, number>;
-    empirical_ally_duos: Record<string, {
-      blue_pair: string;
-      red_pair: string;
-      delta_gd15: number;
-      delta_obj: number;
-      delta_win_pp: number;
-      n_blue: number;
-      n_red: number;
-    }>;
-    empirical_cross_counters: Record<string, {
-      blue_match: string;
-      red_match: string;
-      delta_gd15: number;
-      delta_win_pp: number;
-    }>;
-    total_synergy_gd15: number;
-    total_synergy_grubs: number;
-    total_synergy_win_pp: number;
+    teamfight_decomp?: Record<string, number>;
   };
   item_synergy: null | {
     net_item_unlock_pp?: number;
@@ -170,6 +136,7 @@ async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   meta: () => reqJson<MetaPayload>("/api/meta"),
+  validationSummary: () => reqJson<any>("/api/validation/summary"),
   analyzeDraft: (blue: string[], red: string[]) =>
     reqJson<DraftAnalysis>("/api/draft/analyze", {
       method: "POST",

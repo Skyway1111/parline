@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, MetaPayload } from "../api";
-import { ChampChip, ChampIcon, InfoTip, ItemIcon, labelMechanism, labelRole, labelUnit } from "../ui";
+import { ChampChip, ChampIcon, InfoTip, ItemIcon, labelRole } from "../ui";
 
-const SPOTLIGHTS = ["Ivern", "Rumble", "Smolder", "Azir", "Jinx", "Lee Sin", "Xin Zhao", "Ambessa", "K'Sante", "Lulu"];
+const SPOTLIGHTS = ["Ivern", "Ornn", "Smolder", "Rumble", "Azir", "Jinx", "Lee Sin", "Ambessa", "K'Sante", "Teemo"];
 
 function fmtSigned(v: number, suffix = ""): string {
   const r = Math.round(v);
@@ -12,11 +12,6 @@ function fmtSigned(v: number, suffix = ""): string {
 function fmtPP(v: number): string {
   const clean = Math.abs(v) < 0.05 ? 0 : v;
   return `${clean > 0 ? "+" : ""}${clean.toFixed(1)}pp`;
-}
-
-function fmtZ(v: number): string {
-  const clean = Math.abs(v) < 0.005 ? 0 : v;
-  return `${clean > 0 ? "+" : ""}${clean.toFixed(2)}`;
 }
 
 export function ChampionView({
@@ -56,24 +51,16 @@ export function ChampionView({
     ? meta.champions.filter((c) => c.toLowerCase().includes(query.toLowerCase())).slice(0, 12)
     : [];
 
-  const curve: Array<{ minute: number; par_gold: number; expected_gd: number | null; par_arbitrage: number | null }> =
-    dossier?.scaling_curve ?? [];
-  const rawMaxG = Math.max(350, ...curve.map((c) => Math.max(Math.abs(c.par_gold), Math.abs(c.expected_gd ?? 0))));
-  const maxG = Math.ceil((rawMaxG * 1.28) / 50) * 50;
-  const yG = (g: number) => 104 - (g / maxG) * 70;
-  const xM = (m: number) => 52 + ((m - 10) / 30) * 452;
+  const curve: Array<{ minute: number; even_win_pct: number; par_gold: number }> = dossier?.scaling_curve ?? [];
+  const kit = dossier?.kit_profile ?? null;
+  const proVal = dossier?.pro_validation ?? null;
+  const durCurve: Array<{ bucket: string; win_pct: number; n: number }> = proVal?.duration_curve ?? [];
 
-  const atlas = dossier?.atlas ?? null;
-  const durCurve: Array<{ bucket: string; win_pct: number; n: number }> = atlas?.duration_curve ?? [];
-  const mechEntries = Object.entries((dossier?.mechanisms ?? {}) as Record<string, number>);
-  const maxMech = Math.max(0.25, ...mechEntries.map(([, v]) => Math.abs(v)));
-
-  const shapeColor = (shape: string) => {
-    if (shape === "U-Shaped") return "violet";
-    if (shape === "Late Scaler") return "pos";
-    if (shape === "Early Snowballer") return "warn";
-    if (shape === "Mid-Game Peak") return "";
-    return "";
+  const shapeBadge = (shape: string) => {
+    if (shape.includes("U-Shaped")) return "badge-violet";
+    if (shape.includes("Late")) return "badge-teal";
+    if (shape.includes("Early")) return "badge-amber";
+    return "badge-blue";
   };
 
   return (
@@ -82,7 +69,7 @@ export function ChampionView({
         <div>
           <h1 className="page-title">Champion Atlas</h1>
           <p className="page-desc">
-            Deconstruct every champion's game-length win curve, Gold-Par scaling, item economy timing, comp-fit splits, 1v1 counters &amp; ally synergies.
+            100% pure first-principles kit physics: standalone 10m→40m scaling curve, item economy, 1v1 lane mechanics, and 2nd-order partner synergies — zero win-rate lookup tables.
           </p>
         </div>
         <div style={{ position: "relative" }}>
@@ -153,9 +140,9 @@ export function ChampionView({
         ))}
       </div>
 
-      {busy && !dossier && <div className="loading">Loading dossier…</div>}
+      {busy && !dossier && <div className="loading">Simulating pure kit physics…</div>}
 
-      {dossier && (
+      {dossier && kit && (
         <>
           {/* Champion Header Card */}
           <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
@@ -176,64 +163,44 @@ export function ChampionView({
                       </button>
                     ))}
                   </div>
-                  {atlas?.archetype && <span className="badge badge-blue">{atlas.archetype}</span>}
-                  {dossier.meta && (
-                    <span
-                      className={`badge ${
-                        dossier.meta.status === "ACTIVE META"
-                          ? "badge-teal"
-                          : dossier.meta.status.includes("POCKET")
-                          ? "badge-violet"
-                          : dossier.meta.status.includes("RARE")
-                          ? "badge-blue"
-                          : "badge-rose"
-                      }`}
-                    >
-                      {dossier.meta.status === "ACTIVE META"
-                        ? "Active Meta"
-                        : dossier.meta.status.includes("POCKET")
-                        ? "Pocket / Fearless"
-                        : dossier.meta.status.includes("RARE")
-                        ? "Rare / Untested"
-                        : "Abandoned / Nerfed"}
-                    </span>
-                  )}
+                  {(kit.tags as string[]).map((t) => (
+                    <span key={t} className="badge badge-blue">{t}</span>
+                  ))}
                 </div>
                 <div className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>
-                  {atlas ? (
+                  Item Economy: <strong style={{ color: "var(--text)" }}>{kit.item_cost.toLocaleString()}g/item</strong>
+                  {" · "}
+                  <strong className="pos">{kit.items_at_25m} items @ 25m</strong>
+                  {" · "}Combat Range: <strong style={{ color: "var(--text)" }}>{kit.combat_range}</strong>
+                  {" · "}Damage Mix:{" "}
+                  <strong style={{ color: "var(--amber)" }}>{kit.damage_mix.phys_pct}% AD</strong>
+                  {" / "}
+                  <strong style={{ color: "var(--violet)" }}>{kit.damage_mix.magic_pct}% AP</strong>
+                  {kit.damage_mix.true_pct >= 1 && (
                     <>
-                      Pro WR: <strong className={atlas.pro_win_pct >= 50 ? "pos" : "neg"}>{atlas.pro_win_pct}%</strong> ({atlas.n_games.toLocaleString()} games)
-                      {" · "}
-                    </>
-                  ) : null}
-                  {dossier.meta && (
-                    <>
-                      Last 60d: {Math.round(dossier.meta.n60)} games · Peak Presence: {dossier.meta.peak_presence_pct}% · Abandonment:{" "}
-                      <strong className={dossier.meta.abandonment_index > 1.65 ? "warn" : "pos"}>{dossier.meta.abandonment_index}</strong>
-                      <InfoTip text="Abandonment > 1.65 flags picks pros stopped playing after a nerf or meta shift, even if their historical win rate still looks good." />
+                      {" / "}
+                      <strong style={{ color: "var(--text)" }}>{kit.damage_mix.true_pct}% True</strong>
                     </>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Instant Plain-English Champion Summary Strip */}
+            {/* Instant Pure-Physics Summary Strip */}
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               {(() => {
-                const p25 = curve.find((c) => c.minute === 25)?.par_gold ?? 0;
-                const curveLabel =
-                  atlas?.curve_shape && atlas.curve_shape !== "Small Sample" ? atlas.curve_shape : "Low Sample";
+                const p25 = dossier.par_25m ?? 0;
                 const bestM = dossier.best_matchups?.[0];
                 const worstM = dossier.worst_matchups?.[0];
                 return (
                   <>
-                    <div className="mini-kpi" style={{ minWidth: 138 }}>
+                    <div className="mini-kpi" style={{ minWidth: 142 }}>
                       <div className="mini-kpi-lbl">
-                        Win Curve
-                        <InfoTip text="Shape of this champion's real pro win rate from ≤26m to 36m+ (e.g., U-Shaped means an early spike, a mid-game dip, then a late-game surge)." />
+                        Physics Curve
+                        <InfoTip text="Derived purely from 10m→40m even-gold 5v5 combat simulation against a 4-comp pro benchmark ensemble (zero win data)." />
                       </div>
-                      <div className={`mini-kpi-val ${curveLabel === "Low Sample" ? "" : shapeColor(curveLabel) || "pos"}`} style={{ fontSize: 14, color: curveLabel === "Low Sample" ? "var(--text-muted)" : undefined }}>
-                        {curveLabel}
+                      <div style={{ marginTop: 4 }}>
+                        <span className={`badge ${shapeBadge(dossier.curve_shape)}`}>{dossier.curve_shape}</span>
                       </div>
                     </div>
                     <div className="mini-kpi" style={{ minWidth: 148 }}>
@@ -243,8 +210,8 @@ export function ChampionView({
                       </div>
                     </div>
                     {bestM && (
-                      <div className="mini-kpi" style={{ minWidth: 142, cursor: "pointer" }} onClick={() => setChamp(bestM.opponent)}>
-                        <div className="mini-kpi-lbl">Best Into</div>
+                      <div className="mini-kpi" style={{ minWidth: 140, cursor: "pointer" }} onClick={() => setChamp(bestM.opponent)}>
+                        <div className="mini-kpi-lbl">Best 1v1</div>
                         <div style={{ marginTop: 3 }}>
                           <ChampChip name={bestM.opponent} size={18} />{" "}
                           <span className="mono pos" style={{ fontSize: 11.5 }}>{fmtPP(bestM.delta_win_pp)}</span>
@@ -252,8 +219,8 @@ export function ChampionView({
                       </div>
                     )}
                     {worstM && (
-                      <div className="mini-kpi" style={{ minWidth: 142, cursor: "pointer" }} onClick={() => setChamp(worstM.opponent)}>
-                        <div className="mini-kpi-lbl">Avoid Into</div>
+                      <div className="mini-kpi" style={{ minWidth: 140, cursor: "pointer" }} onClick={() => setChamp(worstM.opponent)}>
+                        <div className="mini-kpi-lbl">Hardest 1v1</div>
                         <div style={{ marginTop: 3 }}>
                           <ChampChip name={worstM.opponent} size={18} />{" "}
                           <span className="mono neg" style={{ fontSize: 11.5 }}>{fmtPP(worstM.delta_win_pp)}</span>
@@ -266,469 +233,363 @@ export function ChampionView({
             </div>
           </div>
 
-          {/* ROW 1: Empirical Win-Rate-by-Duration Curve + Fixed Standalone Gold-Par Curve */}
+          {/* ROW 1: Pure-Physics Scaling Curve + Mechanistic Kit Physics Profile */}
           <div className="grid-2">
-            {/* Empirical Pro Win Rate by Game Length */}
+            {/* Standalone Pure-Physics Scaling Curve (10m -> 40m) */}
             <div className="card">
               <div className="card-title">
                 <span>
-                  Pro Win Rate by Game Length (≤26m → 36m+)
-                  <InfoTip text="Real historical pro win rate across four game-duration windows. Exposes non-linear curves like U-shaped late-game enchanter surges or mid-game objective dips." />
+                  Pure-Physics Scaling Curve (10m → 40m)
+                  <InfoTip text="Even-gold 5v5 teamfight win % (teal line) and exact bisected Gold-Par (amber values below each milestone) simulated against 4 balanced pro benchmarks." />
                 </span>
-                {atlas?.curve_shape && (
-                  <span className={`badge ${atlas.curve_shape === "U-Shaped" ? "badge-violet" : atlas.curve_shape === "Early Snowballer" ? "badge-amber" : "badge-teal"}`}>
-                    {atlas.curve_shape}
-                  </span>
-                )}
+                <span className={`badge ${shapeBadge(dossier.curve_shape)}`}>{dossier.curve_shape}</span>
               </div>
-              {durCurve.length > 0 ? (
-                <>
-                  <div className="card-sub" style={{ marginBottom: 6 }}>{atlas.curve_summary}</div>
-                  <svg viewBox="0 0 540 208" width="100%" height="208">
-                    {(() => {
-                      const vals = durCurve.map((d) => d.win_pct);
-                      const minW = Math.min(38, Math.floor((Math.min(...vals) - 4) / 5) * 5);
-                      const maxW = Math.max(62, Math.ceil((Math.max(...vals) + 4) / 5) * 5);
-                      const span = Math.max(20, maxW - minW);
-                      const yW = (w: number) => 160 - ((w - minW) / span) * 132;
-                      const xW = (i: number) => 86 + i * 136;
-                      const y50 = yW(50);
-                      const pts = durCurve.map((d, i) => ({ ...d, x: xW(i), y: yW(d.win_pct) }));
-                      return (
+              <div className="card-sub" style={{ marginBottom: 6 }}>
+                Teal = 5v5 Win % at equal gold · Amber = Gold needed (or deficit tolerated) to break even.
+              </div>
+              <svg viewBox="0 0 540 212" width="100%" height="212">
+                {(() => {
+                  const vals = curve.map((c) => c.even_win_pct);
+                  const minW = Math.min(42, Math.floor((Math.min(...vals) - 3) / 2) * 2);
+                  const maxW = Math.max(58, Math.ceil((Math.max(...vals) + 3) / 2) * 2);
+                  const span = Math.max(12, maxW - minW);
+                  const yW = (w: number) => 152 - ((w - minW) / span) * 124;
+                  const xM = (m: number) => 56 + ((m - 10) / 30) * 448;
+                  const y50 = yW(50);
+                  const pts = curve.map((c) => ({ ...c, x: xM(c.minute), y: yW(c.even_win_pct) }));
+                  return (
+                    <>
+                      <g stroke="var(--border)" strokeWidth="1" strokeDasharray="2,3">
+                        <line x1="48" y1="28" x2="516" y2="28" />
+                        <line x1="48" y1="152" x2="516" y2="152" />
+                      </g>
+                      <line x1="48" y1={y50} x2="516" y2={y50} stroke="var(--text-dim)" strokeWidth="1.2" strokeDasharray="4,3" />
+                      <g fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="end">
+                        <text x="42" y="32">{maxW}%</text>
+                        <text x="42" y={y50 + 3}>50%</text>
+                        <text x="42" y="156">{minW}%</text>
+                      </g>
+                      {pts.length > 1 && (
                         <>
-                          <g stroke="var(--border)" strokeWidth="1" strokeDasharray="2,3">
-                            <line x1="48" y1="28" x2="516" y2="28" />
-                            <line x1="48" y1="160" x2="516" y2="160" />
-                          </g>
-                          <line x1="48" y1={y50} x2="516" y2={y50} stroke="var(--text-dim)" strokeWidth="1.2" strokeDasharray="4,3" />
-                          <g fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="end">
-                            <text x="42" y="32">{maxW}%</text>
-                            <text x="42" y={y50 + 3}>50%</text>
-                            <text x="42" y="164">{minW}%</text>
-                          </g>
-                          {/* Subtle filled polygon relative to 50% baseline */}
                           <polygon
-                            fill="rgba(167, 139, 250, 0.11)"
+                            fill="rgba(45, 212, 191, 0.10)"
                             points={`${pts[0].x},${y50} ${pts.map((p) => `${p.x},${p.y}`).join(" ")} ${pts[pts.length - 1].x},${y50}`}
                           />
                           <polyline
                             fill="none"
-                            stroke="var(--violet)"
-                            strokeWidth="2.8"
+                            stroke="var(--teal)"
+                            strokeWidth="2.6"
                             points={pts.map((p) => `${p.x},${p.y}`).join(" ")}
                           />
-                          {pts.map((p) => {
-                            const above = p.win_pct >= 50;
-                            const lblY = p.y < 36 ? p.y + 16 : p.y - 10;
-                            return (
-                              <g key={p.bucket}>
-                                <circle
-                                  cx={p.x}
-                                  cy={p.y}
-                                  r="5"
-                                  fill={above ? "var(--teal)" : "var(--rose)"}
-                                  stroke="var(--bg-card)"
-                                  strokeWidth="1.5"
-                                />
-                                <text
-                                  x={p.x}
-                                  y={lblY}
-                                  className="svg-lbl"
-                                  fill={above ? "var(--teal)" : "var(--rose)"}
-                                  fontSize="11"
-                                  fontWeight="700"
-                                  fontFamily="var(--font-mono)"
-                                  textAnchor="middle"
-                                >
-                                  {p.win_pct.toFixed(1)}%
-                                </text>
-                                <text x={p.x} y="182" fill="var(--text)" fontSize="10.5" fontFamily="var(--font-mono)" textAnchor="middle">
-                                  {p.bucket}
-                                </text>
-                                <text x={p.x} y="197" fill="var(--text-dim)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="middle">
-                                  n={p.n}
-                                </text>
-                              </g>
-                            );
-                          })}
                         </>
-                      );
-                    })()}
-                  </svg>
-                </>
-              ) : (
-                <div className="loading">Insufficient pro match volume (&lt;10 games) for duration curve in this role.</div>
-              )}
+                      )}
+                      {pts.map((p) => (
+                        <g key={p.minute}>
+                          <circle cx={p.x} cy={p.y} r="4" fill="var(--teal)" />
+                          <text
+                            x={p.x}
+                            y={Math.max(16, p.y - 10)}
+                            fill="var(--teal)"
+                            fontSize="9.5"
+                            fontWeight="600"
+                            fontFamily="var(--font-mono)"
+                            textAnchor="middle"
+                          >
+                            {p.even_win_pct.toFixed(1)}%
+                          </text>
+                          <text x={p.x} y="172" fill="var(--text-muted)" fontSize="10" fontFamily="var(--font-mono)" textAnchor="middle">
+                            {p.minute}m
+                          </text>
+                          <text
+                            x={p.x}
+                            y="188"
+                            fill={p.par_gold <= 0 ? "var(--teal)" : "var(--amber)"}
+                            fontSize="9"
+                            fontFamily="var(--font-mono)"
+                            textAnchor="middle"
+                          >
+                            {fmtSigned(p.par_gold, "g")}
+                          </text>
+                        </g>
+                      ))}
+                    </>
+                  );
+                })()}
+              </svg>
             </div>
 
-            {/* Fixed Standalone Gold-Par Curve (zero overlapping labels!) */}
+            {/* Mechanistic Kit Physics Profile */}
             <div className="card">
               <div className="card-title">
                 <span>
-                  Standalone Gold-Par Curve (10m → {curve[curve.length - 1]?.minute ?? 35}m)
-                  <InfoTip text="Amber = gold lead needed to stay 50/50 (negative means this champion can trail in gold and still win half of games). Teal = expected gold diff through 25m vs an average opponent." />
+                  Mechanistic Kit Profile
+                  <InfoTip text="Direct combat-physics tensors extracted from Riot base stats, P/Q/W/E/R spell data, and item economy rules (zero outcome fitting)." />
                 </span>
+                <span className="badge badge-teal">Zero Outcomes</span>
               </div>
-              <div className="card-sub" style={{ marginBottom: 6 }}>
-                Negative Par = scales without needing gold leads. Positive Par = on the clock to snowball early.
+
+              {/* Damage Mix Stacked Bar */}
+              <div style={{ marginTop: 10 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, marginBottom: 4 }}>
+                  <span style={{ color: "var(--text-muted)" }}>3-Item Damage Mix</span>
+                  <span className="mono">
+                    <span style={{ color: "var(--amber)" }}>AD {kit.damage_mix.phys_pct}%</span>
+                    {" · "}
+                    <span style={{ color: "var(--violet)" }}>AP {kit.damage_mix.magic_pct}%</span>
+                    {kit.damage_mix.true_pct >= 0.5 && (
+                      <> · <span style={{ color: "var(--text)" }}>True {kit.damage_mix.true_pct}%</span></>
+                    )}
+                  </span>
+                </div>
+                <div style={{ display: "flex", height: 9, borderRadius: 5, overflow: "hidden", background: "var(--bg-elev)" }}>
+                  <div style={{ width: `${kit.damage_mix.phys_pct}%`, background: "var(--amber)" }} />
+                  <div style={{ width: `${kit.damage_mix.magic_pct}%`, background: "var(--violet)" }} />
+                  <div style={{ width: `${kit.damage_mix.true_pct}%`, background: "#e2e8f0" }} />
+                </div>
               </div>
-              <svg viewBox="0 0 540 198" width="100%" height="198">
-                <g stroke="var(--border)" strokeWidth="1" strokeDasharray="2,3">
-                  <line x1="48" y1="34" x2="516" y2="34" />
-                  <line x1="48" y1="174" x2="516" y2="174" />
-                </g>
-                <line x1="48" y1="104" x2="516" y2="104" stroke="var(--text-dim)" strokeWidth="1.2" strokeDasharray="4,3" />
-                <g fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="end">
-                  <text x="43" y="38">+{Math.round(maxG)}g</text>
-                  <text x="43" y="108">0g</text>
-                  <text x="43" y="178">-{Math.round(maxG)}g</text>
-                </g>
-                {/* Gap ribbon between Expected GD and Gold-Par for 10m..25m */}
-                {(() => {
-                  const expPts = curve.filter((pt) => pt.expected_gd !== null);
-                  if (expPts.length < 2) return null;
-                  const last = expPts[expPts.length - 1];
-                  const ahead = (last.expected_gd ?? 0) >= last.par_gold;
-                  return (
-                    <polygon
-                      fill={ahead ? "rgba(45, 212, 191, 0.09)" : "rgba(251, 113, 133, 0.09)"}
-                      points={[
-                        ...expPts.map((pt) => `${xM(pt.minute)},${yG(pt.expected_gd!)}`),
-                        ...[...expPts].reverse().map((pt) => `${xM(pt.minute)},${yG(pt.par_gold)}`),
-                      ].join(" ")}
-                    />
-                  );
-                })()}
-                <polyline
-                  fill="none"
-                  stroke="var(--amber)"
-                  strokeWidth="2.5"
-                  points={curve.map((pt) => `${xM(pt.minute)},${yG(pt.par_gold)}`).join(" ")}
-                />
-                {curve.some((pt) => pt.expected_gd !== null) && (
-                  <polyline
-                    fill="none"
-                    stroke="var(--teal)"
-                    strokeWidth="2.4"
-                    points={curve.filter((p) => p.expected_gd !== null).map((pt) => `${xM(pt.minute)},${yG(pt.expected_gd!)}`).join(" ")}
-                  />
-                )}
-                {/* Zero-overlap dynamic label placement for EVERY minute */}
-                {curve.map((pt) => {
-                  const x = xM(pt.minute);
-                  const yPar = yG(pt.par_gold);
-                  const hasExp = pt.expected_gd !== null;
-                  if (!hasExp) {
-                    const lblY = yPar < 32 ? yPar + 15 : yPar - 10;
-                    return (
-                      <g key={pt.minute}>
-                        <circle cx={x} cy={yPar} r="3.8" fill="var(--amber)" />
-                        <text x={x} y={lblY} className="svg-lbl" fill="var(--amber)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="middle">
-                          {fmtSigned(pt.par_gold)}
-                        </text>
-                        <text x={x} y="191" fill="var(--text-muted)" fontSize="10" fontFamily="var(--font-mono)" textAnchor="middle">
-                          {pt.minute}m
-                        </text>
-                      </g>
-                    );
-                  }
-                  const yExp = yG(pt.expected_gd!);
-                  const expIsHigher = yExp <= yPar;
-                  const topY = Math.min(yExp, yPar);
-                  const botY = Math.max(yExp, yPar);
-                  const expLblY = expIsHigher ? topY - 10 : botY + 15;
-                  const parLblY = expIsHigher ? botY + 15 : topY - 10;
-                  return (
-                    <g key={pt.minute}>
-                      <circle cx={x} cy={yPar} r="3.8" fill="var(--amber)" />
-                      <circle cx={x} cy={yExp} r="3.6" fill="var(--teal)" />
-                      <text x={x} y={expLblY} className="svg-lbl" fill="var(--teal)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="middle">
-                        {fmtSigned(pt.expected_gd!)}
-                      </text>
-                      <text x={x} y={parLblY} className="svg-lbl" fill="var(--amber)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="middle">
-                        {fmtSigned(pt.par_gold)}
-                      </text>
-                      <text x={x} y="191" fill="var(--text-muted)" fontSize="10" fontFamily="var(--font-mono)" textAnchor="middle">
-                        {pt.minute}m
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-              <div style={{ display: "flex", gap: 14, fontSize: 11, color: "var(--text-muted)", marginTop: 2 }}>
-                <span><span className="pos">●</span> Expected Gold Diff</span>
-                <span><span className="warn">●</span> Gold-Par Needed for 50/50</span>
+
+              {/* 6 Physical Dimension Bars */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 14 }}>
+                {[
+                  { label: "Combat DPS Range", val: `${kit.combat_range} (AA ${kit.attack_range})`, pct: Math.min(100, (kit.combat_range / 760) * 100), color: "var(--blue)" },
+                  { label: "AoE Hard CC", val: `${kit.aoe_cc_sec.toFixed(1)}s`, pct: Math.min(100, (kit.aoe_cc_sec / 6.0) * 100), color: "var(--amber)" },
+                  { label: "Mobility & Evasion", val: `${kit.mobility_score.toFixed(2)}`, pct: Math.min(100, (kit.mobility_score / 1.6) * 100), color: "var(--teal)" },
+                  { label: "Ally Shield/Heal (10s)", val: `${kit.ally_shield_heal_10s} HP`, pct: Math.min(100, (kit.ally_shield_heal_10s / 1400) * 100), color: "var(--teal)" },
+                  { label: "Self-Sustain (10s)", val: `${kit.self_sustain_10s} HP`, pct: Math.min(100, (kit.self_sustain_10s / 1400) * 100), color: "var(--violet)" },
+                  { label: "Global Map Reach", val: `${Math.round(kit.global_reach * 100)}%`, pct: Math.min(100, kit.global_reach * 100), color: "var(--rose)" },
+                ].map((m) => (
+                  <div key={m.label} style={{ background: "var(--bg-elev)", borderRadius: 8, padding: "8px 10px", border: "1px solid var(--border)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, marginBottom: 5 }}>
+                      <span style={{ color: "var(--text-muted)" }}>{m.label}</span>
+                      <strong className="mono" style={{ fontSize: 11.5 }}>{m.val}</strong>
+                    </div>
+                    <div style={{ height: 5, borderRadius: 3, background: "var(--bg-card)", overflow: "hidden" }}>
+                      <div style={{ width: `${m.pct}%`, height: "100%", background: m.color }} />
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
 
-          {/* ROW 2: Economy, Item Timing & Comp Fit + Map & Objective Leverage */}
-          <div className="grid-asymmetric">
-            {/* Economy, Core Build Speed & Comp Fit Splits */}
+          {/* ROW 2: Pure-Physics 1v1 Lane Matchups + Pure-Physics 2nd-Order Partner Synergies */}
+          <div className="grid-2">
+            {/* Pure-Physics 1v1 Lane Matchups */}
             <div className="card">
               <div className="card-title">
                 <span>
-                  Item Economy &amp; Team-Comp Fit
-                  <InfoTip text="Compares this champion's 3-item core cost and 15m income against the role average, plus empirical pro win-rate splits across team compositions." />
+                  1v1 Lane Physics ({labelRole(dossier.role)})
+                  <InfoTip text="Vectorized 1v1 lane combat + resource allocation + 25m 5v5 physics edge against all meta role opponents — works identically even for untested champions." />
                 </span>
-                {atlas?.econ && (
-                  <span className={`badge ${atlas.econ.item_cost_delta_gold <= -600 ? "badge-teal" : atlas.econ.item_cost_delta_gold >= 400 ? "badge-amber" : "badge-blue"}`}>
-                    3-Item Core {atlas.econ.core_3item_gold.toLocaleString()}g ({fmtSigned(atlas.econ.item_cost_delta_gold, "g")} vs {labelRole(dossier.role)})
-                  </span>
-                )}
               </div>
+              <div className="grid-2" style={{ gap: 12, marginTop: 10 }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--teal)", textTransform: "uppercase", marginBottom: 6 }}>
+                    Favorable Matchups
+                  </div>
+                  {(dossier.best_matchups ?? []).map((m: any) => (
+                    <div
+                      key={m.opponent}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "5px 6px",
+                        borderBottom: "1px solid var(--border)",
+                        cursor: "pointer",
+                      }}
+                      onClick={() => setChamp(m.opponent)}
+                    >
+                      <ChampChip name={m.opponent} size={18} />
+                      <span className="mono" style={{ fontSize: 11.5, display: "flex", gap: 8 }}>
+                        <span className={m.delta_win_pp >= 0 ? "pos" : "neg"}>{fmtPP(m.delta_win_pp)}</span>
+                        <span style={{ color: "var(--text-muted)" }}>{fmtSigned(m.delta_gd15, "g")}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--rose)", textTransform: "uppercase", marginBottom: 6 }}>
+                    Hardest Matchups
+                  </div>
+                  {(dossier.worst_matchups ?? []).map((m: any) => (
+                    <div
+                      key={m.opponent}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "5px 6px",
+                        borderBottom: "1px solid var(--border)",
+                        cursor: "pointer",
+                      }}
+                      onClick={() => setChamp(m.opponent)}
+                    >
+                      <ChampChip name={m.opponent} size={18} />
+                      <span className="mono" style={{ fontSize: 11.5, display: "flex", gap: 8 }}>
+                        <span className={m.delta_win_pp >= 0 ? "pos" : "neg"}>{fmtPP(m.delta_win_pp)}</span>
+                        <span style={{ color: "var(--text-muted)" }}>{fmtSigned(m.delta_gd15, "g")}</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
 
-              {atlas?.econ ? (
-                <>
-                  {/* Core items row + plain-English economy insight */}
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginTop: 8 }}>
-                    <div className="pair-inline" style={{ background: "var(--bg-elev)", padding: "6px 10px", borderRadius: 8, border: "1px solid var(--border)" }}>
-                      {atlas.econ.core_items.map((it: string, idx: number) => (
-                        <span key={it} className="pair-inline">
-                          {idx > 0 && <span className="pair-plus">+</span>}
-                          <ItemIcon name={it} size={22} />
-                          <span style={{ fontSize: 11.5 }}>{it}</span>
+            {/* Pure-Physics 2nd-Order Partner Synergies (Δ²) */}
+            <div className="card">
+              <div className="card-title">
+                <span>
+                  2nd-Order Comp Synergies (Δ²)
+                  <InfoTip text="Pure non-linear interaction synergy Δ² = W(A+B) - W(A) - W(B) + W(base): isolates frontline-shield multiplication, damage-mix balance, and double-enchanter anti-synergy traps." />
+                </span>
+              </div>
+              <div className="grid-2" style={{ gap: 12, marginTop: 10 }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--teal)", textTransform: "uppercase", marginBottom: 6 }}>
+                    Best Physical Synergies
+                  </div>
+                  {(dossier.best_synergies ?? []).map((s: any) => (
+                    <div
+                      key={`${s.partner}-${s.partner_role}`}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "5px 6px",
+                        borderBottom: "1px solid var(--border)",
+                        cursor: "pointer",
+                      }}
+                      onClick={() => {
+                        setChamp(s.partner);
+                        setRole(s.partner_role);
+                      }}
+                    >
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <ChampChip name={s.partner} size={18} />
+                        <span style={{ fontSize: 10.5, color: "var(--text-dim)" }}>{labelRole(s.partner_role)}</span>
+                      </span>
+                      <span className={`mono ${s.synergy_pp >= 0 ? "pos" : "neg"}`} style={{ fontSize: 11.5 }}>
+                        {fmtPP(s.synergy_pp)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--rose)", textTransform: "uppercase", marginBottom: 6 }}>
+                    Anti-Synergy Traps
+                  </div>
+                  {(dossier.worst_synergies ?? []).map((s: any) => (
+                    <div
+                      key={`${s.partner}-${s.partner_role}`}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "5px 6px",
+                        borderBottom: "1px solid var(--border)",
+                        cursor: "pointer",
+                      }}
+                      onClick={() => {
+                        setChamp(s.partner);
+                        setRole(s.partner_role);
+                      }}
+                    >
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <ChampChip name={s.partner} size={18} />
+                        <span style={{ fontSize: 10.5, color: "var(--text-dim)" }}>{labelRole(s.partner_role)}</span>
+                      </span>
+                      <span className={`mono ${s.synergy_pp >= 0 ? "pos" : "neg"}`} style={{ fontSize: 11.5 }}>
+                        {fmtPP(s.synergy_pp)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ROW 3: Optional Read-Only Large-n Pro Reality Check (NEVER ingested into model!) */}
+          {proVal && (
+            <div className="card" style={{ borderColor: "rgba(167, 139, 250, 0.35)" }}>
+              <div className="card-title">
+                <span>
+                  Pro Reality Check · Large-n Validation (n={proVal.n_games?.toLocaleString() ?? proVal.n_total})
+                  <InfoTip text="Strictly read-only historical pro benchmark (n >= 80) shown so you can verify our zero-outcome physics against pro outcomes. None of these win rates are fed into the model." />
+                </span>
+                <span className="badge badge-violet">Read-Only Validation · Not Ingested</span>
+              </div>
+              <div className="grid-2" style={{ gap: 16, marginTop: 10 }}>
+                {/* Pro Duration Buckets */}
+                <div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginBottom: 8 }}>
+                    {proVal.curve_summary || `Observed Pro WR by Game Length (${proVal.curve_shape})`}
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+                    {durCurve.map((b) => (
+                      <div
+                        key={b.bucket}
+                        style={{
+                          background: "var(--bg-elev)",
+                          borderRadius: 8,
+                          padding: "8px 10px",
+                          border: "1px solid var(--border)",
+                          textAlign: "center",
+                        }}
+                      >
+                        <div className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>{b.bucket}</div>
+                        <div className={`mono ${b.win_pct >= 50 ? "pos" : "neg"}`} style={{ fontSize: 15, fontWeight: 700, marginTop: 2 }}>
+                          {b.win_pct.toFixed(1)}%
+                        </div>
+                        <div className="mono" style={{ fontSize: 10, color: "var(--text-dim)" }}>n={b.n}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Pro Comp-Fit Splits & Core Items */}
+                <div>
+                  {proVal.comp_splits && proVal.comp_splits.length > 0 && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
+                      {proVal.comp_splits.slice(0, 2).map((sp: any) => (
+                        <div
+                          key={sp.label}
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            background: "var(--bg-elev)",
+                            borderRadius: 8,
+                            padding: "7px 10px",
+                            border: "1px solid var(--border)",
+                            fontSize: 11.5,
+                          }}
+                        >
+                          <span style={{ color: "var(--text-muted)" }}>{sp.label}</span>
+                          <span className="mono">
+                            <strong className={sp.a_wr >= sp.b_wr ? "pos" : "neg"}>{sp.a_label}: {sp.a_wr}%</strong>
+                            {" vs "}
+                            <strong className={sp.b_wr > sp.a_wr ? "pos" : "neg"}>{sp.b_label}: {sp.b_wr}%</strong>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {proVal.item_economy?.core_items && proVal.item_economy.core_items.length > 0 && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 11.5, color: "var(--text-muted)" }}>
+                      <span>Pro Core ({proVal.item_economy.total_core_gold?.toLocaleString()}g):</span>
+                      {proVal.item_economy.core_items.map((it: any) => (
+                        <span key={it.name} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <ItemIcon name={it.name} size={18} />
+                          <span style={{ color: "var(--text)" }}>{it.name}</span>
                         </span>
                       ))}
                     </div>
-                  </div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 8, lineHeight: 1.45 }}>
-                    {atlas.econ.econ_note}
-                  </div>
-
-                  {/* 4 compact Pro DNA stat tiles vs role baseline */}
-                  <div className="grid-4" style={{ gap: 8, marginTop: 10 }}>
-                    <div className="mini-kpi">
-                      <div className="mini-kpi-lbl">Gold @ 15m</div>
-                      <div className="mini-kpi-val" style={{ fontSize: 14 }}>
-                        {atlas.econ.gold_at_15.toLocaleString()}g
-                      </div>
-                      <div className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                        Role avg {atlas.econ.role_avg_gold_at_15.toLocaleString()}g
-                      </div>
-                    </div>
-                    <div className="mini-kpi">
-                      <div className="mini-kpi-lbl">Kill Part.</div>
-                      <div className={`mini-kpi-val ${atlas.econ.kp_pct >= atlas.econ.role_avg_kp_pct ? "pos" : ""}`} style={{ fontSize: 14 }}>
-                        {atlas.econ.kp_pct}%
-                      </div>
-                      <div className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                        Avg {atlas.econ.role_avg_kp_pct}%
-                      </div>
-                    </div>
-                    <div className="mini-kpi">
-                      <div className="mini-kpi-lbl">Dmg Share</div>
-                      <div className="mini-kpi-val" style={{ fontSize: 14 }}>
-                        {atlas.econ.dmg_share_pct}%
-                      </div>
-                      <div className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                        Avg {atlas.econ.role_avg_dmg_share_pct}%
-                      </div>
-                    </div>
-                    <div className="mini-kpi">
-                      <div className="mini-kpi-lbl">Gold Share</div>
-                      <div className="mini-kpi-val" style={{ fontSize: 14 }}>
-                        {atlas.econ.gold_share_pct}%
-                      </div>
-                      <div className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                        Avg {atlas.econ.role_avg_gold_share_pct}%
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Empirical Comp-Fit Splits */}
-                  {atlas.comp_fits?.length > 0 && (
-                    <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
-                      <div className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)", letterSpacing: "0.05em", marginBottom: 7 }}>
-                        PRO TEAM-COMP FIT SPLITS (EMPIRICAL WIN RATE)
-                      </div>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-                        {atlas.comp_fits.map((cf: any) => (
-                          <div
-                            key={cf.axis}
-                            style={{
-                              display: "grid",
-                              gridTemplateColumns: "130px 1fr auto",
-                              gap: 10,
-                              alignItems: "center",
-                              background: "var(--bg-elev)",
-                              border: "1px solid var(--border)",
-                              borderRadius: 7,
-                              padding: "6px 10px",
-                              fontSize: 12,
-                            }}
-                          >
-                            <span style={{ color: "var(--text-muted)", fontWeight: 600, fontSize: 11.5 }}>{cf.axis}</span>
-                            <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
-                              <span>
-                                <strong className="pos">{cf.good_label}:</strong>{" "}
-                                <span className="mono pos">{cf.good_wr.toFixed(1)}%</span>{" "}
-                                <span className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>(n={cf.good_n})</span>
-                              </span>
-                              <span style={{ color: "var(--text-dim)" }}>vs</span>
-                              <span>
-                                <strong className="neg">{cf.bad_label}:</strong>{" "}
-                                <span className="mono neg">{cf.bad_wr.toFixed(1)}%</span>{" "}
-                                <span className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>(n={cf.bad_n})</span>
-                              </span>
-                            </div>
-                            <span className={`badge ${cf.delta_pp >= 6 ? "badge-teal" : "badge-blue"}`}>
-                              +{cf.delta_pp.toFixed(1)}pp
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="loading">Low pro sample in this role — no economy &amp; comp-fit breakdown available.</div>
-              )}
-            </div>
-
-            {/* Fixed Map & Objective Leverage Card */}
-            <div className="card">
-              <div className="card-title">
-                <span>
-                  Map &amp; Objective Leverage
-                  <InfoTip text="Standardized z-score impact on lane priority, jungle tempo, early objectives (Drakes/Grubs), and late-game scaling from our causal draft model." />
-                </span>
-              </div>
-              <div className="card-sub">How this pick shifts map priority, neutral objectives &amp; scaling (z-score vs role avg)</div>
-              {mechEntries.length === 0 ? (
-                <div className="loading">Low pro sample in this role — no map leverage profile cached.</div>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 11, marginTop: 10 }}>
-                  {mechEntries.map(([k, v]) => {
-                    const halfPct = Math.min(50, (Math.abs(v) / maxMech) * 48);
-                    return (
-                      <div key={k} style={{ display: "grid", gridTemplateColumns: "132px 1fr 52px", gap: 10, alignItems: "center" }}>
-                        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{labelMechanism(k)}</span>
-                        <div style={{ position: "relative", height: 8, background: "var(--bg-elev)", borderRadius: 4, overflow: "hidden" }}>
-                          <div style={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: 1, background: "var(--border-strong)" }} />
-                          <div
-                            style={{
-                              position: "absolute",
-                              top: 0,
-                              bottom: 0,
-                              left: v >= 0 ? "50%" : `${50 - halfPct}%`,
-                              width: `${halfPct}%`,
-                              background: v >= 0 ? "var(--teal)" : "var(--rose)",
-                              borderRadius: 2,
-                            }}
-                          />
-                        </div>
-                        <span className={`mono ${Math.abs(v) < 0.005 ? "" : v > 0 ? "pos" : "neg"}`} style={{ fontSize: 11.5, textAlign: "right", color: Math.abs(v) < 0.005 ? "var(--text-muted)" : undefined }}>
-                          {fmtZ(v)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* ROW 3: Best & Worst 1v1 Counters + Best & Worst Pro Ally Synergies */}
-          <div className="grid-2">
-            <div className="card">
-              <div className="card-title">Best &amp; Worst 1v1 Matchups ({labelRole(dossier.role)})</div>
-              <div className="card-sub">Click any opponent to jump straight to their dossier</div>
-              <div className="grid-2" style={{ gap: 12 }}>
-                <div>
-                  <div className="mono pos" style={{ fontSize: 11, marginBottom: 6 }}>FAVORABLE COUNTERS</div>
-                  {dossier.best_matchups?.length > 0 ? (
-                    <table className="compact-table">
-                      <tbody>
-                        {dossier.best_matchups.map((m: any) => (
-                          <tr key={m.opponent} className="clickable" onClick={() => setChamp(m.opponent)} style={{ opacity: m.model_only ? 0.72 : 1 }}>
-                            <td style={{ fontWeight: 600 }}><ChampChip name={m.opponent} size={19} /></td>
-                            <td className="mono pos">{fmtPP(m.delta_win_pp)}</td>
-                            <td className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{fmtSigned(m.delta_gd15, "g")}</td>
-                            <td className="mono" style={{ color: m.n_games > 0 && m.n_games < 30 ? "var(--amber)" : "var(--text-dim)", fontSize: 10.5 }}>
-                              {m.model_only ? <span className="model-tag" title="Model physics prior (<5 pro games)">Model</span> : `n=${m.n_games}`}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <div className="loading" style={{ padding: "8px 0" }}>No favorable matchups cached.</div>
-                  )}
-                </div>
-                <div>
-                  <div className="mono neg" style={{ fontSize: 11, marginBottom: 6 }}>HARD COUNTERS</div>
-                  {dossier.worst_matchups?.length > 0 ? (
-                    <table className="compact-table">
-                      <tbody>
-                        {dossier.worst_matchups.map((m: any) => (
-                          <tr key={m.opponent} className="clickable" onClick={() => setChamp(m.opponent)} style={{ opacity: m.model_only ? 0.72 : 1 }}>
-                            <td style={{ fontWeight: 600 }}><ChampChip name={m.opponent} size={19} /></td>
-                            <td className="mono neg">{fmtPP(m.delta_win_pp)}</td>
-                            <td className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{fmtSigned(m.delta_gd15, "g")}</td>
-                            <td className="mono" style={{ color: m.n_games > 0 && m.n_games < 30 ? "var(--amber)" : "var(--text-dim)", fontSize: 10.5 }}>
-                              {m.model_only ? <span className="model-tag" title="Model physics prior (<5 pro games)">Model</span> : `n=${m.n_games}`}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <div className="loading" style={{ padding: "8px 0" }}>No hard counters cached.</div>
                   )}
                 </div>
               </div>
             </div>
-
-            <div className="card">
-              <div className="card-title">Best &amp; Worst Pro Ally Synergies</div>
-              <div className="card-sub">Historical pro duo win-rate lift &amp; anti-synergies (n ≥ 8) — click any partner to explore</div>
-              <div className="grid-2" style={{ gap: 12 }}>
-                <div>
-                  <div className="mono pos" style={{ fontSize: 11, marginBottom: 6 }}>BEST ALLY SYNERGIES</div>
-                  {dossier.best_duos?.length > 0 ? (
-                    <table className="compact-table">
-                      <tbody>
-                        {dossier.best_duos.map((d: any) => (
-                          <tr key={`b-${d.group}-${d.partner}`} className="clickable" onClick={() => setChamp(d.partner)}>
-                            <td style={{ fontWeight: 600 }}>
-                              <ChampChip name={d.partner} size={19} />
-                              <span className="unit-sub">{labelUnit(d.group)}</span>
-                            </td>
-                            <td className="mono pos">{fmtPP(d.delta_win_pp)}</td>
-                            <td className="mono" style={{ color: "var(--text-dim)", fontSize: 10.5 }}>n={d.n_games}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <div className="loading" style={{ padding: "8px 0" }}>No positive pro duo outliers (n ≥ 8).</div>
-                  )}
-                </div>
-                <div>
-                  <div className="mono neg" style={{ fontSize: 11, marginBottom: 6 }}>AVOID PAIRING WITH</div>
-                  {dossier.worst_duos?.length > 0 ? (
-                    <table className="compact-table">
-                      <tbody>
-                        {dossier.worst_duos.map((d: any) => (
-                          <tr key={`w-${d.group}-${d.partner}`} className="clickable" onClick={() => setChamp(d.partner)}>
-                            <td style={{ fontWeight: 600 }}>
-                              <ChampChip name={d.partner} size={19} />
-                              <span className="unit-sub">{labelUnit(d.group)}</span>
-                            </td>
-                            <td className="mono neg">{fmtPP(d.delta_win_pp)}</td>
-                            <td className="mono" style={{ color: "var(--text-dim)", fontSize: 10.5 }}>n={d.n_games}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <div className="loading" style={{ padding: "8px 0" }}>No negative pro duo outliers (n ≥ 8).</div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
+          )}
         </>
       )}
     </>
