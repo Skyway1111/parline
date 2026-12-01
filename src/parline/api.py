@@ -126,7 +126,7 @@ class ItemOracleRequest(BaseModel):
 
 
 @app.get("/api/meta")
-def api_meta() -> dict[str, Any]:
+async def api_meta() -> dict[str, Any]:
     st = get_store()
     return {
         "champions": st.champions,
@@ -146,14 +146,14 @@ def api_meta() -> dict[str, Any]:
 
 
 @app.get("/api/validation/summary")
-def api_validation_summary() -> dict[str, Any]:
+async def api_validation_summary() -> dict[str, Any]:
     """Read-only Large-n Pro Validation Bench summary (zero outcome ingestion)."""
     st = get_store()
     return st.validation_report
 
 
 @app.post("/api/draft/analyze")
-def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
+async def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
     """100% Pure First-Principles Physics 5v5 analysis: Gold-Par curve, 1v1 lanes, 2v2/3v3 skirmishes & Item Physics."""
     st = get_store()
     all_10 = req.blue + req.red
@@ -454,7 +454,7 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
 
 
 @app.post("/api/copilot/pick")
-def api_copilot_pick(req: CoPilotPickRequest) -> dict[str, Any]:
+async def api_copilot_pick(req: CoPilotPickRequest) -> dict[str, Any]:
     st = get_store()
     with _COMPUTE_LOCK:
         recs = st.copilot.recommend_pick(
@@ -474,7 +474,7 @@ def api_copilot_pick(req: CoPilotPickRequest) -> dict[str, Any]:
 
 
 @app.post("/api/copilot/bans")
-def api_copilot_bans(req: CoPilotBanRequest) -> dict[str, Any]:
+async def api_copilot_bans(req: CoPilotBanRequest) -> dict[str, Any]:
     st = get_store()
     bans = st.copilot.recommend_phase2_bans(
         banning_side=req.banning_side,
@@ -490,7 +490,7 @@ def api_copilot_bans(req: CoPilotBanRequest) -> dict[str, Any]:
 
 
 @app.post("/api/copilot/flex")
-def api_copilot_flex(req: FlexPriceRequest) -> dict[str, Any]:
+async def api_copilot_flex(req: FlexPriceRequest) -> dict[str, Any]:
     st = get_store()
     return st.copilot.price_flex_pick(
         side=req.side,
@@ -504,12 +504,12 @@ def api_copilot_flex(req: FlexPriceRequest) -> dict[str, Any]:
 
 
 @app.get("/api/fearless/attrition")
-def api_fearless_attrition() -> dict[str, Any]:
+async def api_fearless_attrition() -> dict[str, Any]:
     return get_store().fearless.role_attrition_report()
 
 
 @app.post("/api/fearless/solve")
-def api_fearless_solve(req: Bo5SolveRequest) -> dict[str, Any]:
+async def api_fearless_solve(req: Bo5SolveRequest) -> dict[str, Any]:
     st = get_store()
     res = st.fearless.solve_optimal_bo5_strategy(
         team_a_name=req.team_a_name,
@@ -521,7 +521,7 @@ def api_fearless_solve(req: Bo5SolveRequest) -> dict[str, Any]:
 
 
 @app.get("/api/champions/{champion}")
-def api_champion_dossier(champion: str, role: str | None = Query(default=None)) -> dict[str, Any]:
+async def api_champion_dossier(champion: str, role: str | None = Query(default=None)) -> dict[str, Any]:
     st = get_store()
     try:
         with _COMPUTE_LOCK:
@@ -531,7 +531,7 @@ def api_champion_dossier(champion: str, role: str | None = Query(default=None)) 
 
 
 @app.post("/api/items/oracle")
-def api_item_oracle(req: ItemOracleRequest) -> dict[str, Any]:
+async def api_item_oracle(req: ItemOracleRequest) -> dict[str, Any]:
     st = get_store()
     if not st.calc_ready or st.item_oracle is None:
         raise HTTPException(status_code=503, detail="league-combat-calculator is not currently available")
@@ -555,7 +555,7 @@ def api_item_oracle(req: ItemOracleRequest) -> dict[str, Any]:
 
 
 @app.get("/api/teams/dna")
-def api_teams_dna(
+async def api_teams_dna(
     league: str | None = Query(default="TIER1"),
     min_games: float = Query(default=15.0),
     limit: int = Query(default=120),
@@ -586,7 +586,7 @@ def api_teams_dna(
 
 
 @app.get("/api/players/poe")
-def api_players_poe(
+async def api_players_poe(
     role: str | None = Query(default=None),
     league: str | None = Query(default="TIER1"),
     sort_by: str = Query(default="poe_gd15"),
@@ -633,7 +633,7 @@ if _WEB_DIST.exists():
     app.mount("/assets", StaticFiles(directory=_WEB_DIST / "assets"), name="assets")
 
     @app.get("/{full_path:path}")
-    def serve_spa(full_path: str) -> FileResponse:
+    async def serve_spa(full_path: str) -> FileResponse:
         target = _WEB_DIST / full_path
         if full_path and target.is_file():
             return FileResponse(target)
@@ -641,7 +641,7 @@ if _WEB_DIST.exists():
 
 
 def main() -> None:
-    uvicorn.run("parline.api:app", host="127.0.0.1", port=8765, reload=False)
+    uvicorn.run("parline.api:app", host="127.0.0.1", port=8765, reload=False, loop="asyncio", http="h11")
 
 
 if __name__ == "__main__":

@@ -18,20 +18,40 @@ Unlike purely empirical build-rating sites (which suffer sample-size collapse on
 
 from __future__ import annotations
 
+import atexit
 import math
+import os
+import shutil
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-
-import os
 
 # Optional sibling league-combat-calculator (read-only external dep; never modifies its live tree)
 _CALC_SRC = Path(os.environ.get("PARLINE_CALC_SRC", str(Path(__file__).resolve().parents[4] / "league-combat-calculator" / "src")))
 if _CALC_SRC.exists() and str(_CALC_SRC) not in sys.path:
     sys.path.insert(0, str(_CALC_SRC))
 
+
+def _isolate_rust_kernel() -> None:
+    """Snapshot liblcc_kernel into a private PID-unique temp file so external in-place rebuilds never SIGBUS our mmap."""
+    try:
+        from calculator import rust_kernel as _rk  # type: ignore[import-not-found]
+        for src in _rk._lib_candidates():
+            if src.is_file():
+                dst = Path(tempfile.gettempdir()) / f"parline_lcc_kernel_{os.getpid()}{src.suffix}"
+                shutil.copy2(src, dst)
+                atexit.register(lambda p=dst: p.unlink(missing_ok=True))
+                _rk._lib_candidates = lambda _p=dst: (_p,)  # type: ignore[assignment]
+                _rk._LIB = _rk._load_library()
+                break
+    except Exception:
+        pass
+
+
 try:
+    _isolate_rust_kernel()
     from calculator.data_fetcher import get_champion, get_item_by_name  # noqa: E402
     from calculator.fight_params import FightParams  # noqa: E402
     from calculator.optimizer_candidates import item_gold  # noqa: E402
