@@ -29,6 +29,8 @@ PRESET_MATCHUPS: list[dict[str, Any]] = [
         "id": "worlds26_g4",
         "label": "Worlds 2026 Finals G4 · Gen.G vs BLG",
         "subtitle": "Gwen/Nocturne/TF/Yunara/Neeko vs Aurora/Pantheon/Akali/Xayah/Lulu",
+        "blue_team": "Gen.G",
+        "red_team": "BLG",
         "blue": ["Gwen", "Nocturne", "Twisted Fate", "Yunara", "Neeko"],
         "red": ["Aurora", "Pantheon", "Akali", "Xayah", "Lulu"],
     },
@@ -36,6 +38,8 @@ PRESET_MATCHUPS: list[dict[str, Any]] = [
         "id": "ivern_g4_lee",
         "label": "Fearless G4 Pocket · Ivern vs Lee Sin",
         "subtitle": "Jungle-income enchanter economy + Rumble/Smolder/Leona vs Lee Sin dive",
+        "blue_team": "Ivern Comp",
+        "red_team": "Lee Sin Dive",
         "blue": ["Rumble", "Ivern", "Smolder", "Jinx", "Leona"],
         "red": ["Camille", "Lee Sin", "Ryze", "Ashe", "Thresh"],
     },
@@ -43,6 +47,8 @@ PRESET_MATCHUPS: list[dict[str, Any]] = [
         "id": "four_ad_vs_tanks",
         "label": "Damage Tax · 4-AD vs Double-Tank AP",
         "subtitle": "Armor-stacking decay (-6.5pp from 0.5 to 3 items) vs Ornn/Maokai/Rell",
+        "blue_team": "4-AD Comp",
+        "red_team": "Double-Tank AP",
         "blue": ["Jax", "Viego", "Yone", "Caitlyn", "Braum"],
         "red": ["Ornn", "Maokai", "Orianna", "Jinx", "Rell"],
     },
@@ -50,6 +56,8 @@ PRESET_MATCHUPS: list[dict[str, Any]] = [
         "id": "hypercarry_vs_dive",
         "label": "Scaling Clock · Jinx/Lulu vs Dive",
         "subtitle": "Hypercarry enchanter late scaling vs Ambessa/Skarner/Azir/Kai'Sa/Nautilus",
+        "blue_team": "Jinx Scaling",
+        "red_team": "Hard Dive",
         "blue": ["Gnar", "Xin Zhao", "Taliyah", "Jinx", "Lulu"],
         "red": ["Ambessa", "Skarner", "Azir", "Kai'Sa", "Nautilus"],
     },
@@ -57,6 +65,8 @@ PRESET_MATCHUPS: list[dict[str, Any]] = [
         "id": "triple_ap_tax",
         "label": "Topside 3-AP Tax · Merc Treads Trap",
         "subtitle": "Gwen/Zyra/Orianna 3-AP topside punished by MR stacking (-728g @ 15m)",
+        "blue_team": "3-AP Topside",
+        "red_team": "Balanced Dive",
         "blue": ["Gwen", "Zyra", "Orianna", "Jhin", "Nautilus"],
         "red": ["K'Sante", "Vi", "Tristana", "Kai'Sa", "Rell"],
     },
@@ -166,23 +176,38 @@ class ParlineStore:
                 "status": status,
             }
 
-        # 3. Best & Worst 1v1 Lane Counters (against all viable opponents in same role!)
+        # 3. Best & Worst 1v1 Lane Counters (prefer real pro samples n >= 5; clearly flag model priors if rare)
         opps = self.copilot.deep_role_pools[chosen_role] or self.champions[:40]
-        matchups = []
+        emp_matchups = []
+        model_matchups = []
         for opp in opps:
             if opp == champion:
                 continue
             mc = self.lane_counters.matchup_counter(champion, opp, chosen_role)
-            if mc["n_games"] >= 4 or abs(mc["delta_gd15"]) >= 35.0:
-                matchups.append({
-                    "opponent": opp,
-                    "delta_gd15": round(float(mc["delta_gd15"]), 1),
-                    "delta_win_pp": round(float(mc["delta_win_pp"]), 2),
-                    "phys_gd15": round(float(mc["phys_gd15"]), 1),
-                    "emp_gd15": round(float(mc["emp_gd15"]), 1),
-                    "n_games": int(mc["n_games"]),
-                })
-        matchups.sort(key=lambda x: (x["delta_win_pp"], x["delta_gd15"]), reverse=True)
+            row = {
+                "opponent": opp,
+                "delta_gd15": round(float(mc["delta_gd15"]), 1),
+                "delta_win_pp": round(float(mc["delta_win_pp"]), 2),
+                "phys_gd15": round(float(mc["phys_gd15"]), 1),
+                "emp_gd15": round(float(mc["emp_gd15"]), 1),
+                "n_games": int(mc["n_games"]),
+                "model_only": int(mc["n_games"]) < 5,
+            }
+            if row["n_games"] >= 5:
+                emp_matchups.append(row)
+            elif abs(row["delta_win_pp"]) >= 0.35 or abs(row["delta_gd15"]) >= 35.0:
+                model_matchups.append(row)
+
+        pool_m = emp_matchups if len(emp_matchups) >= 4 else (emp_matchups + model_matchups)
+        best_matchups = sorted(
+            [m for m in pool_m if m["delta_win_pp"] > 0.05],
+            key=lambda x: (x["delta_win_pp"], x["delta_gd15"]),
+            reverse=True,
+        )[:8]
+        worst_matchups = sorted(
+            [m for m in pool_m if m["delta_win_pp"] < -0.05],
+            key=lambda x: (x["delta_win_pp"], x["delta_gd15"]),
+        )[:8]
 
         # 4. Top & Bottom Empirical Ally Duos from SynergyTrioEngine (tuple: gd15, obj, win_pp, n)
         duos = []
@@ -228,9 +253,8 @@ class ParlineStore:
         # 6. Empirical Duration Curve, Pro Economy & Comp Fit Splits
         atlas = self.atlas_stats_raw.get("slots", {}).get(f"{champion}|{chosen_role}")
 
-        worst_duos = [d for d in reversed(duos) if d["delta_win_pp"] < 0][:8]
-        if not worst_duos and len(duos) > 4:
-            worst_duos = list(reversed(duos[-6:]))
+        best_duos = [d for d in duos if d["delta_win_pp"] > 0.05][:8]
+        worst_duos = [d for d in reversed(duos) if d["delta_win_pp"] < -0.05][:8]
 
         return {
             "champion": champion,
@@ -239,9 +263,9 @@ class ParlineStore:
             "scaling_curve": curve,
             "meta": meta,
             "atlas": atlas,
-            "best_matchups": matchups[:8],
-            "worst_matchups": list(reversed(matchups[-8:])) if len(matchups) > 8 else list(reversed(matchups)),
-            "best_duos": duos[:8],
+            "best_matchups": best_matchups,
+            "worst_matchups": worst_matchups,
+            "best_duos": best_duos,
             "worst_duos": worst_duos,
             "mechanisms": mechanisms,
         }

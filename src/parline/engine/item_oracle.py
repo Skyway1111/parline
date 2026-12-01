@@ -595,6 +595,33 @@ class TeamItemOracle:
             d_self_heal = max(0.0, subj_out["self_healing"] - base_subject_out["self_healing"]) * 0.55
             team_ehp_value = self_ehp_delta + ally_ehp_delta + d_self_heal
 
+            # Descriptive fallback notes for core damage / pen / crit / sustain items when no team-aura note fired
+            if not notes:
+                avg_e_arm = sum(ep["armor"] for ep in enemy_profiles) / max(1, len(enemy_profiles))
+                avg_e_mr = sum(ep["mr"] for ep in enemy_profiles) / max(1, len(enemy_profiles))
+                if cand == "Lord Dominik's Regards":
+                    notes.append(f"35% Armor Pen vs {avg_e_arm:.0f} avg enemy Armor")
+                elif cand == "Mortal Reminder":
+                    notes.append(f"30% Armor Pen + Grievous Wounds (low enemy healing)")
+                elif cand == "Infinity Edge":
+                    notes.append(f"Crit Damage Amp (+40% crit dmg, +{self_dmg_delta:.0f} 10s DPS)")
+                elif cand == "Bloodthirster":
+                    notes.append(f"AD + Lifesteal sustain (+{d_self_heal:.0f} fight EHP)")
+                elif cand in ("Phantom Dancer", "Rapid Firecannon", "Runaan's Hurricane", "Navori Flickerblade"):
+                    notes.append(f"Attack Speed + Crit DPS (+{self_dmg_delta:.0f} 10s dmg)")
+                elif cand == "Void Staff":
+                    notes.append(f"40% Magic Pen vs {avg_e_mr:.0f} avg enemy MR")
+                elif cand == "Rabadon's Deathcap":
+                    notes.append(f"+30% AP Capstone (+{self_dmg_delta:.0f} 10s dmg)")
+                elif cand == "Shadowflame":
+                    notes.append(f"Flat Magic Pen + execute crit (+{self_dmg_delta:.0f} 10s dmg)")
+                elif cand == "Liandry's Torment":
+                    notes.append(f"%Max-HP Burn vs enemy HP pool (+{self_dmg_delta:.0f} 10s dmg)")
+                elif cand == "Spear of Shojin":
+                    notes.append(f"Ability Haste + Focused Will spell amp (+{self_dmg_delta:.0f} 10s dmg)")
+                elif cand == "Sundered Sky":
+                    notes.append(f"Lightshield Strike crit + heal (+{self_dmg_delta:.0f} dmg)")
+
             # Objective shred bonus (10s Baron DPS delta converted to fight-equivalent value)
             obj_bonus = max(0.0, baron_dps_delta) * 1.2
 

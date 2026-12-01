@@ -4,6 +4,7 @@ import {
   ChampChip,
   ChampIcon,
   ChampPair,
+  ChampionPicker,
   GradePill,
   InfoTip,
   formatDamageTag,
@@ -23,8 +24,25 @@ function fmtGoldCompact(v: number): string {
   return `${r > 0 ? "+" : ""}${r.toLocaleString()}`;
 }
 
-function fmtPP(v: number, digits = 2): string {
-  return `${v >= 0 ? "+" : ""}${v.toFixed(digits)}pp`;
+function fmtPP(v: number, digits = 1): string {
+  const clean = Math.abs(v) < 0.05 && digits === 1 ? 0 : v;
+  return `${clean >= 0 ? "+" : ""}${clean.toFixed(digits)}pp`;
+}
+
+function readDraftFromHash(validChamps: Set<string>): { blue: string[]; red: string[] } | null {
+  try {
+    const raw = window.location.hash.replace(/^#/, "");
+    if (!raw) return null;
+    const params = new URLSearchParams(raw);
+    const b = (params.get("blue") || "").split(",").filter(Boolean);
+    const r = (params.get("red") || "").split(",").filter(Boolean);
+    if (b.length === 5 && r.length === 5 && new Set([...b, ...r]).size === 10 && [...b, ...r].every((c) => validChamps.has(c))) {
+      return { blue: b, red: r };
+    }
+  } catch {
+    // ignore malformed hash
+  }
+  return null;
 }
 
 export function DraftLabView({
@@ -36,12 +54,21 @@ export function DraftLabView({
   onInspectChampion: (champ: string) => void;
   onOpenItemOracle: (blue: string[], red: string[]) => void;
 }) {
-  const [blue, setBlue] = useState<string[]>(meta.presets[0].blue);
-  const [red, setRed] = useState<string[]>(meta.presets[0].red);
-  const [activePreset, setActivePreset] = useState<string>(meta.presets[0].id);
+  const validSet = new Set(meta.champions);
+  const hashDraft = readDraftFromHash(validSet);
+  const [blue, setBlue] = useState<string[]>(hashDraft ? hashDraft.blue : meta.presets[0].blue);
+  const [red, setRed] = useState<string[]>(hashDraft ? hashDraft.red : meta.presets[0].red);
+  const [blueTeam, setBlueTeam] = useState<string>(hashDraft ? "" : (meta.presets[0].blue_team ?? ""));
+  const [redTeam, setRedTeam] = useState<string>(hashDraft ? "" : (meta.presets[0].red_team ?? ""));
+  const [activePreset, setActivePreset] = useState<string>(hashDraft ? "" : meta.presets[0].id);
   const [data, setData] = useState<DraftAnalysis | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  const syncHash = (b: string[], r: string[]) => {
+    const params = new URLSearchParams({ blue: b.join(","), red: r.join(",") });
+    window.history.replaceState(null, "", `#${params.toString()}`);
+  };
 
   const runAnalysis = async (b: string[], r: string[]) => {
     setBusy(true);
@@ -67,15 +94,23 @@ export function DraftLabView({
     setActivePreset(id);
     setBlue([...p.blue]);
     setRed([...p.red]);
+    setBlueTeam(p.blue_team ?? "");
+    setRedTeam(p.red_team ?? "");
+    syncHash(p.blue, p.red);
     runAnalysis(p.blue, p.red);
   };
 
   const swapSides = () => {
     const nb = [...red];
     const nr = [...blue];
+    const nbt = redTeam;
+    const nrt = blueTeam;
     setActivePreset("");
     setBlue(nb);
     setRed(nr);
+    setBlueTeam(nbt);
+    setRedTeam(nrt);
+    syncHash(nb, nr);
     runAnalysis(nb, nr);
   };
 
@@ -85,7 +120,19 @@ export function DraftLabView({
     const nr = side === "red" ? red.map((c, i) => (i === idx ? val : c)) : red;
     setBlue(nb);
     setRed(nr);
+    syncHash(nb, nr);
     if (autoRun) runAnalysis(nb, nr);
+  };
+
+  const disabledForSlot = (side: "blue" | "red", idx: number): Record<string, string> => {
+    const out: Record<string, string> = {};
+    blue.forEach((c, i) => {
+      if (!(side === "blue" && i === idx)) out[c] = "Blue";
+    });
+    red.forEach((c, i) => {
+      if (!(side === "red" && i === idx)) out[c] = "Red";
+    });
+    return out;
   };
 
   const gradeFor = (side: "blue" | "red", role: string): PickGrade | undefined =>
@@ -150,21 +197,27 @@ export function DraftLabView({
           <div className="grid-2" style={{ gap: 12, marginTop: 10 }}>
             {/* Blue column */}
             <div className="side-col">
-              <div className="side-head" style={{ color: "var(--blue)" }}>Blue Side</div>
+              <div className="side-head" style={{ color: "var(--blue)" }}>
+                Blue Side{blueTeam ? ` · ${blueTeam}` : ""}
+              </div>
               {ROLES.map((r, i) => {
                 const pg = gradeFor("blue", r);
                 const tip = pg
-                  ? `${pg.verdict} (${pg.delta_vs_avg_pp >= 0 ? "+" : ""}${pg.delta_vs_avg_pp}pp vs avg ${labelRole(r)})${
-                      pg.best_alt ? ` · Best swap: ${pg.best_alt} (+${pg.best_alt_gain_pp}pp)` : " · Optimal slot"
+                  ? `${pg.verdict} (${fmtPP(pg.delta_vs_avg_pp)} vs avg ${labelRole(r)})${
+                      pg.best_alt ? ` · Best swap: ${pg.best_alt} (+${pg.best_alt_gain_pp.toFixed(1)}pp)` : " · Optimal slot"
                     }`
                   : undefined;
                 return (
                   <div className="slot-row-graded" key={`b-${r}`}>
                     <span className="role-label-pill">{labelRole(r)}</span>
-                    <ChampIcon name={blue[i]} size={26} borderColor="rgba(56, 189, 248, 0.55)" />
-                    <select value={blue[i]} onChange={(e) => updateSlot("blue", i, e.target.value, true)}>
-                      {meta.champions.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
+                    <ChampIcon name={blue[i]} size={24} borderColor="rgba(56, 189, 248, 0.55)" />
+                    <ChampionPicker
+                      value={blue[i]}
+                      champions={meta.champions}
+                      rolePool={meta.deep_role_pools?.[r] ?? meta.role_pools?.[r]}
+                      disabledMap={disabledForSlot("blue", i)}
+                      onChange={(val) => updateSlot("blue", i, val, true)}
+                    />
                     {pg ? <GradePill grade={pg.grade} delta={pg.delta_vs_avg_pp} title={tip} /> : <span />}
                     <button
                       className="btn-ghost"
@@ -181,21 +234,27 @@ export function DraftLabView({
 
             {/* Red column */}
             <div className="side-col">
-              <div className="side-head" style={{ color: "var(--rose)" }}>Red Side</div>
+              <div className="side-head" style={{ color: "var(--rose)" }}>
+                Red Side{redTeam ? ` · ${redTeam}` : ""}
+              </div>
               {ROLES.map((r, i) => {
                 const pg = gradeFor("red", r);
                 const tip = pg
-                  ? `${pg.verdict} (${pg.delta_vs_avg_pp >= 0 ? "+" : ""}${pg.delta_vs_avg_pp}pp vs avg ${labelRole(r)})${
-                      pg.best_alt ? ` · Best swap: ${pg.best_alt} (+${pg.best_alt_gain_pp}pp)` : " · Optimal slot"
+                  ? `${pg.verdict} (${fmtPP(pg.delta_vs_avg_pp)} vs avg ${labelRole(r)})${
+                      pg.best_alt ? ` · Best swap: ${pg.best_alt} (+${pg.best_alt_gain_pp.toFixed(1)}pp)` : " · Optimal slot"
                     }`
                   : undefined;
                 return (
                   <div className="slot-row-graded" key={`r-${r}`}>
                     <span className="role-label-pill">{labelRole(r)}</span>
-                    <ChampIcon name={red[i]} size={26} borderColor="rgba(251, 113, 133, 0.55)" />
-                    <select value={red[i]} onChange={(e) => updateSlot("red", i, e.target.value, true)}>
-                      {meta.champions.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
+                    <ChampIcon name={red[i]} size={24} borderColor="rgba(251, 113, 133, 0.55)" />
+                    <ChampionPicker
+                      value={red[i]}
+                      champions={meta.champions}
+                      rolePool={meta.deep_role_pools?.[r] ?? meta.role_pools?.[r]}
+                      disabledMap={disabledForSlot("red", i)}
+                      onChange={(val) => updateSlot("red", i, val, true)}
+                    />
                     {pg ? <GradePill grade={pg.grade} delta={pg.delta_vs_avg_pp} title={tip} /> : <span />}
                     <button
                       className="btn-ghost"
@@ -226,7 +285,7 @@ export function DraftLabView({
                   <GradePill grade={data.story.best_pick.grade} delta={data.story.best_pick.delta_vs_avg_pp} />
                 </div>
                 <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                  {data.story.best_pick.side === "blue" ? "Blue" : "Red"} {labelRole(data.story.best_pick.role)} · +{data.story.best_pick.delta_vs_avg_pp}pp over avg pick
+                  {data.story.best_pick.side === "blue" ? "Blue" : "Red"} {labelRole(data.story.best_pick.role)} · {fmtPP(data.story.best_pick.delta_vs_avg_pp)} over avg pick
                 </div>
               </div>
 
@@ -251,11 +310,11 @@ export function DraftLabView({
                       }
                     }}
                   >
-                    Try {data.story.worst_pick.best_alt} (+{data.story.worst_pick.best_alt_gain_pp}pp) →
+                    Try {data.story.worst_pick.best_alt} (+{data.story.worst_pick.best_alt_gain_pp.toFixed(1)}pp) →
                   </button>
                 ) : (
                   <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                    {data.story.worst_pick.verdict} ({data.story.worst_pick.delta_vs_avg_pp}pp vs avg)
+                    {data.story.worst_pick.verdict} ({fmtPP(data.story.worst_pick.delta_vs_avg_pp)} vs avg)
                   </div>
                 )}
               </div>
@@ -264,7 +323,7 @@ export function DraftLabView({
         </div>
 
         {/* RIGHT (ABOVE THE FOLD!): Plain-English Verdict + Visual Gold-Par Curve */}
-        <div className="card">
+        <div className="card hero-verdict">
           {!data && busy ? (
             <div className="loading">Computing scaling curve, pick grades &amp; item physics…</div>
           ) : data ? (
@@ -273,9 +332,14 @@ export function DraftLabView({
                 <div>
                   <div style={{ fontSize: 14.5, fontWeight: 700, color: data.story.favored_side === "Blue" ? "var(--teal)" : "var(--rose)" }}>
                     {data.story.favored_side} Favored · {data.story.favored_win_pct.toFixed(1)}%
-                    <InfoTip text="Equal-skill win odds combining 25m Gold vs Par, 1v1 lane matchups, duo/trio synergies, and optimal 10-champion item builds. The 4 driver chips below add up directly to Blue's win % from 50%." />
+                    <InfoTip text="Equal-skill win odds combining 25m Gold vs Break-Even Par, 1v1 lane matchups, duo/trio synergies, and optimal 10-champion item builds. 'pp' = percentage points of win probability." />
                   </div>
-                  <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3, lineHeight: 1.45 }}>
+                  {data.story.plain_summary && (
+                    <div style={{ fontSize: 12, color: "var(--text)", marginTop: 3, lineHeight: 1.4 }}>
+                      {data.story.plain_summary}
+                    </div>
+                  )}
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 3, lineHeight: 1.45 }}>
                     {data.story.headline}
                   </div>
                 </div>
@@ -346,8 +410,8 @@ export function DraftLabView({
               {/* THE VISUAL HOOK: Gold-Par Curve RIGHT ABOVE THE FOLD */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                 <span style={{ fontSize: 12, fontWeight: 600 }}>
-                  Gold Trajectory vs 50/50 Par Line (10m → 40m)
-                  <InfoTip text="When the Teal line (projected gold) stays ABOVE the Amber line (gold needed for 50/50), Blue wins the gold-vs-par race. Non-gold 1v1 & synergy edges shown above also shift final win odds." />
+                  Projected Gold (10m→25m) vs 50/50 Par Line (10m→40m)
+                  <InfoTip text="When the Teal line (projected gold through 25m) stays ABOVE the Amber line (gold needed to break even), Blue wins the gold-vs-par race. Non-gold 1v1 & synergy edges shown above also shift final win odds." />
                 </span>
               </div>
               <svg viewBox="0 0 564 222" width="100%" height="222">
@@ -450,12 +514,18 @@ export function DraftLabView({
       {data && (
         <>
           <div className="grid-lanes-syn">
-            {/* 1v1 Lane Counter Matrix */}
+            {/* 1v1 Lane Counter Matrix — reconciled 1:1 with the 1v1 Odds Bridge chip! */}
             <div className="card">
               <div className="card-title">
                 <span>
                   1v1 Lane Matchups
-                  <InfoTip text="Combines empirical pro matchup history (with Bayesian shrinkage) and Lv3/Lv6 Lanchester lane physics. Click any champion to open their full Atlas dossier." />
+                  <InfoTip text="Role-weighted contribution to Blue's win odds (sums directly to the 1v1 chip above). Hover any Impact cell to see raw unweighted lane shift and role weight." />
+                </span>
+                <span
+                  className={`mono ${(data.story.odds_drivers?.lane_matchups_pp ?? 0) >= 0 ? "pos" : "neg"}`}
+                  style={{ fontSize: 12 }}
+                >
+                  Net {fmtPP(data.story.odds_drivers?.lane_matchups_pp ?? 0, 1)}
                 </span>
               </div>
               <div className="table-wrap" style={{ marginTop: 8 }}>
@@ -465,40 +535,58 @@ export function DraftLabView({
                       <th>Role</th>
                       <th>Matchup</th>
                       <th>15m Gold</th>
-                      <th>Win Shift</th>
+                      <th>Odds Impact</th>
                       <th>Games</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.lane_counters.map((lc) => (
-                      <tr key={lc.role}>
-                        <td style={{ fontWeight: 600, color: "var(--text-muted)" }}>{labelRole(lc.role)}</td>
-                        <td>
-                          <span className="pair-inline">
-                            <ChampChip name={lc.blue} size={20} side="blue" onClick={() => onInspectChampion(lc.blue)} />
-                            <span style={{ color: "var(--text-dim)", fontSize: 11, margin: "0 2px" }}>vs</span>
-                            <ChampChip name={lc.red} size={20} side="red" onClick={() => onInspectChampion(lc.red)} />
-                          </span>
-                        </td>
-                        <td className={`mono ${lc.delta_gd15 >= 0 ? "pos" : "neg"}`}>{fmtGold(lc.delta_gd15)}</td>
-                        <td className={`mono ${lc.delta_win_pp >= 0 ? "pos" : "neg"}`}>{fmtPP(lc.delta_win_pp)}</td>
-                        <td className="mono" style={{ color: "var(--text-dim)" }}>{lc.n_games}</td>
-                      </tr>
-                    ))}
+                    {data.lane_counters.map((lc) => {
+                      const impact = lc.weighted_win_pp ?? lc.delta_win_pp;
+                      const lowN = lc.n_games > 0 && lc.n_games < 30;
+                      return (
+                        <tr key={lc.role}>
+                          <td style={{ fontWeight: 600, color: "var(--text-muted)" }}>{labelRole(lc.role)}</td>
+                          <td>
+                            <span className="pair-inline">
+                              <ChampChip name={lc.blue} size={20} side="blue" onClick={() => onInspectChampion(lc.blue)} />
+                              <span style={{ color: "var(--text-dim)", fontSize: 11, margin: "0 2px" }}>vs</span>
+                              <ChampChip name={lc.red} size={20} side="red" onClick={() => onInspectChampion(lc.red)} />
+                            </span>
+                          </td>
+                          <td className={`mono ${lc.delta_gd15 >= 0 ? "pos" : "neg"}`}>{fmtGold(lc.delta_gd15)}</td>
+                          <td
+                            className={`mono ${impact >= 0 ? "pos" : "neg"}`}
+                            title={`Raw lane shift: ${fmtPP(lc.delta_win_pp, 1)} × role weight ${lc.role_weight ?? 1}`}
+                          >
+                            {fmtPP(impact, 1)}
+                          </td>
+                          <td
+                            className={`mono ${lowN ? "warn" : ""}`}
+                            style={{ color: lowN ? undefined : "var(--text-dim)", fontSize: 11 }}
+                            title={lowN ? "Smaller pro sample (n < 30) — blended with lane combat physics" : undefined}
+                          >
+                            {lc.n_games < 5 ? <span className="model-tag">Model</span> : lc.n_games}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             </div>
 
-            {/* Duo & Trio Synergy + Damage Profile */}
+            {/* Duo & Trio Synergy + Damage Profile — reconciled 1:1 with the Synergy Odds Bridge chip! */}
             <div className="card">
               <div className="card-title">
                 <span>
                   Duo &amp; Trio Synergy + Damage Profile
-                  <InfoTip text="Measures how pairs (Top+Jungle, Mid+Jungle, Bot+Support, Jungle+Support) and the Topside Trio perform together, plus flags 3-AP or 4-AD resist-stacking traps." />
+                  <InfoTip text="Combined historical + combat-physics synergy across all 4 pairs, the Topside Trio, and cross-role matchups. Odds Impact sums directly to the Synergy chip above." />
                 </span>
-                <span className={`mono ${data.synergy.total_synergy_win_pp >= 0 ? "pos" : "neg"}`} style={{ fontSize: 12 }}>
-                  Net {fmtPP(data.synergy.total_synergy_win_pp)}
+                <span
+                  className={`mono ${(data.story.odds_drivers?.synergy_pp ?? 0) >= 0 ? "pos" : "neg"}`}
+                  style={{ fontSize: 12 }}
+                >
+                  Net {fmtPP(data.story.odds_drivers?.synergy_pp ?? 0, 1)}
                 </span>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "8px 0 10px" }}>
@@ -516,63 +604,70 @@ export function DraftLabView({
                       <th>Unit</th>
                       <th>Blue over Red</th>
                       <th>15m Gold</th>
-                      <th>Win Shift</th>
+                      <th>Odds Impact</th>
                       <th>Sample</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {Object.entries(data.synergy.empirical_ally_duos).map(([k, v]) => (
-                      <tr key={k}>
-                        <td style={{ fontWeight: 600, color: "var(--text-muted)" }}>{labelUnit(k)}</td>
-                        <td style={{ fontSize: 12 }}>
-                          <div className="pair-stack">
-                            <ChampPair pairStr={v.blue_pair} side="blue" size={18} onInspect={onInspectChampion} />
-                            <ChampPair pairStr={v.red_pair} side="red" size={18} onInspect={onInspectChampion} />
-                          </div>
+                    {(data.synergy_rows ?? []).map((row) => (
+                      <tr key={row.unit}>
+                        <td style={{ fontWeight: 600, color: row.kind === "trio" ? "var(--amber)" : "var(--text-muted)" }}>
+                          {labelUnit(row.unit)}
+                          {row.kind === "trio" && <span className="unit-sub">Grubs &amp; Resist</span>}
+                          {row.kind === "cross" && <span className="unit-sub">Sup/Bot &amp; Jng/Mid</span>}
                         </td>
-                        <td className={`mono ${v.delta_gd15 >= 0 ? "pos" : "neg"}`}>{fmtGold(v.delta_gd15)}</td>
-                        <td className={`mono ${v.delta_win_pp >= 0 ? "pos" : "neg"}`}>{fmtPP(v.delta_win_pp)}</td>
-                        <td className="mono" style={{ color: "var(--text-dim)" }}>{v.n_blue} / {v.n_red}</td>
+                        <td style={{ fontSize: row.kind === "trio" ? 11.5 : 12 }}>
+                          {row.kind === "duo" ? (
+                            <div className="pair-stack">
+                              <ChampPair pairStr={row.blue_champs.join("+")} side="blue" size={18} onInspect={onInspectChampion} />
+                              <ChampPair pairStr={row.red_champs.join("+")} side="red" size={18} onInspect={onInspectChampion} />
+                            </div>
+                          ) : row.kind === "trio" ? (
+                            <div className="pair-stack">
+                              <span className="pair-row-line">
+                                {row.blue_champs.map((ch, idx) => (
+                                  <span key={`bt-${ch}-${idx}`} className="pair-inline">
+                                    {idx > 0 && <span className="pair-plus">+</span>}
+                                    <ChampChip name={ch} size={17} side="blue" onClick={() => onInspectChampion(ch)} />
+                                  </span>
+                                ))}
+                              </span>
+                              <span className="pair-row-line">
+                                {row.red_champs.map((ch, idx) => (
+                                  <span key={`rt-${ch}-${idx}`} className="pair-inline">
+                                    {idx > 0 && <span className="pair-plus">+</span>}
+                                    <ChampChip name={ch} size={17} side="red" onClick={() => onInspectChampion(ch)} />
+                                  </span>
+                                ))}
+                              </span>
+                            </div>
+                          ) : (
+                            <span style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
+                              {row.detail ?? "Cross-lane matchup residuals"}
+                            </span>
+                          )}
+                        </td>
+                        <td className={`mono ${row.delta_gd15 >= 0 ? "pos" : "neg"}`}>{fmtGold(row.delta_gd15)}</td>
+                        <td
+                          className={`mono ${row.weighted_win_pp >= 0 ? "pos" : "neg"}`}
+                          title={`Unweighted synergy residual: ${fmtPP(row.raw_win_pp, 1)}`}
+                        >
+                          {fmtPP(row.weighted_win_pp, 1)}
+                        </td>
+                        <td className="mono" style={{ color: "var(--text-dim)" }}>
+                          {row.n_blue !== null && row.n_red !== null ? (
+                            `${row.n_blue} / ${row.n_red}`
+                          ) : (
+                            <span
+                              className="model-tag"
+                              title="Modeled from combat simulation / cross-lane Bayesian residuals."
+                            >
+                              Model
+                            </span>
+                          )}
+                        </td>
                       </tr>
                     ))}
-                    <tr>
-                      <td style={{ fontWeight: 600, color: "var(--amber)" }}>
-                        Topside Trio
-                        <span className="unit-sub">Grubs &amp; Resist</span>
-                      </td>
-                      <td style={{ fontSize: 11.5 }}>
-                        <div className="pair-stack">
-                          <span className="pair-row-line">
-                            <ChampChip name={blue[0]} size={17} side="blue" onClick={() => onInspectChampion(blue[0])} />
-                            <span className="pair-plus">+</span>
-                            <ChampChip name={blue[1]} size={17} side="blue" onClick={() => onInspectChampion(blue[1])} />
-                            <span className="pair-plus">+</span>
-                            <ChampChip name={blue[2]} size={17} side="blue" onClick={() => onInspectChampion(blue[2])} />
-                          </span>
-                          <span className="pair-row-line">
-                            <ChampChip name={red[0]} size={17} side="red" onClick={() => onInspectChampion(red[0])} />
-                            <span className="pair-plus">+</span>
-                            <ChampChip name={red[1]} size={17} side="red" onClick={() => onInspectChampion(red[1])} />
-                            <span className="pair-plus">+</span>
-                            <ChampChip name={red[2]} size={17} side="red" onClick={() => onInspectChampion(red[2])} />
-                          </span>
-                        </div>
-                      </td>
-                      <td className={`mono ${(data.synergy.structural_gd15_by_group.top_jng_mid_trio ?? 0) >= 0 ? "pos" : "neg"}`}>
-                        {fmtGold(data.synergy.structural_gd15_by_group.top_jng_mid_trio ?? 0)}
-                      </td>
-                      <td className={`mono ${(data.synergy.structural_win_pp_by_group.top_jng_mid_trio ?? 0) >= 0 ? "pos" : "neg"}`}>
-                        {fmtPP(data.synergy.structural_win_pp_by_group.top_jng_mid_trio ?? 0)}
-                      </td>
-                      <td>
-                        <span
-                          className="model-tag"
-                          title="Estimated from 3v3 Grubs combat simulation and AP/AD resist-stacking profile (no raw trio sample count required)."
-                        >
-                          Model
-                        </span>
-                      </td>
-                    </tr>
                   </tbody>
                 </table>
               </div>

@@ -19,6 +19,7 @@ const TABS: Array<{ id: TabId; label: string }> = [
 
 export function App() {
   const [tab, setTab] = useState<TabId>("draft");
+  const [visited, setVisited] = useState<Set<TabId>>(() => new Set(["draft"]));
   const [meta, setMeta] = useState<MetaPayload | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [focusedChamp, setFocusedChamp] = useState<string>("Ivern");
@@ -28,14 +29,24 @@ export function App() {
     api.meta().then(setMeta).catch((e) => setErr(String(e)));
   }, []);
 
+  const switchTab = (next: TabId) => {
+    setVisited((prev) => {
+      if (prev.has(next)) return prev;
+      const n = new Set(prev);
+      n.add(next);
+      return n;
+    });
+    setTab(next);
+  };
+
   const openChampion = (champ: string) => {
     setFocusedChamp(champ);
-    setTab("champions");
+    switchTab("champions");
   };
 
   const openItemsForDraft = (blue: string[], red: string[]) => {
     setOracleDraft({ blue: [...blue], red: [...red] });
-    setTab("items");
+    switchTab("items");
   };
 
   return (
@@ -51,7 +62,7 @@ export function App() {
             <button
               key={t.id}
               className={`nav-tab ${tab === t.id ? "active" : ""}`}
-              onClick={() => setTab(t.id)}
+              onClick={() => switchTab(t.id)}
             >
               {t.label}
             </button>
@@ -76,15 +87,31 @@ export function App() {
           </div>
         )}
         {!meta && !err && <div className="loading">Booting analytical engines…</div>}
-        {meta && tab === "draft" && (
-          <DraftLabView meta={meta} onInspectChampion={openChampion} onOpenItemOracle={openItemsForDraft} />
+        {meta && visited.has("draft") && (
+          <div style={{ display: tab === "draft" ? "contents" : "none" }}>
+            <DraftLabView meta={meta} onInspectChampion={openChampion} onOpenItemOracle={openItemsForDraft} />
+          </div>
         )}
-        {meta && tab === "fearless" && <FearlessView meta={meta} />}
-        {meta && tab === "champions" && (
-          <ChampionView meta={meta} initialChampion={focusedChamp} onSelectChampion={setFocusedChamp} />
+        {meta && visited.has("fearless") && (
+          <div style={{ display: tab === "fearless" ? "contents" : "none" }}>
+            <FearlessView meta={meta} />
+          </div>
         )}
-        {meta && tab === "items" && <ItemOracleView meta={meta} customDraft={oracleDraft} />}
-        {meta && tab === "teams" && <TeamDnaView />}
+        {meta && visited.has("champions") && (
+          <div style={{ display: tab === "champions" ? "contents" : "none" }}>
+            <ChampionView meta={meta} initialChampion={focusedChamp} onSelectChampion={setFocusedChamp} />
+          </div>
+        )}
+        {meta && visited.has("items") && (
+          <div style={{ display: tab === "items" ? "contents" : "none" }}>
+            <ItemOracleView meta={meta} customDraft={oracleDraft} />
+          </div>
+        )}
+        {meta && visited.has("teams") && (
+          <div style={{ display: tab === "teams" ? "contents" : "none" }}>
+            <TeamDnaView />
+          </div>
+        )}
       </main>
       </AssetsContext.Provider>
     </>

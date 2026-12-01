@@ -117,9 +117,17 @@ def api_meta() -> dict[str, Any]:
 def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
     """Complete WHY/HOW breakdown of any 5v5 draft: Scaling-Par curve, 1v1 counters, Trio/Duo synergies, Item Synergy & 90s Spike Clocks."""
     st = get_store()
-    for ch in req.blue + req.red:
+    all_10 = req.blue + req.red
+    for ch in all_10:
         if ch not in st.scaling.id_of:
             raise HTTPException(status_code=400, detail=f"Unknown champion: {ch}")
+    if len(set(all_10)) != 10:
+        seen: set[str] = set()
+        dups = [c for c in all_10 if (c in seen or seen.add(c))]  # type: ignore[func-returns-value]
+        raise HTTPException(
+            status_code=400,
+            detail=f"Duplicate champion(s) in draft ({', '.join(dict.fromkeys(dups))}): all 10 slots must be unique.",
+        )
 
     # 1. Exact Relative Scaling & Gold-Par Curve (10m -> 40m), reconciled with live meta_slots
     curve_obj = st.scaling.evaluate_matchup(req.blue, req.red, meta_slots=st.copilot.meta_slots)
@@ -129,19 +137,6 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
     lc_gd_arr, lc_win_arr = st.lane_counters.batch_draft_counters([req.blue], [req.red])
     lc_gd_total = float(lc_gd_arr[0])
     lc_win_total = float(lc_win_arr[0])
-    lane_1v1 = []
-    for ri, r in enumerate(ROLE_ORDER):
-        mc = st.lane_counters.matchup_counter(req.blue[ri], req.red[ri], r)
-        lane_1v1.append({
-            "role": r,
-            "blue": req.blue[ri],
-            "red": req.red[ri],
-            "delta_gd15": round(float(mc["delta_gd15"]), 1),
-            "delta_win_pp": round(float(mc["delta_win_pp"]), 2),
-            "phys_gd15": round(float(mc["phys_gd15"]), 1),
-            "emp_gd15": round(float(mc["emp_gd15"]), 1),
-            "n_games": int(mc["n_games"]),
-        })
 
     # 3. Duo / Trio Synergy Tensor & Damage Profile
     synergy = st.synergy.evaluate_synergies(req.blue, req.red)
@@ -156,6 +151,84 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
             curve_dict["expected_gold"][m_int] = adj_exp
             if m_int in curve_dict["gold_par"]:
                 curve_dict["par_arbitrage"][m_int] = round(adj_exp - float(curve_dict["gold_par"][m_int]), 0)
+
+    # Exact additive win-probability driver bridge (computed early so table rows match chips 1:1!)
+    arb25_val = float(arb25_arr[0])
+    m25_beta = float(st.scaling.par_models[25]["beta_gold"])
+    gold_logit = 0.36 * (arb25_val / 1000.0) * m25_beta
+    lane_logit = lc_win_total / 25.0
+    syn_logit = (0.6 * float(synergy.get("total_synergy_win_pp", 0.0))) / 25.0
+    total_draft_logit = gold_logit + lane_logit + syn_logit
+    draft_delta_pp = float(wp_arr[0]) - 50.0
+    logit_scale = (draft_delta_pp / total_draft_logit) if abs(total_draft_logit) > 1e-6 else 25.0
+    scale_25 = logit_scale / 25.0
+
+    lane_1v1 = []
+    for ri, r in enumerate(ROLE_ORDER):
+        mc = st.lane_counters.matchup_counter(req.blue[ri], req.red[ri], r)
+        rw = float(st.lane_counters.role_win_weight[r])
+        raw_w = float(mc["delta_win_pp"])
+        lane_1v1.append({
+            "role": r,
+            "blue": req.blue[ri],
+            "red": req.red[ri],
+            "delta_gd15": round(float(mc["delta_gd15"]), 1),
+            "delta_win_pp": round(raw_w, 2),
+            "weighted_win_pp": round(rw * raw_w * scale_25, 2),
+            "role_weight": round(rw, 2),
+            "phys_gd15": round(float(mc["phys_gd15"]), 1),
+            "emp_gd15": round(float(mc["emp_gd15"]), 1),
+            "n_games": int(mc["n_games"]),
+        })
+
+    # Reconciled synergy table rows (sum of weighted_win_pp == exact Synergy chip in Odds Bridge!)
+    syn_scale = 0.6 * scale_25
+    struct_gd = synergy.get("structural_gd15_by_group", {})
+    struct_wp = synergy.get("structural_win_pp_by_group", {})
+    synergy_rows: list[dict[str, Any]] = []
+    for k, v in synergy.get("empirical_ally_duos", {}).items():
+        comb_gd = float(v["delta_gd15"]) + float(struct_gd.get(f"{k}_duo", 0.0))
+        comb_wp = float(v["delta_win_pp"]) + float(struct_wp.get(f"{k}_duo", 0.0))
+        synergy_rows.append({
+            "unit": k,
+            "kind": "duo",
+            "blue_champs": v["blue_pair"].split("+"),
+            "red_champs": v["red_pair"].split("+"),
+            "delta_gd15": round(comb_gd, 1),
+            "raw_win_pp": round(comb_wp, 2),
+            "weighted_win_pp": round(comb_wp * syn_scale, 2),
+            "n_blue": int(v["n_blue"]),
+            "n_red": int(v["n_red"]),
+        })
+    trio_gd = float(struct_gd.get("top_jng_mid_trio", 0.0))
+    trio_wp = float(struct_wp.get("top_jng_mid_trio", 0.0))
+    synergy_rows.append({
+        "unit": "top_jng_mid_trio",
+        "kind": "trio",
+        "blue_champs": req.blue[:3],
+        "red_champs": req.red[:3],
+        "delta_gd15": round(trio_gd, 1),
+        "raw_win_pp": round(trio_wp, 2),
+        "weighted_win_pp": round(trio_wp * syn_scale, 2),
+        "n_blue": None,
+        "n_red": None,
+    })
+    cross_items = synergy.get("empirical_cross_counters", {})
+    cross_gd = sum(float(v["delta_gd15"]) for v in cross_items.values())
+    cross_wp = sum(float(v["delta_win_pp"]) for v in cross_items.values())
+    if abs(cross_wp) >= 0.05 or abs(cross_gd) >= 10.0:
+        synergy_rows.append({
+            "unit": "cross_role",
+            "kind": "cross",
+            "blue_champs": [req.blue[4], req.blue[1]],
+            "red_champs": [req.red[3], req.red[2]],
+            "detail": "Support vs Bot & Jungle vs Mid",
+            "delta_gd15": round(cross_gd, 1),
+            "raw_win_pp": round(cross_wp, 2),
+            "weighted_win_pp": round(cross_wp * syn_scale, 2),
+            "n_blue": None,
+            "n_red": None,
+        })
 
     # 4. Optional Live 10-Champ Item Synergy & Equal-Level 90s Item-Spike Clocks
     item_synergy = None
@@ -254,22 +327,21 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
     exp15 = float(curve_dict["expected_gold"].get(15, 0.0))
     exp25 = float(curve_dict["expected_gold"].get(25, 0.0))
     par25_val = float(curve_dict["gold_par"].get(25, 0.0))
-    arb25_val = float(arb25_arr[0])
     even40 = float(curve_obj.even_gold_win_pct.get(40, curve_obj.even_gold_win_pct.get(35, 50.0)))
     even15 = float(curve_obj.even_gold_win_pct.get(15, 50.0))
 
-    # Exact additive win-probability driver bridge (sums to closed_loop_blue_win_pct - 50.0!)
-    m25_beta = float(st.scaling.par_models[25]["beta_gold"])
-    gold_logit = 0.36 * (arb25_val / 1000.0) * m25_beta
-    lane_logit = lc_win_total / 25.0
-    syn_logit = (0.6 * float(synergy.get("total_synergy_win_pp", 0.0))) / 25.0
-    total_draft_logit = gold_logit + lane_logit + syn_logit
-    draft_delta_pp = float(wp_arr[0]) - 50.0
-    logit_scale = (draft_delta_pp / total_draft_logit) if abs(total_draft_logit) > 1e-6 else 25.0
     gold_vs_par_pp = round(gold_logit * logit_scale, 2)
     lane_matchups_pp = round(lane_logit * logit_scale, 2)
     synergy_pp = round(syn_logit * logit_scale, 2)
     items_pp = round(closed_wp - float(wp_arr[0]), 2)
+
+    role_plain = {"top": "Top", "jng": "Jungle", "mid": "Mid", "bot": "Bot", "sup": "Support"}
+    best_side_lbl = "Blue" if best_pick["side"] == "blue" else "Red"
+    worst_side_lbl = "Blue" if worst_pick["side"] == "blue" else "Red"
+    plain_summary = (
+        f"{best_side_lbl}'s {best_pick['champion']} ({role_plain[best_pick['role']]}) is the standout pick; "
+        f"{worst_side_lbl}'s {worst_pick['champion']} ({role_plain[worst_pick['role']]}) is the biggest draft leak."
+    )
 
     if abs(even40 - 50.0) < 1.5:
         scaler_label = "Even at 40m"
@@ -336,6 +408,7 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
         },
         "story": {
             "headline": headline,
+            "plain_summary": plain_summary,
             "favored_side": fav_side,
             "favored_win_pct": round(fav_pct, 1),
             "par_short": par_short,
@@ -355,6 +428,7 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
         "scaling_curve": curve_dict,
         "lane_counters": lane_1v1,
         "synergy": synergy,
+        "synergy_rows": synergy_rows,
         "item_synergy": item_synergy,
         "item_spike_clocks": spike_clocks,
     }
@@ -460,25 +534,41 @@ def api_item_oracle(req: ItemOracleRequest) -> dict[str, Any]:
 
 @app.get("/api/teams/dna")
 def api_teams_dna(
-    league: str | None = Query(default=None),
+    league: str | None = Query(default="TIER1"),
     min_games: float = Query(default=15.0),
     limit: int = Query(default=120),
 ) -> dict[str, Any]:
     st = get_store()
     teams = st.team_dna_raw.get("teams", [])
-    leagues = sorted({str(t.get("league", "")) for t in teams if t.get("league")})
-    filtered = [
-        t for t in teams
-        if float(t.get("eff_n", 0.0)) >= min_games
-        and (not league or league == "ALL" or t.get("league") == league)
-    ]
-    filtered.sort(key=lambda t: float(t.get("win_pct", 0.0)), reverse=True)
-    return {"leagues": leagues, "teams": filtered[:limit], "total": len(filtered)}
+    all_lgs: set[str] = set()
+    for t in teams:
+        for lg in (t.get("leagues") or ([t["league"]] if t.get("league") else [])):
+            all_lgs.add(str(lg))
+
+    def _matches(t: dict[str, Any]) -> bool:
+        if float(t.get("eff_n", 0.0)) < min_games:
+            return False
+        if not league or league == "ALL":
+            return True
+        if league == "TIER1":
+            return bool(t.get("tier1", False))
+        lgs = t.get("leagues") or ([t["league"]] if t.get("league") else [])
+        return league in lgs
+
+    filtered = [t for t in teams if _matches(t)]
+    if league in (None, "ALL", "TIER1"):
+        filtered.sort(key=lambda t: float(t.get("power_score", t.get("win_pct", 0.0))), reverse=True)
+    else:
+        filtered.sort(key=lambda t: float(t.get("win_pct", 0.0)), reverse=True)
+    return {"leagues": sorted(all_lgs), "teams": filtered[:limit], "total": len(filtered)}
 
 
 @app.get("/api/players/poe")
 def api_players_poe(
     role: str | None = Query(default=None),
+    league: str | None = Query(default="TIER1"),
+    sort_by: str = Query(default="poe_gd15"),
+    order: str = Query(default="desc"),
     min_games: float = Query(default=18.0),
     limit: int = Query(default=80),
 ) -> dict[str, Any]:
@@ -492,15 +582,26 @@ def api_players_poe(
             continue
         if float(info.get("eff_n", 0.0)) < min_games:
             continue
+        lgs = info.get("leagues") or []
+        if league and league != "ALL":
+            if league == "TIER1":
+                if not info.get("tier1", False):
+                    continue
+            elif league not in lgs:
+                continue
         out.append({
             "name": info.get("name", "?"),
             "role": r,
+            "team": info.get("team", ""),
+            "primary_league": info.get("primary_league", ""),
+            "tier1": bool(info.get("tier1", False)),
             "eff_n": round(float(info.get("eff_n", 0.0)), 1),
             "poe_gd15": round(float(info.get("poe_gd15", 0.0)), 1),
             "poe_gd25": round(float(info.get("poe_gd25", 0.0)), 1),
             "poe_xp15": round(float(info.get("poe_xp15", 0.0)), 1),
         })
-    out.sort(key=lambda x: x["poe_gd15"], reverse=True)
+    valid_sort = sort_by if sort_by in ("poe_gd15", "poe_gd25", "poe_xp15", "eff_n") else "poe_gd15"
+    out.sort(key=lambda x: x[valid_sort], reverse=(order.lower() != "asc"))
     return {"players": out[:limit], "total": len(out)}
 
 

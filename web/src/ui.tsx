@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AssetsManifest } from "./api";
 
 export const AssetsContext = createContext<AssetsManifest>({ champions: {}, items: {}, teams: {} });
@@ -21,6 +21,7 @@ export const UNIT_LABEL: Record<string, string> = {
   jng_sup: "Jungle + Support",
   top_jng_mid_trio: "Topside Trio",
   "top+jng+mid": "Topside Trio",
+  cross_role: "Cross-Role",
   sup_vs_bot: "Support vs Bot",
   jng_vs_mid: "Jungle vs Mid",
 };
@@ -246,11 +247,179 @@ export function ItemChip({
 }
 
 export function InfoTip({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
   return (
-    <span className="info-tip" tabIndex={0} aria-label={text}>
+    <span
+      ref={ref}
+      className={`info-tip ${open ? "open" : ""}`}
+      tabIndex={0}
+      role="button"
+      aria-label={text}
+      aria-expanded={open}
+      onClick={(e) => {
+        e.stopPropagation();
+        setOpen((v) => !v);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setOpen((v) => !v);
+        } else if (e.key === "Escape") {
+          setOpen(false);
+        }
+      }}
+    >
       ?
       <span className="info-tip-pop">{text}</span>
     </span>
+  );
+}
+
+export function ChampionPicker({
+  value,
+  champions,
+  rolePool,
+  disabledMap,
+  placeholder = "Select champion…",
+  allowClear = false,
+  onChange,
+}: {
+  value: string;
+  champions: string[];
+  rolePool?: string[];
+  disabledMap?: Record<string, string>;
+  placeholder?: string;
+  allowClear?: boolean;
+  onChange: (champ: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    inputRef.current?.focus();
+    const onDoc = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setQ("");
+      }
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  const ql = q.trim().toLowerCase();
+  const roleSet = new Set(rolePool ?? []);
+  const ordered = [
+    ...(rolePool ?? []).filter((c) => champions.includes(c)),
+    ...champions.filter((c) => !roleSet.has(c)),
+  ];
+  const matches = ql ? ordered.filter((c) => c.toLowerCase().includes(ql)) : ordered;
+  const roleMatches = matches.filter((c) => roleSet.has(c));
+  const otherMatches = matches.filter((c) => !roleSet.has(c));
+
+  const pick = (ch: string) => {
+    onChange(ch);
+    setOpen(false);
+    setQ("");
+  };
+
+  const firstEnabled = matches.find((c) => c === value || !disabledMap?.[c]);
+
+  const renderOpt = (ch: string) => {
+    const reason = ch !== value ? disabledMap?.[ch] : undefined;
+    const isSel = ch === value;
+    return (
+      <button
+        key={ch}
+        type="button"
+        disabled={Boolean(reason)}
+        className={`champ-picker-opt ${isSel ? "selected" : ""} ${reason ? "disabled" : ""}`}
+        onClick={() => !reason && pick(ch)}
+      >
+        <span className="entity-inline" style={{ gap: 6 }}>
+          <ChampIcon name={ch} size={18} />
+          <span>{ch}</span>
+        </span>
+        {reason && <span className="champ-picker-reason">{reason}</span>}
+      </button>
+    );
+  };
+
+  return (
+    <div className="champ-picker" ref={wrapRef}>
+      <button
+        type="button"
+        className="champ-picker-btn"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        title={value || placeholder}
+      >
+        <span className="champ-picker-label">{value || placeholder}</span>
+        <span className="champ-picker-caret">▾</span>
+      </button>
+      {open && (
+        <div className="champ-picker-menu">
+          <input
+            ref={inputRef}
+            type="text"
+            className="champ-picker-search"
+            placeholder="Type champion…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && firstEnabled) {
+                e.preventDefault();
+                pick(firstEnabled);
+              } else if (e.key === "Escape") {
+                setOpen(false);
+                setQ("");
+              }
+            }}
+          />
+          <div className="champ-picker-list">
+            {allowClear && value && (
+              <button
+                type="button"
+                className="champ-picker-opt"
+                style={{ color: "var(--text-muted)" }}
+                onClick={() => pick("")}
+              >
+                — Open slot —
+              </button>
+            )}
+            {roleMatches.length > 0 && (
+              <>
+                <div className="champ-picker-sec">Role Pool</div>
+                {roleMatches.slice(0, 40).map(renderOpt)}
+              </>
+            )}
+            {otherMatches.length > 0 && (
+              <>
+                {roleMatches.length > 0 && <div className="champ-picker-sec">All Champions</div>}
+                {otherMatches.slice(0, ql ? 40 : 60).map(renderOpt)}
+              </>
+            )}
+            {matches.length === 0 && (
+              <div style={{ padding: "8px 10px", fontSize: 11.5, color: "var(--text-dim)" }}>No match</div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

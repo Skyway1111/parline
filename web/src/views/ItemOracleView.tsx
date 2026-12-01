@@ -3,20 +3,30 @@ import { api, MetaPayload } from "../api";
 import { ChampIcon, InfoTip, ItemIcon, labelRole } from "../ui";
 
 const ROLE_CANDIDATES: Record<string, string[]> = {
-  top: ["Death's Dance", "Sterak's Gage", "Black Cleaver", "Sundered Sky", "Spear of Shojin", "Maw of Malmortius", "Randuin's Omen"],
-  jungle: ["Locket of the Iron Solari", "Staff of Flowing Water", "Moonstone Renewer", "Ardent Censer", "Black Cleaver", "Sterak's Gage", "Death's Dance"],
-  mid: ["Cryptbloom", "Void Staff", "Rabadon's Deathcap", "Shadowflame", "Morellonomicon", "Liandry's Torment"],
-  bottom: ["Lord Dominik's Regards", "Mortal Reminder", "Infinity Edge", "Rapid Firecannon", "Phantom Dancer", "Bloodthirster"],
-  support: ["Locket of the Iron Solari", "Abyssal Mask", "Redemption", "Ardent Censer", "Moonstone Renewer", "Frozen Heart", "Randuin's Omen"],
+  top: ["Death's Dance", "Sterak's Gage", "Black Cleaver", "Sundered Sky", "Spear of Shojin", "Maw of Malmortius", "Randuin's Omen", "Thornmail", "Sunfire Aegis", "Trinity Force", "Eclipse"],
+  jungle: ["Locket of the Iron Solari", "Staff of Flowing Water", "Moonstone Renewer", "Ardent Censer", "Redemption", "Black Cleaver", "Sterak's Gage", "Death's Dance", "Sundered Sky", "Sunfire Aegis"],
+  mid: ["Cryptbloom", "Void Staff", "Rabadon's Deathcap", "Shadowflame", "Morellonomicon", "Liandry's Torment", "Blackfire Torch", "Zhonya's Hourglass", "Horizon Focus"],
+  bottom: ["Lord Dominik's Regards", "Mortal Reminder", "Infinity Edge", "Rapid Firecannon", "Phantom Dancer", "Bloodthirster", "Kraken Slayer", "Runaan's Hurricane", "Essence Reaver"],
+  support: ["Locket of the Iron Solari", "Abyssal Mask", "Redemption", "Ardent Censer", "Moonstone Renewer", "Staff of Flowing Water", "Frozen Heart", "Randuin's Omen", "Knight's Vow", "Thornmail"],
 };
+
+const ALL_COMMON_ITEMS = Array.from(new Set(Object.values(ROLE_CANDIDATES).flat())).sort();
+
+interface MemberState {
+  champion: string;
+  level: number;
+  role: string;
+  items: string[];
+  boots: string;
+}
 
 interface OraclePreset {
   id: string;
   label: string;
   subjectIndex: number;
   candidates: string[];
-  allies: Array<{ champion: string; level: number; role: string; items: string[]; boots: string }>;
-  enemies: Array<{ champion: string; level: number; role: string; items: string[]; boots: string }>;
+  allies: MemberState[];
+  enemies: MemberState[];
 }
 
 const ORACLE_PRESETS: OraclePreset[] = [
@@ -120,7 +130,7 @@ function buildDraftPreset(blue: string[], red: string[]): OraclePreset {
       boots: ROLE_STARTERS[idx].boots,
     }));
   const allies = mk(blue);
-  const sub = allies[3]; // default to Bot Carry 2nd item
+  const sub = allies[3];
   return {
     id: "draft_lab_current",
     label: `Current Draft (${blue[0]}/${blue[1]} vs ${red[0]}/${red[1]})`,
@@ -131,6 +141,15 @@ function buildDraftPreset(blue: string[], red: string[]): OraclePreset {
   };
 }
 
+function clonePreset(p: OraclePreset): OraclePreset {
+  return {
+    ...p,
+    candidates: [...p.candidates],
+    allies: p.allies.map((m) => ({ ...m, items: [...m.items] })),
+    enemies: p.enemies.map((m) => ({ ...m, items: [...m.items] })),
+  };
+}
+
 export function ItemOracleView({
   meta,
   customDraft,
@@ -138,17 +157,18 @@ export function ItemOracleView({
   meta: MetaPayload;
   customDraft?: { blue: string[]; red: string[] } | null;
 }) {
-  const initialPreset = customDraft ? buildDraftPreset(customDraft.blue, customDraft.red) : ORACLE_PRESETS[0];
+  const initialPreset = clonePreset(customDraft ? buildDraftPreset(customDraft.blue, customDraft.red) : ORACLE_PRESETS[0]);
   const [preset, setPreset] = useState<OraclePreset>(initialPreset);
   const [subjectIdx, setSubjectIdx] = useState<number>(initialPreset.subjectIndex);
   const [candidates, setCandidates] = useState<string[]>(initialPreset.candidates);
   const [ranked, setRanked] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [addingTarget, setAddingTarget] = useState<{ side: "allies" | "enemies"; idx: number } | null>(null);
 
   useEffect(() => {
     if (!customDraft) return;
-    const p = buildDraftPreset(customDraft.blue, customDraft.red);
+    const p = clonePreset(buildDraftPreset(customDraft.blue, customDraft.red));
     setPreset(p);
     setSubjectIdx(p.subjectIndex);
     setCandidates(p.candidates);
@@ -160,6 +180,12 @@ export function ItemOracleView({
     setErr(null);
     const owned = new Set(p.allies[sIdx]?.items ?? []);
     const cleanCands = cands.filter((c) => !owned.has(c));
+    if (cleanCands.length < 2) {
+      setRanked([]);
+      setErr("Add at least 2 candidate items not already equipped by the active champion.");
+      setBusy(false);
+      return;
+    }
     try {
       const res = await api.itemOracle({
         allies: p.allies,
@@ -182,26 +208,161 @@ export function ItemOracleView({
   }, [preset, subjectIdx, candidates]);
 
   const selectPreset = (p: OraclePreset) => {
-    const owned = new Set(p.allies[p.subjectIndex]?.items ?? []);
-    setPreset(p);
-    setSubjectIdx(p.subjectIndex);
-    setCandidates(p.candidates.filter((c) => !owned.has(c)));
+    const cp = clonePreset(p);
+    const owned = new Set(cp.allies[cp.subjectIndex]?.items ?? []);
+    setPreset(cp);
+    setSubjectIdx(cp.subjectIndex);
+    setCandidates(cp.candidates.filter((c) => !owned.has(c)));
+    setAddingTarget(null);
   };
 
   const selectSubject = (idx: number) => {
     const member = preset.allies[idx];
-    const nextCands =
-      idx === preset.subjectIndex
-        ? preset.candidates
-        : (ROLE_CANDIDATES[member.role] ?? preset.candidates).filter((c) => !member.items.includes(c));
+    const nextCands = (ROLE_CANDIDATES[member.role] ?? ALL_COMMON_ITEMS)
+      .filter((c) => !member.items.includes(c))
+      .slice(0, 6);
     setSubjectIdx(idx);
-    setCandidates(nextCands.slice(0, 6));
+    setCandidates(nextCands);
+  };
+
+  const adjustLevel = (side: "allies" | "enemies", idx: number, delta: number) => {
+    setPreset((prev) => {
+      const list = prev[side].map((m, i) =>
+        i === idx ? { ...m, level: Math.max(6, Math.min(18, m.level + delta)) } : m
+      );
+      return { ...prev, [side]: list };
+    });
+  };
+
+  const removeItem = (side: "allies" | "enemies", idx: number, item: string) => {
+    setPreset((prev) => {
+      const list = prev[side].map((m, i) =>
+        i === idx ? { ...m, items: m.items.filter((x) => x !== item) } : m
+      );
+      return { ...prev, [side]: list };
+    });
+  };
+
+  const addItem = (side: "allies" | "enemies", idx: number, item: string) => {
+    if (!item) return;
+    setPreset((prev) => {
+      const list = prev[side].map((m, i) =>
+        i === idx && !m.items.includes(item) && m.items.length < 4
+          ? { ...m, items: [...m.items, item] }
+          : m
+      );
+      return { ...prev, [side]: list };
+    });
+    if (side === "allies" && idx === subjectIdx) {
+      setCandidates((prev) => prev.filter((c) => c !== item));
+    }
+    setAddingTarget(null);
   };
 
   const subject = preset.allies[subjectIdx];
   const maxVal = Math.max(100, ...ranked.map((r) => Math.max(0, r.value_per_2500g)));
   const bestItem = ranked[0];
   const worstItem = ranked[ranked.length - 1];
+  const addableCandidates = ALL_COMMON_ITEMS.filter(
+    (it) => !candidates.includes(it) && !subject.items.includes(it)
+  );
+
+  const renderRosterRow = (m: MemberState, idx: number, side: "allies" | "enemies") => {
+    const isActive = side === "allies" && idx === subjectIdx;
+    const isAdding = addingTarget?.side === side && addingTarget?.idx === idx;
+    return (
+      <div
+        key={`${side}-${idx}-${m.champion}`}
+        onClick={() => side === "allies" && selectSubject(idx)}
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 8,
+          padding: "6px 10px",
+          borderRadius: 7,
+          cursor: side === "allies" ? "pointer" : "default",
+          background: isActive ? "var(--teal-soft)" : "var(--bg-elev)",
+          border: isActive ? "1px solid rgba(45,212,191,0.45)" : "1px solid var(--border)",
+          fontSize: 12,
+          flexWrap: "wrap",
+        }}
+      >
+        <span className="entity-inline">
+          <ChampIcon
+            name={m.champion}
+            size={24}
+            borderColor={isActive ? "var(--teal)" : side === "allies" ? "rgba(56,189,248,0.45)" : "rgba(251,113,133,0.45)"}
+          />
+          <strong className={isActive ? "pos" : ""}>{m.champion}</strong>
+          <span
+            className="mono"
+            style={{ display: "inline-flex", alignItems: "center", gap: 3, color: "var(--text-dim)", fontSize: 11 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="btn-ghost"
+              style={{ padding: "0px 5px", fontSize: 11, lineHeight: 1.3 }}
+              title="Decrease level"
+              onClick={() => adjustLevel(side, idx, -1)}
+            >
+              −
+            </button>
+            <span>Lv {m.level}</span>
+            <button
+              type="button"
+              className="btn-ghost"
+              style={{ padding: "0px 5px", fontSize: 11, lineHeight: 1.3 }}
+              title="Increase level"
+              onClick={() => adjustLevel(side, idx, 1)}
+            >
+              +
+            </button>
+          </span>
+        </span>
+        <span className="pair-inline" onClick={(e) => e.stopPropagation()}>
+          {m.items.map((it) => (
+            <span
+              key={it}
+              title={`Click to remove ${it}`}
+              style={{ cursor: "pointer" }}
+              onClick={() => removeItem(side, idx, it)}
+            >
+              <ItemIcon name={it} size={22} />
+            </span>
+          ))}
+          <ItemIcon name={m.boots} size={20} />
+          {isAdding ? (
+            <select
+              autoFocus
+              defaultValue=""
+              style={{ padding: "2px 6px", fontSize: 11, maxWidth: 140 }}
+              onBlur={() => setAddingTarget(null)}
+              onChange={(e) => addItem(side, idx, e.target.value)}
+            >
+              <option value="">+ Equip item…</option>
+              {ALL_COMMON_ITEMS.filter((it) => !m.items.includes(it)).map((it) => (
+                <option key={it} value={it}>{it}</option>
+              ))}
+            </select>
+          ) : (
+            m.items.length < 4 && (
+              <button
+                type="button"
+                className="btn-ghost"
+                style={{ padding: "1px 6px", fontSize: 10.5 }}
+                title="Equip an item on this champion"
+                onClick={() => setAddingTarget({ side, idx })}
+              >
+                +
+              </button>
+            )
+          )}
+        </span>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -209,7 +370,7 @@ export function ItemOracleView({
         <div>
           <h1 className="page-title">10-Champion Item Oracle</h1>
           <p className="page-desc">
-            Zero-shot combat-physics valuation pricing self DPS, ally buffs (Ardent/Staff), shred/amp (Cleaver/Abyssal), anti-heal, Cryptbloom nova, and DD/Sterak's/Randuin's survival.
+            Zero-shot combat-physics valuation pricing self DPS, ally buffs (Ardent/Staff), shred/amp (Cleaver/Abyssal), anti-heal, Cryptbloom nova, and survival passives. Click levels, items, or candidates to customize live.
           </p>
         </div>
       </div>
@@ -240,73 +401,63 @@ export function ItemOracleView({
         ))}
       </div>
 
-      {/* 10-Champ Context Strip */}
+      {/* 10-Champ Editable Context Strip */}
       <div className="grid-2">
         <div className="card">
           <div className="card-title">
-            <span style={{ color: "var(--blue)" }}>Allies (Click any player to evaluate)</span>
+            <span style={{ color: "var(--blue)" }}>Allies (Click player to evaluate · Click item to remove)</span>
             <span className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>Active: {subject.champion}</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
-            {preset.allies.map((a, idx) => (
-              <div
-                key={a.champion}
-                onClick={() => selectSubject(idx)}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "6px 10px",
-                  borderRadius: 7,
-                  cursor: "pointer",
-                  background: idx === subjectIdx ? "var(--teal-soft)" : "var(--bg-elev)",
-                  border: idx === subjectIdx ? "1px solid rgba(45,212,191,0.45)" : "1px solid var(--border)",
-                  fontSize: 12,
-                }}
-              >
-                <span className="entity-inline">
-                  <ChampIcon name={a.champion} size={24} borderColor={idx === subjectIdx ? "var(--teal)" : "rgba(56,189,248,0.45)"} />
-                  <strong className={idx === subjectIdx ? "pos" : ""}>{a.champion}</strong>
-                  <span className="mono" style={{ color: "var(--text-dim)", fontSize: 11 }}>Lv {a.level}</span>
-                </span>
-                <span className="pair-inline">
-                  {a.items.map((it) => <ItemIcon key={it} name={it} size={22} />)}
-                  <ItemIcon name={a.boots} size={20} />
-                </span>
-              </div>
-            ))}
+            {preset.allies.map((a, idx) => renderRosterRow(a, idx, "allies"))}
           </div>
         </div>
 
         <div className="card">
-          <div className="card-title" style={{ color: "var(--rose)" }}>Enemies</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
-            {preset.enemies.map((e) => (
-              <div
-                key={e.champion}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "6px 10px",
-                  borderRadius: 7,
-                  background: "var(--bg-elev)",
-                  border: "1px solid var(--border)",
-                  fontSize: 12,
-                }}
-              >
-                <span className="entity-inline">
-                  <ChampIcon name={e.champion} size={24} borderColor="rgba(251,113,133,0.45)" />
-                  <strong>{e.champion}</strong>
-                  <span className="mono" style={{ color: "var(--text-dim)", fontSize: 11 }}>Lv {e.level}</span>
-                </span>
-                <span className="pair-inline">
-                  {e.items.map((it) => <ItemIcon key={it} name={it} size={22} />)}
-                  <ItemIcon name={e.boots} size={20} />
-                </span>
-              </div>
-            ))}
+          <div className="card-title">
+            <span style={{ color: "var(--rose)" }}>Enemies (Adjust levels or items live)</span>
           </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
+            {preset.enemies.map((e, idx) => renderRosterRow(e, idx, "enemies"))}
+          </div>
+        </div>
+      </div>
+
+      {/* Editable Candidate Pool Bar */}
+      <div className="card" style={{ padding: "10px 14px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <span className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
+            CANDIDATE ITEMS COMPARED FOR {subject.champion.toUpperCase()} ({candidates.length})
+          </span>
+          <select
+            value=""
+            onChange={(e) => {
+              if (e.target.value && !candidates.includes(e.target.value)) {
+                setCandidates([...candidates, e.target.value]);
+              }
+            }}
+            style={{ padding: "3px 8px", fontSize: 11.5 }}
+          >
+            <option value="">+ Add candidate item…</option>
+            {addableCandidates.map((it) => (
+              <option key={it} value={it}>{it}</option>
+            ))}
+          </select>
+        </div>
+        <div className="chip-row" style={{ marginTop: 7 }}>
+          {candidates.map((it) => (
+            <button
+              key={it}
+              className="chip"
+              style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 8px 3px 5px", fontSize: 11.5 }}
+              title={`Click to remove ${it} from comparison`}
+              onClick={() => candidates.length > 2 && setCandidates(candidates.filter((c) => c !== it))}
+            >
+              <ItemIcon name={it} size={17} />
+              <span>{it}</span>
+              {candidates.length > 2 && <span style={{ color: "var(--text-dim)" }}>×</span>}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -323,7 +474,7 @@ export function ItemOracleView({
             </span>
             {bestItem && worstItem && (
               <span className="mono pos" style={{ fontSize: 11.5 }}>
-                #1 {bestItem.item} beats worst buy by +{(bestItem.delta_w_pp - worstItem.delta_w_pp).toFixed(2)}pp
+                #1 {bestItem.item} beats worst buy by +{(bestItem.delta_w_pp - worstItem.delta_w_pp).toFixed(1)}pp
               </span>
             )}
           </div>
@@ -357,7 +508,7 @@ export function ItemOracleView({
                       </td>
                       <td className="mono" style={{ color: "var(--text-muted)" }}>{r.gold}g</td>
                       <td className={`mono ${r.delta_w_pp >= 0 ? "pos" : "neg"}`} style={{ fontWeight: 700 }}>
-                        {r.delta_w_pp >= 0 ? "+" : ""}{r.delta_w_pp.toFixed(2)}pp
+                        {r.delta_w_pp >= 0 ? "+" : ""}{r.delta_w_pp.toFixed(1)}pp
                       </td>
                       <td className="mono">{Math.round(r.value_per_2500g)}</td>
                       <td>
@@ -368,7 +519,7 @@ export function ItemOracleView({
                         </div>
                       </td>
                       <td style={{ fontSize: 11.5, color: "var(--text-muted)", whiteSpace: "normal", maxWidth: 280 }}>
-                        {(r.notes || []).join(" · ") || "Raw combat stat upgrade"}
+                        {(r.notes || []).join(" · ") || "Combat stat upgrade"}
                       </td>
                     </tr>
                   );
@@ -376,10 +527,10 @@ export function ItemOracleView({
               </tbody>
             </table>
           </div>
-          <div style={{ display: "flex", gap: 16, fontSize: 11.5, color: "var(--text-muted)", marginTop: 10 }}>
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 11.5, color: "var(--text-muted)", marginTop: 10 }}>
             <span><span style={{ color: "var(--blue)" }}>■</span> Self DPS</span>
-            <span><span className="warn">■</span> Ally Buff &amp; Armor/MR Shred</span>
-            <span><span className="pos">■</span> Team EHP / Shields / Heals / Anti-Heal</span>
+            <span><span style={{ color: "var(--amber)" }}>■</span> Ally Buff &amp; Armor/MR Shred</span>
+            <span><span style={{ color: "var(--teal)" }}>■</span> Team EHP / Shields / Heals / Anti-Heal</span>
           </div>
         </div>
       )}

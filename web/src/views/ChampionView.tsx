@@ -9,6 +9,16 @@ function fmtSigned(v: number, suffix = ""): string {
   return `${r > 0 ? "+" : ""}${r.toLocaleString()}${suffix}`;
 }
 
+function fmtPP(v: number): string {
+  const clean = Math.abs(v) < 0.05 ? 0 : v;
+  return `${clean > 0 ? "+" : ""}${clean.toFixed(1)}pp`;
+}
+
+function fmtZ(v: number): string {
+  const clean = Math.abs(v) < 0.005 ? 0 : v;
+  return `${clean > 0 ? "+" : ""}${clean.toFixed(2)}`;
+}
+
 export function ChampionView({
   meta,
   initialChampion,
@@ -79,6 +89,16 @@ export function ChampionView({
             placeholder="Search 173 champions…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && filtered.length > 0) {
+                e.preventDefault();
+                setChamp(filtered[0]);
+                setRole(undefined);
+                setQuery("");
+              } else if (e.key === "Escape") {
+                setQuery("");
+              }
+            }}
             style={{ width: 220 }}
           />
           {filtered.length > 0 && (
@@ -176,13 +196,13 @@ export function ChampionView({
                 <div className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>
                   {atlas ? (
                     <>
-                      Pro WR: <strong className={atlas.pro_win_pct >= 50 ? "pos" : "neg"}>{atlas.pro_win_pct}%</strong> ({atlas.n_games.toLocaleString()}g)
+                      Pro WR: <strong className={atlas.pro_win_pct >= 50 ? "pos" : "neg"}>{atlas.pro_win_pct}%</strong> ({atlas.n_games.toLocaleString()} games)
                       {" · "}
                     </>
                   ) : null}
                   {dossier.meta && (
                     <>
-                      Last 60d: {dossier.meta.n60} · Peak Presence: {dossier.meta.peak_presence_pct}% · Abandonment:{" "}
+                      Last 60d: {Math.round(dossier.meta.n60)} games · Peak Presence: {dossier.meta.peak_presence_pct}% · Abandonment:{" "}
                       <strong className={dossier.meta.abandonment_index > 1.65 ? "warn" : "pos"}>{dossier.meta.abandonment_index}</strong>
                       <InfoTip text="Abandonment > 1.65 flags picks pros stopped playing after a nerf or meta shift, even if their historical win rate still looks good." />
                     </>
@@ -194,12 +214,9 @@ export function ChampionView({
             {/* Instant Plain-English Champion Summary Strip */}
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               {(() => {
-                const p15 = curve.find((c) => c.minute === 15)?.par_gold ?? 0;
                 const p25 = curve.find((c) => c.minute === 25)?.par_gold ?? 0;
-                const p35 = curve.find((c) => c.minute === 35)?.par_gold ?? p25;
-                const fallbackArch =
-                  p35 <= -150 ? "Late Scaler" : p25 <= -150 ? "Mid-Game Spike" : p15 >= 120 ? "Early Tempo" : "Balanced Curve";
-                const curveLabel = atlas?.curve_shape && atlas.curve_shape !== "Small Sample" ? atlas.curve_shape : fallbackArch;
+                const curveLabel =
+                  atlas?.curve_shape && atlas.curve_shape !== "Small Sample" ? atlas.curve_shape : "Low Sample";
                 const bestM = dossier.best_matchups?.[0];
                 const worstM = dossier.worst_matchups?.[0];
                 return (
@@ -209,7 +226,7 @@ export function ChampionView({
                         Win Curve
                         <InfoTip text="Shape of this champion's real pro win rate from ≤26m to 36m+ (e.g., U-Shaped means an early spike, a mid-game dip, then a late-game surge)." />
                       </div>
-                      <div className={`mini-kpi-val ${shapeColor(curveLabel) || "pos"}`} style={{ fontSize: 14 }}>
+                      <div className={`mini-kpi-val ${curveLabel === "Low Sample" ? "" : shapeColor(curveLabel) || "pos"}`} style={{ fontSize: 14, color: curveLabel === "Low Sample" ? "var(--text-muted)" : undefined }}>
                         {curveLabel}
                       </div>
                     </div>
@@ -224,7 +241,7 @@ export function ChampionView({
                         <div className="mini-kpi-lbl">Best Into</div>
                         <div style={{ marginTop: 3 }}>
                           <ChampChip name={bestM.opponent} size={18} />{" "}
-                          <span className="mono pos" style={{ fontSize: 11.5 }}>+{bestM.delta_win_pp}pp</span>
+                          <span className="mono pos" style={{ fontSize: 11.5 }}>{fmtPP(bestM.delta_win_pp)}</span>
                         </div>
                       </div>
                     )}
@@ -233,7 +250,7 @@ export function ChampionView({
                         <div className="mini-kpi-lbl">Avoid Into</div>
                         <div style={{ marginTop: 3 }}>
                           <ChampChip name={worstM.opponent} size={18} />{" "}
-                          <span className="mono neg" style={{ fontSize: 11.5 }}>{worstM.delta_win_pp}pp</span>
+                          <span className="mono neg" style={{ fontSize: 11.5 }}>{fmtPP(worstM.delta_win_pp)}</span>
                         </div>
                       </div>
                     )}
@@ -342,8 +359,8 @@ export function ChampionView({
             <div className="card">
               <div className="card-title">
                 <span>
-                  Standalone Gold-Par Curve (10m → 40m)
-                  <InfoTip text="Amber = gold lead needed to stay 50/50 (negative means this champion can trail in gold and still win half of games). Teal = expected gold diff vs an average opponent." />
+                  Standalone Gold-Par Curve (10m → {curve[curve.length - 1]?.minute ?? 35}m)
+                  <InfoTip text="Amber = gold lead needed to stay 50/50 (negative means this champion can trail in gold and still win half of games). Teal = expected gold diff through 25m vs an average opponent." />
                 </span>
               </div>
               <div className="card-sub" style={{ marginBottom: 6 }}>
@@ -595,8 +612,8 @@ export function ChampionView({
                             }}
                           />
                         </div>
-                        <span className={`mono ${v >= 0 ? "pos" : "neg"}`} style={{ fontSize: 11.5, textAlign: "right" }}>
-                          {v >= 0 ? "+" : ""}{v.toFixed(2)}
+                        <span className={`mono ${Math.abs(v) < 0.005 ? "" : v > 0 ? "pos" : "neg"}`} style={{ fontSize: 11.5, textAlign: "right", color: Math.abs(v) < 0.005 ? "var(--text-muted)" : undefined }}>
+                          {fmtZ(v)}
                         </span>
                       </div>
                     );
@@ -614,33 +631,45 @@ export function ChampionView({
               <div className="grid-2" style={{ gap: 12 }}>
                 <div>
                   <div className="mono pos" style={{ fontSize: 11, marginBottom: 6 }}>FAVORABLE COUNTERS</div>
-                  <table className="compact-table">
-                    <tbody>
-                      {dossier.best_matchups.map((m: any) => (
-                        <tr key={m.opponent} className="clickable" onClick={() => setChamp(m.opponent)}>
-                          <td style={{ fontWeight: 600 }}><ChampChip name={m.opponent} size={19} /></td>
-                          <td className="mono pos">+{m.delta_win_pp}pp</td>
-                          <td className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{m.delta_gd15 >= 0 ? "+" : ""}{Math.round(m.delta_gd15)}g</td>
-                          <td className="mono" style={{ color: "var(--text-dim)", fontSize: 10.5 }}>n={m.n_games}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  {dossier.best_matchups?.length > 0 ? (
+                    <table className="compact-table">
+                      <tbody>
+                        {dossier.best_matchups.map((m: any) => (
+                          <tr key={m.opponent} className="clickable" onClick={() => setChamp(m.opponent)} style={{ opacity: m.model_only ? 0.72 : 1 }}>
+                            <td style={{ fontWeight: 600 }}><ChampChip name={m.opponent} size={19} /></td>
+                            <td className="mono pos">{fmtPP(m.delta_win_pp)}</td>
+                            <td className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{fmtSigned(m.delta_gd15, "g")}</td>
+                            <td className="mono" style={{ color: m.n_games > 0 && m.n_games < 30 ? "var(--amber)" : "var(--text-dim)", fontSize: 10.5 }}>
+                              {m.model_only ? <span className="model-tag" title="Model physics prior (<5 pro games)">Model</span> : `n=${m.n_games}`}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div className="loading" style={{ padding: "8px 0" }}>No favorable matchups cached.</div>
+                  )}
                 </div>
                 <div>
                   <div className="mono neg" style={{ fontSize: 11, marginBottom: 6 }}>HARD COUNTERS</div>
-                  <table className="compact-table">
-                    <tbody>
-                      {dossier.worst_matchups.map((m: any) => (
-                        <tr key={m.opponent} className="clickable" onClick={() => setChamp(m.opponent)}>
-                          <td style={{ fontWeight: 600 }}><ChampChip name={m.opponent} size={19} /></td>
-                          <td className="mono neg">{m.delta_win_pp}pp</td>
-                          <td className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{Math.round(m.delta_gd15)}g</td>
-                          <td className="mono" style={{ color: "var(--text-dim)", fontSize: 10.5 }}>n={m.n_games}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  {dossier.worst_matchups?.length > 0 ? (
+                    <table className="compact-table">
+                      <tbody>
+                        {dossier.worst_matchups.map((m: any) => (
+                          <tr key={m.opponent} className="clickable" onClick={() => setChamp(m.opponent)} style={{ opacity: m.model_only ? 0.72 : 1 }}>
+                            <td style={{ fontWeight: 600 }}><ChampChip name={m.opponent} size={19} /></td>
+                            <td className="mono neg">{fmtPP(m.delta_win_pp)}</td>
+                            <td className="mono" style={{ color: "var(--text-muted)", fontSize: 11 }}>{fmtSigned(m.delta_gd15, "g")}</td>
+                            <td className="mono" style={{ color: m.n_games > 0 && m.n_games < 30 ? "var(--amber)" : "var(--text-dim)", fontSize: 10.5 }}>
+                              {m.model_only ? <span className="model-tag" title="Model physics prior (<5 pro games)">Model</span> : `n=${m.n_games}`}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div className="loading" style={{ padding: "8px 0" }}>No hard counters cached.</div>
+                  )}
                 </div>
               </div>
             </div>
@@ -651,20 +680,24 @@ export function ChampionView({
               <div className="grid-2" style={{ gap: 12 }}>
                 <div>
                   <div className="mono pos" style={{ fontSize: 11, marginBottom: 6 }}>BEST ALLY SYNERGIES</div>
-                  <table className="compact-table">
-                    <tbody>
-                      {dossier.best_duos.map((d: any) => (
-                        <tr key={`b-${d.group}-${d.partner}`} className="clickable" onClick={() => setChamp(d.partner)}>
-                          <td style={{ fontWeight: 600 }}>
-                            <ChampChip name={d.partner} size={19} />
-                            <span className="unit-sub">{labelUnit(d.group)}</span>
-                          </td>
-                          <td className="mono pos">+{d.delta_win_pp}pp</td>
-                          <td className="mono" style={{ color: "var(--text-dim)", fontSize: 10.5 }}>n={d.n_games}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  {dossier.best_duos?.length > 0 ? (
+                    <table className="compact-table">
+                      <tbody>
+                        {dossier.best_duos.map((d: any) => (
+                          <tr key={`b-${d.group}-${d.partner}`} className="clickable" onClick={() => setChamp(d.partner)}>
+                            <td style={{ fontWeight: 600 }}>
+                              <ChampChip name={d.partner} size={19} />
+                              <span className="unit-sub">{labelUnit(d.group)}</span>
+                            </td>
+                            <td className="mono pos">{fmtPP(d.delta_win_pp)}</td>
+                            <td className="mono" style={{ color: "var(--text-dim)", fontSize: 10.5 }}>n={d.n_games}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <div className="loading" style={{ padding: "8px 0" }}>No positive pro duo outliers (n ≥ 8).</div>
+                  )}
                 </div>
                 <div>
                   <div className="mono neg" style={{ fontSize: 11, marginBottom: 6 }}>AVOID PAIRING WITH</div>
@@ -677,7 +710,7 @@ export function ChampionView({
                               <ChampChip name={d.partner} size={19} />
                               <span className="unit-sub">{labelUnit(d.group)}</span>
                             </td>
-                            <td className="mono neg">{d.delta_win_pp}pp</td>
+                            <td className="mono neg">{fmtPP(d.delta_win_pp)}</td>
                             <td className="mono" style={{ color: "var(--text-dim)", fontSize: 10.5 }}>n={d.n_games}</td>
                           </tr>
                         ))}

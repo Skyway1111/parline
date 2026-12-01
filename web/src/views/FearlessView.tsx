@@ -3,6 +3,7 @@ import { api, MetaPayload } from "../api";
 import {
   ChampChip,
   ChampIcon,
+  ChampionPicker,
   InfoTip,
   ItemChip,
   formatThreatRole,
@@ -29,7 +30,7 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
   const [gameNo, setGameNo] = useState(4);
   const [side, setSide] = useState<"blue" | "red">("blue");
   const [targetRole, setTargetRole] = useState<string>("jng");
-  const [chokeRole, setChokeRole] = useState<string>("bot");
+  const [chokeRole, setChokeRole] = useState<string>("none");
   const [bluePartial, setBluePartial] = useState<Record<string, string>>({
     top: "Rumble",
     mid: "Smolder",
@@ -50,32 +51,52 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
   const [banRecs, setBanRecs] = useState<any[]>([]);
   const [attrition, setAttrition] = useState<any>(null);
   const [bo5Sim, setBo5Sim] = useState<any>(null);
+  const [teamAName, setTeamAName] = useState("Gen.G");
+  const [teamBName, setTeamBName] = useState("BLG");
+  const [eloEdge, setEloEdge] = useState(0.0);
   const [busy, setBusy] = useState(false);
   const [solvingBo5, setSolvingBo5] = useState(false);
 
-  const runCopilot = async () => {
+  const runCopilot = async (overrides?: {
+    gameNo?: number;
+    side?: "blue" | "red";
+    targetRole?: string;
+    chokeRole?: string;
+    bluePartial?: Record<string, string>;
+    redPartial?: Record<string, string>;
+    locked?: string[];
+    bans?: string[];
+  }) => {
+    const g = overrides?.gameNo ?? gameNo;
+    const s = overrides?.side ?? side;
+    const tr = overrides?.targetRole ?? targetRole;
+    const cr = overrides?.chokeRole ?? chokeRole;
+    const bp = overrides?.bluePartial ?? bluePartial;
+    const rp = overrides?.redPartial ?? redPartial;
+    const lk = overrides?.locked ?? locked;
+    const bn = overrides?.bans ?? bans;
     setBusy(true);
     try {
       const [pRes, bRes] = await Promise.all([
         api.copilotPick({
-          side,
-          target_role: targetRole,
-          blue_partial: bluePartial,
-          red_partial: redPartial,
-          bans,
-          fearless_locked: locked,
-          fearless_game_no: gameNo,
-          choke_role: chokeRole === "none" ? null : chokeRole,
+          side: s,
+          target_role: tr,
+          blue_partial: bp,
+          red_partial: rp,
+          bans: bn,
+          fearless_locked: lk,
+          fearless_game_no: g,
+          choke_role: cr === "none" ? null : cr,
           top_k: 6,
           use_item_oracle: true,
         }),
         api.copilotBans({
-          banning_side: side,
-          blue_partial: bluePartial,
-          red_partial: redPartial,
-          bans,
-          fearless_locked: locked,
-          choke_role: chokeRole === "none" ? null : chokeRole,
+          banning_side: s,
+          blue_partial: bp,
+          red_partial: rp,
+          bans: bn,
+          fearless_locked: lk,
+          choke_role: cr === "none" ? null : cr,
           top_k: 5,
         }),
       ]);
@@ -97,9 +118,9 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
     setSolvingBo5(true);
     try {
       const res = await api.fearlessSolve({
-        team_a_name: "Team A",
-        team_b_name: "Team B",
-        team_a_elo_logit: 0.0,
+        team_a_name: teamAName || "Team A",
+        team_b_name: teamBName || "Team B",
+        team_a_elo_logit: eloEdge,
         n_rollouts: 24,
       });
       setBo5Sim(res);
@@ -109,26 +130,62 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
   };
 
   const loadIvernG4 = () => {
-    setGameNo(4);
-    setSide("blue");
-    setTargetRole("jng");
-    setChokeRole("none");
-    setBluePartial({ top: "Rumble", mid: "Smolder", bot: "Jinx", sup: "Leona" });
-    setRedPartial({ top: "Camille", jng: "Lee Sin", mid: "Ryze", bot: "Ashe", sup: "Thresh" });
-    setLocked(G4_LOCKED_PRESET);
-    setBans(G4_BANS_PRESET);
+    const next = {
+      gameNo: 4,
+      side: "blue" as const,
+      targetRole: "jng",
+      chokeRole: "none",
+      bluePartial: { top: "Rumble", mid: "Smolder", bot: "Jinx", sup: "Leona" },
+      redPartial: { top: "Camille", jng: "Lee Sin", mid: "Ryze", bot: "Ashe", sup: "Thresh" },
+      locked: G4_LOCKED_PRESET,
+      bans: G4_BANS_PRESET,
+    };
+    setGameNo(next.gameNo);
+    setSide(next.side);
+    setTargetRole(next.targetRole);
+    setChokeRole(next.chokeRole);
+    setBluePartial(next.bluePartial);
+    setRedPartial(next.redPartial);
+    setLocked(next.locked);
+    setBans(next.bans);
+    runCopilot(next);
   };
 
   const loadGame2Choke = () => {
-    setGameNo(2);
-    setSide("blue");
-    setTargetRole("bot");
-    setChokeRole("bot");
-    setBluePartial({ top: "K'Sante", mid: "Taliyah" });
-    setRedPartial({ jng: "Vi", sup: "Rell" });
-    setLocked(G4_LOCKED_PRESET.slice(0, 10));
-    setBans(["Varus", "Kalista", "Corki", "Rumble", "Sylas", "Aurora"]);
+    const next = {
+      gameNo: 2,
+      side: "blue" as const,
+      targetRole: "bot",
+      chokeRole: "bot",
+      bluePartial: { top: "K'Sante", mid: "Taliyah" },
+      redPartial: { jng: "Vi", sup: "Rell" },
+      locked: G4_LOCKED_PRESET.slice(0, 10),
+      bans: ["Varus", "Kalista", "Corki", "Rumble", "Sylas", "Aurora"],
+    };
+    setGameNo(next.gameNo);
+    setSide(next.side);
+    setTargetRole(next.targetRole);
+    setChokeRole(next.chokeRole);
+    setBluePartial(next.bluePartial);
+    setRedPartial(next.redPartial);
+    setLocked(next.locked);
+    setBans(next.bans);
+    runCopilot(next);
   };
+
+  const unavailableMap = (excludeChamp?: string): Record<string, string> => {
+    const m: Record<string, string> = {};
+    locked.forEach((c) => { m[c] = "Locked"; });
+    bans.forEach((c) => { m[c] = "Banned"; });
+    Object.values(bluePartial).forEach((c) => { if (c) m[c] = "Blue"; });
+    Object.values(redPartial).forEach((c) => { if (c) m[c] = "Red"; });
+    if (excludeChamp) delete m[excludeChamp];
+    return m;
+  };
+
+  const expectedLocks = (gameNo - 1) * 10;
+  const lockMismatch = (gameNo === 1 && locked.length > 0) || (gameNo > 1 && locked.length > expectedLocks + 10);
+  const showDenialCol = chokeRole !== "none" && gameNo < 5;
 
   return (
     <>
@@ -136,13 +193,13 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
         <div>
           <h1 className="page-title">Fearless Bo5 War Room</h1>
           <p className="page-desc">
-            2-ply adversarial minimax Co-Pilot with automatic Game 3–5 Deep-Bag pocket expansion, cross-game pool denial, and Bo5 Role-Choke DP.
+            2-ply adversarial minimax Co-Pilot with automatic Game 3–5 Deep-Bag pocket expansion, visible bans &amp; locks, and Bo5 Role-Choke simulation.
           </p>
         </div>
         <div className="chip-row">
-          <button className="chip" onClick={loadIvernG4}>Preset: Mock G4 vs Lee Sin (30 Locked)</button>
+          <button className="chip" onClick={loadIvernG4}>Preset: Mock G4 vs Lee Sin</button>
           <button className="chip" onClick={loadGame2Choke}>Preset: G2 Bot-Choke Pinch</button>
-          <button className="btn" onClick={runCopilot} disabled={busy}>
+          <button className="btn" onClick={() => runCopilot()} disabled={busy}>
             {busy ? "Solving…" : "Run Co-Pilot"}
           </button>
         </div>
@@ -179,38 +236,125 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
               </select>
             </label>
           </div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <span className="badge badge-violet">{locked.length} Fearless Locked</span>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <span className="badge badge-violet">{locked.length} Locked</span>
+            <span className="badge badge-rose">{bans.length} Banned</span>
             <span className={`badge ${deepBag ? "badge-teal" : "badge-blue"}`}>
               {deepBag ? "Deep-Bag Pocket Pool Active" : "Primary Meta Pool"}
-              <InfoTip text="In Fearless Games 3–5 (20+ locked champions), the solver automatically widens beyond top blind-picks to surface niche counters like Ivern, Karthus, or Zac." />
+              <InfoTip text="In Fearless Games 3–5 (or 20+ locked champions), the solver widens beyond top blind-picks to surface niche counters like Ivern, Karthus, or Zac." />
             </span>
           </div>
         </div>
 
-        {/* Locked Fearless Champions Visual Strip */}
-        {locked.length > 0 && (
-          <div style={{ marginTop: 10, padding: "8px 10px", background: "var(--bg-elev)", borderRadius: 8, border: "1px solid var(--border)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-              <span className="mono violet" style={{ fontSize: 10.5 }}>PERMANENTLY LOCKED OUT FROM EARLIER GAMES ({locked.length})</span>
-              <button className="btn-ghost" style={{ padding: "2px 8px", fontSize: 10.5 }} onClick={() => setLocked([])}>Clear Locks</button>
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-              {locked.map((ch) => (
-                <span
-                  key={ch}
-                  title={`Click to unlock ${ch}`}
-                  style={{ cursor: "pointer", opacity: 0.78 }}
-                  onClick={() => setLocked(locked.filter((x) => x !== ch))}
-                >
-                  <ChampIcon name={ch} size={22} borderColor="rgba(167, 139, 250, 0.45)" />
-                </span>
-              ))}
-            </div>
+        {lockMismatch && (
+          <div
+            style={{
+              marginTop: 10,
+              padding: "7px 10px",
+              borderRadius: 7,
+              background: "var(--amber-soft)",
+              border: "1px solid rgba(251, 191, 36, 0.35)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+              fontSize: 12,
+              flexWrap: "wrap",
+            }}
+          >
+            <span className="warn">
+              Game {gameNo} normally starts with {expectedLocks} locked champions ({locked.length} currently locked).
+            </span>
+            <button
+              className="btn-ghost"
+              style={{ padding: "3px 9px", fontSize: 11 }}
+              onClick={() => setLocked(expectedLocks === 0 ? [] : locked.slice(0, expectedLocks))}
+            >
+              Trim to {expectedLocks} Locks
+            </button>
           </div>
         )}
 
-        {/* Partial Draft Board */}
+        {/* Visible Fearless Locks + Active Bans Side-by-Side */}
+        <div className="grid-2" style={{ gap: 10, marginTop: 10 }}>
+          <div style={{ padding: "8px 10px", background: "var(--bg-elev)", borderRadius: 8, border: "1px solid var(--border)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
+              <span className="mono violet" style={{ fontSize: 10.5 }}>FEARLESS LOCKED ({locked.length})</span>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <div style={{ width: 132 }}>
+                  <ChampionPicker
+                    value=""
+                    placeholder="+ Add lock…"
+                    champions={meta.champions}
+                    disabledMap={unavailableMap()}
+                    onChange={(ch) => ch && setLocked([...locked, ch])}
+                  />
+                </div>
+                {locked.length > 0 && (
+                  <button className="btn-ghost" style={{ padding: "3px 7px", fontSize: 10.5 }} onClick={() => setLocked([])}>
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+            {locked.length > 0 ? (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {locked.map((ch) => (
+                  <span
+                    key={ch}
+                    title={`Click to unlock ${ch}`}
+                    style={{ cursor: "pointer", opacity: 0.82 }}
+                    onClick={() => setLocked(locked.filter((x) => x !== ch))}
+                  >
+                    <ChampIcon name={ch} size={22} borderColor="rgba(167, 139, 250, 0.5)" />
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div style={{ fontSize: 11.5, color: "var(--text-dim)" }}>No champions locked from earlier games.</div>
+            )}
+          </div>
+
+          <div style={{ padding: "8px 10px", background: "var(--bg-elev)", borderRadius: 8, border: "1px solid var(--border)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
+              <span className="mono neg" style={{ fontSize: 10.5 }}>ACTIVE GAME BANS ({bans.length})</span>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <div style={{ width: 132 }}>
+                  <ChampionPicker
+                    value=""
+                    placeholder="+ Add ban…"
+                    champions={meta.champions}
+                    disabledMap={unavailableMap()}
+                    onChange={(ch) => ch && setBans([...bans, ch])}
+                  />
+                </div>
+                {bans.length > 0 && (
+                  <button className="btn-ghost" style={{ padding: "3px 7px", fontSize: 10.5 }} onClick={() => setBans([])}>
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+            {bans.length > 0 ? (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                {bans.map((ch) => (
+                  <span
+                    key={ch}
+                    title={`Click to unban ${ch}`}
+                    style={{ cursor: "pointer", opacity: 0.86 }}
+                    onClick={() => setBans(bans.filter((x) => x !== ch))}
+                  >
+                    <ChampIcon name={ch} size={22} borderColor="rgba(251, 113, 133, 0.65)" />
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <div style={{ fontSize: 11.5, color: "var(--text-dim)" }}>No active bans in this game.</div>
+            )}
+          </div>
+        </div>
+
+        {/* Partial Draft Board with Searchable ChampionPickers */}
         <div className="draft-board" style={{ marginTop: 14 }}>
           <div className="side-col">
             <div className="side-head" style={{ color: "var(--blue)" }}>Blue Board</div>
@@ -222,18 +366,20 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                 ) : (
                   <span className="icon-fallback" style={{ width: 26, height: 26, borderRadius: 6, fontSize: 10 }}>?</span>
                 )}
-                <select
+                <ChampionPicker
                   value={bluePartial[r] ?? ""}
-                  onChange={(e) => {
+                  placeholder={`— Open (${labelRole(r)}) —`}
+                  champions={meta.champions}
+                  rolePool={meta.deep_role_pools?.[r] ?? meta.role_pools?.[r]}
+                  disabledMap={unavailableMap(bluePartial[r])}
+                  allowClear
+                  onChange={(val) => {
                     const next = { ...bluePartial };
-                    if (e.target.value) next[r] = e.target.value;
+                    if (val) next[r] = val;
                     else delete next[r];
                     setBluePartial(next);
                   }}
-                >
-                  <option value="">— Open ({labelRole(r)}) —</option>
-                  {meta.champions.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                />
               </div>
             ))}
           </div>
@@ -248,18 +394,20 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                 ) : (
                   <span className="icon-fallback" style={{ width: 26, height: 26, borderRadius: 6, fontSize: 10 }}>?</span>
                 )}
-                <select
+                <ChampionPicker
                   value={redPartial[r] ?? ""}
-                  onChange={(e) => {
+                  placeholder={`— Open (${labelRole(r)}) —`}
+                  champions={meta.champions}
+                  rolePool={meta.deep_role_pools?.[r] ?? meta.role_pools?.[r]}
+                  disabledMap={unavailableMap(redPartial[r])}
+                  allowClear
+                  onChange={(val) => {
                     const next = { ...redPartial };
-                    if (e.target.value) next[r] = e.target.value;
+                    if (val) next[r] = val;
                     else delete next[r];
                     setRedPartial(next);
                   }}
-                >
-                  <option value="">— Open ({labelRole(r)}) —</option>
-                  {meta.champions.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                />
               </div>
             ))}
           </div>
@@ -273,6 +421,11 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
             <span>Recommended {side === "blue" ? "Blue" : "Red"} {labelRole(targetRole)} Picks</span>
             <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>Click a row to lock into board</span>
           </div>
+          {showDenialCol && chokeRole !== targetRole && (
+            <div className="card-sub" style={{ marginBottom: 8 }}>
+              Choke Strategy is set to <strong>{labelRole(chokeRole)}</strong> — Pool Denial bonus applies when Pick Role matches {labelRole(chokeRole)} (currently +0.0pp for {labelRole(targetRole)}).
+            </div>
+          )}
           <div className="table-wrap">
             <table>
               <thead>
@@ -287,9 +440,15 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                     Item Synergy
                     <InfoTip text="Extra win probability unlocked from 10-champion optimal item builds (e.g. Ivern cheap enchanter economy)." />
                   </th>
+                  {showDenialCol && (
+                    <th>
+                      Pool Denial
+                      <InfoTip text="Cross-game Fearless series value from locking out a scarce meta champion for remaining games. Non-zero when Pick Role matches Choke Strategy." />
+                    </th>
+                  )}
                   <th>
                     Total Odds
-                    <InfoTip text="Combined Draft Odds + Item Synergy + Fearless Series Pool Denial (when a Choke strategy is active)." />
+                    <InfoTip text="Combined Draft Odds + Item Synergy + Pool Denial." />
                   </th>
                   <th>25m Par</th>
                   <th>Prescribed Items</th>
@@ -307,14 +466,19 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                   >
                     <td className="mono" style={{ color: idx === 0 ? "var(--teal)" : "var(--text-dim)" }}>#{idx + 1}</td>
                     <td style={{ fontWeight: 600 }}>
-                      <ChampChip name={r.champion} size={22} side={idx === 0 ? undefined : undefined} />
+                      <ChampChip name={r.champion} size={22} />
                     </td>
-                    <td className="mono">{r.minimax_win_pct?.toFixed(2)}%</td>
+                    <td className="mono">{r.minimax_win_pct?.toFixed(1)}%</td>
                     <td className={`mono ${(r.item_unlock_pp ?? 0) >= 0 ? "pos" : "neg"}`}>
-                      {r.item_unlock_pp !== undefined ? `${r.item_unlock_pp >= 0 ? "+" : ""}${r.item_unlock_pp.toFixed(2)}pp` : "—"}
+                      {r.item_unlock_pp !== undefined ? `${r.item_unlock_pp >= 0 ? "+" : ""}${r.item_unlock_pp.toFixed(1)}pp` : "—"}
                     </td>
+                    {showDenialCol && (
+                      <td className={`mono ${(r.fearless_denial_pp ?? 0) > 0 ? "violet" : ""}`} style={{ color: (r.fearless_denial_pp ?? 0) > 0 ? undefined : "var(--text-dim)" }}>
+                        +{(r.fearless_denial_pp ?? 0).toFixed(1)}pp
+                      </td>
+                    )}
                     <td className="mono" style={{ fontWeight: 700, color: idx === 0 ? "var(--teal)" : "var(--text)" }}>
-                      {(r.series_adjusted_win_pct ?? r.closed_loop_win_pct ?? r.minimax_win_pct).toFixed(2)}%
+                      {(r.series_adjusted_win_pct ?? r.closed_loop_win_pct ?? r.minimax_win_pct).toFixed(1)}%
                     </td>
                     <td className="mono" style={{ color: "var(--amber)" }}>
                       {r.par_25m_gold >= 0 ? "+" : ""}{Math.round(r.par_25m_gold)}g
@@ -337,9 +501,9 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
 
         <div className="card">
           <div className="card-title">Phase-2 Ban Targets</div>
-          <div className="card-sub">Ranked by minimax damage inflicted + Fearless choke bonus</div>
+          <div className="card-sub">Ranked by minimax damage inflicted + Fearless choke bonus (click to add ban)</div>
           {banRecs.length === 0 ? (
-            <div className="loading">All opponent roles are locked — open a Red or Blue slot to see Phase-2 ban impact.</div>
+            <div className="loading">All opponent roles are locked — open a Red or Blue slot to see Phase-2 ban targets.</div>
           ) : (
             <div className="table-wrap">
               <table>
@@ -353,14 +517,25 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                 </thead>
                 <tbody>
                   {banRecs.map((b) => (
-                    <tr key={b.ban_champion}>
+                    <tr
+                      key={b.ban_champion}
+                      className="clickable"
+                      title={`Click to add ${b.ban_champion} to Active Bans`}
+                      onClick={() => {
+                        if (!bans.includes(b.ban_champion)) {
+                          const nb = [...bans, b.ban_champion];
+                          setBans(nb);
+                          runCopilot({ bans: nb });
+                        }
+                      }}
+                    >
                       <td style={{ fontWeight: 600 }}>
                         <ChampChip name={b.ban_champion} size={22} />
                       </td>
                       <td style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
                         {(b.threat_roles || []).map(formatThreatRole).join(", ")}
                       </td>
-                      <td className="mono pos">+{b.ban_value_pp}pp</td>
+                      <td className="mono pos">+{Number(b.ban_value_pp).toFixed(1)}pp</td>
                       <td className="mono warn">{Math.round(b.par_damage_gold)}g</td>
                     </tr>
                   ))}
@@ -371,7 +546,7 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
         </div>
       </div>
 
-      {/* Role Attrition + Full Bo5 Choke Simulator */}
+      {/* Role Attrition + Bo5 Series Strategy Simulator */}
       <div className="grid-2">
         {attrition && (
           <div className="card">
@@ -421,41 +596,69 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
 
         <div className="card">
           <div className="card-title">
-            <span>Full Bo5 Strategy DP Simulator</span>
+            <span>Bo5 Series Strategy Simulator (Monte Carlo + DP)</span>
             <button className="btn-ghost" onClick={runBo5Solver} disabled={solvingBo5}>
-              {solvingBo5 ? "Simulating…" : "Run 24-Rollout Bo5"}
+              {solvingBo5 ? "Simulating…" : "Simulate Bo5 (24 Rollouts)"}
             </button>
           </div>
-          <div className="card-sub">Exact dynamic programming over (wins A, wins B) states with 0 → 40 permanent Fearless lockouts.</div>
+          <div className="card-sub">
+            24 Monte Carlo draft rollouts across 0 → 40 Fearless lockouts folded via exact (wins A, wins B) Bo5 DP. Independent of the single-game board above.
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+            <input
+              type="text"
+              value={teamAName}
+              onChange={(e) => setTeamAName(e.target.value)}
+              placeholder="Team A"
+              style={{ width: 110, padding: "4px 8px", fontSize: 12 }}
+            />
+            <span className="mono" style={{ color: "var(--text-dim)", fontSize: 11 }}>vs</span>
+            <input
+              type="text"
+              value={teamBName}
+              onChange={(e) => setTeamBName(e.target.value)}
+              placeholder="Team B"
+              style={{ width: 110, padding: "4px 8px", fontSize: 12 }}
+            />
+            <select value={eloEdge} onChange={(e) => setEloEdge(Number(e.target.value))} style={{ padding: "4px 8px", fontSize: 12 }}>
+              <option value={0}>Even Skill (50/50)</option>
+              <option value={0.2}>{teamAName || "Team A"} +5% Favorite</option>
+              <option value={0.4}>{teamAName || "Team A"} +10% Favorite</option>
+              <option value={-0.2}>{teamBName || "Team B"} +5% Favorite</option>
+              <option value={-0.4}>{teamBName || "Team B"} +10% Favorite</option>
+            </select>
+          </div>
           {bo5Sim ? (
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Strategy</th>
+                    <th>{teamAName || "Team A"} Strategy</th>
                     <th>Bo5 Win %</th>
                     <th>Δ vs Greedy</th>
                     <th>G1 / G3 / G5</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {bo5Sim.all_strategies.map((s: any) => (
-                    <tr key={s.strategy_a}>
-                      <td style={{ fontWeight: 600 }}>{labelStrategy(s.strategy_a)}</td>
-                      <td className="mono">{s.bo5_series_win_pct.toFixed(2)}%</td>
-                      <td className={`mono ${s.delta_vs_greedy_pp >= 0 ? "pos" : "neg"}`}>
-                        {s.delta_vs_greedy_pp >= 0 ? "+" : ""}{s.delta_vs_greedy_pp.toFixed(2)}pp
-                      </td>
-                      <td className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                        {s.per_game_win_pct.G1}% / {s.per_game_win_pct.G3}% / {s.per_game_win_pct.G5}%
-                      </td>
-                    </tr>
-                  ))}
+                  {bo5Sim.all_strategies
+                    .filter((s: any) => s.strategy_a !== "save_ace" || Math.abs(s.delta_vs_greedy_pp) >= 0.05)
+                    .map((s: any) => (
+                      <tr key={s.strategy_a}>
+                        <td style={{ fontWeight: 600 }}>{labelStrategy(s.strategy_a)}</td>
+                        <td className="mono">{s.bo5_series_win_pct.toFixed(1)}%</td>
+                        <td className={`mono ${s.delta_vs_greedy_pp >= 0 ? "pos" : "neg"}`}>
+                          {s.delta_vs_greedy_pp >= 0 ? "+" : ""}{s.delta_vs_greedy_pp.toFixed(1)}pp
+                        </td>
+                        <td className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                          {s.per_game_win_pct.G1}% / {s.per_game_win_pct.G3}% / {s.per_game_win_pct.G5}%
+                        </td>
+                      </tr>
+                    ))}
                 </tbody>
               </table>
             </div>
           ) : (
-            <div className="loading">Click "Run 24-Rollout Bo5" to compare all 7 series strategies in &lt;0.5s.</div>
+            <div className="loading">Click "Simulate Bo5 (24 Rollouts)" to compare role-pinch strategies across a full 5-game series.</div>
           )}
         </div>
       </div>

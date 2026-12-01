@@ -57,6 +57,7 @@ ITEM_PRICE: dict[str, int] = {
     "Moonstone Renewer": 2200,
     "Dawncore": 2500,
     "Ardent Censer": 2200,
+    "Staff of Flowing Water": 2250,
     "Locket of the Iron Solari": 2200,
     "Knight's Vow": 2200,
     "Zeke's Convergence": 2200,
@@ -99,7 +100,7 @@ ROLE_STD_3ITEM_GOLD: dict[str, int] = {
 def classify_archetype_and_core(champ: str, role: str) -> tuple[str, list[str]]:
     if role == "jng":
         if champ in _ENCHANTER_JNGS:
-            return "Enchanter Jungle", ["Redemption", "Moonstone Renewer", "Dawncore"]
+            return "Enchanter Jungle", ["Redemption", "Locket of the Iron Solari", "Staff of Flowing Water"]
         if champ in _TANKS:
             return "Tank Jungle", ["Sunfire Aegis", "Locket of the Iron Solari", "Thornmail"]
         if champ in _AP_JNGS:

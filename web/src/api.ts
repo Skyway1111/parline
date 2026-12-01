@@ -2,6 +2,8 @@ export interface PresetMatchup {
   id: string;
   label: string;
   subtitle: string;
+  blue_team?: string;
+  red_team?: string;
   blue: string[];
   red: string[];
 }
@@ -52,6 +54,7 @@ export interface DraftAnalysis {
   };
   story: {
     headline: string;
+    plain_summary?: string;
     favored_side: "Blue" | "Red";
     favored_win_pct: number;
     par_short: string;
@@ -84,9 +87,23 @@ export interface DraftAnalysis {
     red: string;
     delta_gd15: number;
     delta_win_pp: number;
+    weighted_win_pp?: number;
+    role_weight?: number;
     phys_gd15: number;
     emp_gd15: number;
     n_games: number;
+  }>;
+  synergy_rows?: Array<{
+    unit: string;
+    kind: "duo" | "trio" | "cross";
+    blue_champs: string[];
+    red_champs: string[];
+    detail?: string;
+    delta_gd15: number;
+    raw_win_pp: number;
+    weighted_win_pp: number;
+    n_blue: number | null;
+    n_red: number | null;
   }>;
   synergy: {
     blue_damage_profile: {
@@ -174,12 +191,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
-  teamsDna: (league = "ALL", minGames = 15) =>
+  teamsDna: (league = "TIER1", minGames = 15) =>
     reqJson<{ leagues: string[]; teams: any[]; total: number }>(
       `/api/teams/dna?league=${encodeURIComponent(league)}&min_games=${minGames}`
     ),
-  playersPoe: (role = "ALL", minGames = 20) =>
+  playersPoe: (role = "ALL", league = "TIER1", sortBy = "poe_gd15", order = "desc", minGames = 20) =>
     reqJson<{ players: any[]; total: number }>(
-      `/api/players/poe?role=${encodeURIComponent(role)}&min_games=${minGames}`
+      `/api/players/poe?role=${encodeURIComponent(role)}&league=${encodeURIComponent(league)}&sort_by=${encodeURIComponent(sortBy)}&order=${encodeURIComponent(order)}&min_games=${minGames}`
     ),
 };
