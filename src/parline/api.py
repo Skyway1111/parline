@@ -13,8 +13,31 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from parline.engine import RosterMember, evaluate_draft_item_synergy
+from parline.engine.closed_loop import _default_member
 from parline.roles import ROLE_ORDER
 from parline.store import PRESET_MATCHUPS, get_store
+
+
+def _round_to_target(values: list[float], target: float, digits: int = 1) -> list[float]:
+    """Largest-remainder rounding so displayed 1-decimal rows ALWAYS sum identically to ``target``."""
+    if not values:
+        return []
+    scale = 10 ** digits
+    target_int = round(target * scale)
+    scaled = [v * scale for v in values]
+    ints = [round(x) for x in scaled]
+    diff = target_int - sum(ints)
+    if diff != 0:
+        # Nudge entries with the largest fractional residual in the direction of diff
+        order = sorted(
+            range(len(values)),
+            key=lambda i: (scaled[i] - ints[i]) * (1 if diff > 0 else -1),
+            reverse=True,
+        )
+        step = 1 if diff > 0 else -1
+        for k in range(abs(diff)):
+            ints[order[k % len(order)]] += step
+    return [round(i / scale, digits) for i in ints]
 
 app = FastAPI(
     title="Parline",
@@ -164,31 +187,38 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
     scale_25 = logit_scale / 25.0
 
     lane_1v1 = []
+    lane_raw_w: list[float] = []
     for ri, r in enumerate(ROLE_ORDER):
         mc = st.lane_counters.matchup_counter(req.blue[ri], req.red[ri], r)
         rw = float(st.lane_counters.role_win_weight[r])
         raw_w = float(mc["delta_win_pp"])
+        lane_raw_w.append(rw * raw_w * scale_25)
         lane_1v1.append({
             "role": r,
             "blue": req.blue[ri],
             "red": req.red[ri],
             "delta_gd15": round(float(mc["delta_gd15"]), 1),
             "delta_win_pp": round(raw_w, 2),
-            "weighted_win_pp": round(rw * raw_w * scale_25, 2),
+            "weighted_win_pp": 0.0,
             "role_weight": round(rw, 2),
             "phys_gd15": round(float(mc["phys_gd15"]), 1),
             "emp_gd15": round(float(mc["emp_gd15"]), 1),
             "n_games": int(mc["n_games"]),
         })
+    lane_target_1d = round(lane_logit * logit_scale, 1)
+    for row_l, w1d in zip(lane_1v1, _round_to_target(lane_raw_w, lane_target_1d, 1)):
+        row_l["weighted_win_pp"] = w1d
 
-    # Reconciled synergy table rows (sum of weighted_win_pp == exact Synergy chip in Odds Bridge!)
+    # Reconciled synergy table rows (1-decimal rows sum IDENTICALLY to the Synergy chip!)
     syn_scale = 0.6 * scale_25
     struct_gd = synergy.get("structural_gd15_by_group", {})
     struct_wp = synergy.get("structural_win_pp_by_group", {})
     synergy_rows: list[dict[str, Any]] = []
+    syn_raw_w: list[float] = []
     for k, v in synergy.get("empirical_ally_duos", {}).items():
         comb_gd = float(v["delta_gd15"]) + float(struct_gd.get(f"{k}_duo", 0.0))
         comb_wp = float(v["delta_win_pp"]) + float(struct_wp.get(f"{k}_duo", 0.0))
+        syn_raw_w.append(comb_wp * syn_scale)
         synergy_rows.append({
             "unit": k,
             "kind": "duo",
@@ -196,12 +226,13 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
             "red_champs": v["red_pair"].split("+"),
             "delta_gd15": round(comb_gd, 1),
             "raw_win_pp": round(comb_wp, 2),
-            "weighted_win_pp": round(comb_wp * syn_scale, 2),
+            "weighted_win_pp": 0.0,
             "n_blue": int(v["n_blue"]),
             "n_red": int(v["n_red"]),
         })
     trio_gd = float(struct_gd.get("top_jng_mid_trio", 0.0))
     trio_wp = float(struct_wp.get("top_jng_mid_trio", 0.0))
+    syn_raw_w.append(trio_wp * syn_scale)
     synergy_rows.append({
         "unit": "top_jng_mid_trio",
         "kind": "trio",
@@ -209,7 +240,7 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
         "red_champs": req.red[:3],
         "delta_gd15": round(trio_gd, 1),
         "raw_win_pp": round(trio_wp, 2),
-        "weighted_win_pp": round(trio_wp * syn_scale, 2),
+        "weighted_win_pp": 0.0,
         "n_blue": None,
         "n_red": None,
     })
@@ -217,6 +248,7 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
     cross_gd = sum(float(v["delta_gd15"]) for v in cross_items.values())
     cross_wp = sum(float(v["delta_win_pp"]) for v in cross_items.values())
     if abs(cross_wp) >= 0.05 or abs(cross_gd) >= 10.0:
+        syn_raw_w.append(cross_wp * syn_scale)
         synergy_rows.append({
             "unit": "cross_role",
             "kind": "cross",
@@ -225,10 +257,22 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
             "detail": "Support vs Bot & Jungle vs Mid",
             "delta_gd15": round(cross_gd, 1),
             "raw_win_pp": round(cross_wp, 2),
-            "weighted_win_pp": round(cross_wp * syn_scale, 2),
+            "weighted_win_pp": 0.0,
             "n_blue": None,
             "n_red": None,
         })
+    syn_target_1d = round(syn_logit * logit_scale, 1)
+    for row_s, w1d in zip(synergy_rows, _round_to_target(syn_raw_w, syn_target_1d, 1)):
+        row_s["weighted_win_pp"] = w1d
+
+    def _member_dict(ch: str, r: str) -> dict[str, Any]:
+        m = _default_member(ch, r)
+        return {"champion": m.champion, "level": m.level, "role": m.role, "items": list(m.items), "boots": m.boots or "Plated Steelcaps"}
+
+    default_loadouts = {
+        "blue": [_member_dict(req.blue[i], ROLE_ORDER[i]) for i in range(5)],
+        "red": [_member_dict(req.red[i], ROLE_ORDER[i]) for i in range(5)],
+    }
 
     # 4. Optional Live 10-Champ Item Synergy & Equal-Level 90s Item-Spike Clocks
     item_synergy = None
@@ -429,6 +473,7 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
         "lane_counters": lane_1v1,
         "synergy": synergy,
         "synergy_rows": synergy_rows,
+        "default_loadouts": default_loadouts,
         "item_synergy": item_synergy,
         "item_spike_clocks": spike_clocks,
     }

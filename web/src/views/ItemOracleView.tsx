@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, MetaPayload } from "../api";
+import type { DraftOracleHandoff } from "../App";
 import { ChampIcon, InfoTip, ItemIcon, labelRole } from "../ui";
 
 const ROLE_CANDIDATES: Record<string, string[]> = {
@@ -112,32 +113,17 @@ const ORACLE_PRESETS: OraclePreset[] = [
   },
 ];
 
-const ROLE_STARTERS: Array<{ role: string; level: number; items: string[]; boots: string }> = [
-  { role: "top", level: 13, items: ["Black Cleaver"], boots: "Plated Steelcaps" },
-  { role: "jungle", level: 12, items: ["Sundered Sky"], boots: "Plated Steelcaps" },
-  { role: "mid", level: 13, items: ["Blackfire Torch"], boots: "Sorcerer's Shoes" },
-  { role: "bottom", level: 12, items: ["Kraken Slayer"], boots: "Berserker's Greaves" },
-  { role: "support", level: 10, items: ["Locket of the Iron Solari"], boots: "Plated Steelcaps" },
-];
-
-function buildDraftPreset(blue: string[], red: string[]): OraclePreset {
-  const mk = (champs: string[]) =>
-    champs.map((ch, idx) => ({
-      champion: ch,
-      level: ROLE_STARTERS[idx].level,
-      role: ROLE_STARTERS[idx].role,
-      items: [...ROLE_STARTERS[idx].items],
-      boots: ROLE_STARTERS[idx].boots,
-    }));
-  const allies = mk(blue);
+function buildDraftPreset(handoff: DraftOracleHandoff): OraclePreset {
+  const allies = handoff.blue.map((m) => ({ ...m, items: [...m.items] }));
+  const enemies = handoff.red.map((m) => ({ ...m, items: [...m.items] }));
   const sub = allies[3];
   return {
     id: "draft_lab_current",
-    label: `Current Draft (${blue[0]}/${blue[1]} vs ${red[0]}/${red[1]})`,
+    label: `Current Draft (${allies[0].champion}/${allies[1].champion} vs ${enemies[0].champion}/${enemies[1].champion})`,
     subjectIndex: 3,
-    candidates: ROLE_CANDIDATES[sub.role].filter((c) => !sub.items.includes(c)).slice(0, 6),
+    candidates: (ROLE_CANDIDATES[sub.role] ?? ALL_COMMON_ITEMS).filter((c) => !sub.items.includes(c)).slice(0, 6),
     allies,
-    enemies: mk(red),
+    enemies,
   };
 }
 
@@ -155,9 +141,9 @@ export function ItemOracleView({
   customDraft,
 }: {
   meta: MetaPayload;
-  customDraft?: { blue: string[]; red: string[] } | null;
+  customDraft?: DraftOracleHandoff | null;
 }) {
-  const initialPreset = clonePreset(customDraft ? buildDraftPreset(customDraft.blue, customDraft.red) : ORACLE_PRESETS[0]);
+  const initialPreset = clonePreset(customDraft ? buildDraftPreset(customDraft) : ORACLE_PRESETS[0]);
   const [preset, setPreset] = useState<OraclePreset>(initialPreset);
   const [subjectIdx, setSubjectIdx] = useState<number>(initialPreset.subjectIndex);
   const [candidates, setCandidates] = useState<string[]>(initialPreset.candidates);
@@ -168,7 +154,7 @@ export function ItemOracleView({
 
   useEffect(() => {
     if (!customDraft) return;
-    const p = clonePreset(buildDraftPreset(customDraft.blue, customDraft.red));
+    const p = clonePreset(buildDraftPreset(customDraft));
     setPreset(p);
     setSubjectIdx(p.subjectIndex);
     setCandidates(p.candidates);
@@ -302,8 +288,7 @@ export function ItemOracleView({
           >
             <button
               type="button"
-              className="btn-ghost"
-              style={{ padding: "0px 5px", fontSize: 11, lineHeight: 1.3 }}
+              className="btn-ghost icon-step-btn"
               title="Decrease level"
               onClick={() => adjustLevel(side, idx, -1)}
             >
@@ -312,8 +297,7 @@ export function ItemOracleView({
             <span>Lv {m.level}</span>
             <button
               type="button"
-              className="btn-ghost"
-              style={{ padding: "0px 5px", fontSize: 11, lineHeight: 1.3 }}
+              className="btn-ghost icon-step-btn"
               title="Increase level"
               onClick={() => adjustLevel(side, idx, 1)}
             >
@@ -350,8 +334,7 @@ export function ItemOracleView({
             m.items.length < 4 && (
               <button
                 type="button"
-                className="btn-ghost"
-                style={{ padding: "1px 6px", fontSize: 10.5 }}
+                className="btn-ghost icon-step-btn"
                 title="Equip an item on this champion"
                 onClick={() => setAddingTarget({ side, idx })}
               >
@@ -385,9 +368,9 @@ export function ItemOracleView({
         {customDraft && (
           <button
             className={`chip ${preset.id === "draft_lab_current" ? "active" : ""}`}
-            onClick={() => selectPreset(buildDraftPreset(customDraft.blue, customDraft.red))}
+            onClick={() => selectPreset(buildDraftPreset(customDraft))}
           >
-            From Draft Lab ({customDraft.blue[0]}/{customDraft.blue[1]} vs {customDraft.red[0]}/{customDraft.red[1]})
+            From Draft Lab ({customDraft.blue[0].champion}/{customDraft.blue[1].champion} vs {customDraft.red[0].champion}/{customDraft.red[1].champion})
           </button>
         )}
         {ORACLE_PRESETS.map((p) => (

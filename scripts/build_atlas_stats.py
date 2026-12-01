@@ -18,13 +18,11 @@ from pathlib import Path
 from typing import Any
 
 from parline.engine.closed_loop import (
-    _AD_MIDS,
-    _AP_JNGS,
-    _AP_TOPS,
     _ENCHANTER_JNGS,
     _ENCHANTERS,
-    _MAGE_BOTS,
     _TANKS,
+    _is_ap,
+    _is_ranged_ad,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,6 +83,7 @@ ITEM_PRICE: dict[str, int] = {
     "Lord Dominik's Regards": 3300,
     "Essence Reaver": 3050,
     "Navori Flickerblade": 2650,
+    "Phantom Dancer": 2650,
     "Spear of Shojin": 3100,
 }
 
@@ -103,21 +102,23 @@ def classify_archetype_and_core(champ: str, role: str) -> tuple[str, list[str]]:
             return "Enchanter Jungle", ["Redemption", "Locket of the Iron Solari", "Staff of Flowing Water"]
         if champ in _TANKS:
             return "Tank Jungle", ["Sunfire Aegis", "Locket of the Iron Solari", "Thornmail"]
-        if champ in _AP_JNGS:
+        if _is_ap(champ):
             return "AP Jungle", ["Blackfire Torch", "Liandry's Torment", "Zhonya's Hourglass"]
         return "AD Skirmisher Jungle", ["Sundered Sky", "Black Cleaver", "Sterak's Gage"]
     if role == "top":
-        if champ in _TANKS:
+        if champ in _TANKS and not _is_ap(champ):
             return "Tank Frontline", ["Sunfire Aegis", "Thornmail", "Jak'Sho, The Protean"]
-        if champ in _AP_TOPS:
+        if _is_ap(champ):
             return "AP Bruiser / Specialist", ["Liandry's Torment", "Riftmaker", "Zhonya's Hourglass"]
+        if _is_ranged_ad(champ):
+            return "Ranged AD Top", ["Kraken Slayer", "Phantom Dancer", "Infinity Edge"]
         return "AD Fighter / Bruiser", ["Trinity Force", "Sundered Sky", "Sterak's Gage"]
     if role == "mid":
-        if champ in _AD_MIDS:
-            return "AD Mid Carry", ["Eclipse", "Muramana", "Serylda's Grudge"]
-        return "AP Mid Carry", ["Blackfire Torch", "Shadowflame", "Rabadon's Deathcap"]
+        if _is_ap(champ):
+            return "AP Mid Carry", ["Blackfire Torch", "Shadowflame", "Rabadon's Deathcap"]
+        return "AD Mid Carry", ["Eclipse", "Muramana", "Serylda's Grudge"]
     if role == "bot":
-        if champ in _MAGE_BOTS:
+        if _is_ap(champ):
             return "AP Bot Carry", ["Blackfire Torch", "Liandry's Torment", "Rabadon's Deathcap"]
         if champ in HYPERCARRY_BOTS:
             return "Hypercarry Marksman", ["Kraken Slayer", "Runaan's Hurricane", "Infinity Edge"]

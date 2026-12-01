@@ -105,6 +105,10 @@ export interface DraftAnalysis {
     n_blue: number | null;
     n_red: number | null;
   }>;
+  default_loadouts?: {
+    blue: Array<{ champion: string; level: number; role: string; items: string[]; boots: string }>;
+    red: Array<{ champion: string; level: number; role: string; items: string[]; boots: string }>;
+  };
   synergy: {
     blue_damage_profile: {
       topside_ap_carries: number;

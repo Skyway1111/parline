@@ -17,13 +17,18 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: "teams", label: "Team DNA & POE" },
 ];
 
+export interface DraftOracleHandoff {
+  blue: Array<{ champion: string; level: number; role: string; items: string[]; boots: string }>;
+  red: Array<{ champion: string; level: number; role: string; items: string[]; boots: string }>;
+}
+
 export function App() {
   const [tab, setTab] = useState<TabId>("draft");
   const [visited, setVisited] = useState<Set<TabId>>(() => new Set(["draft"]));
   const [meta, setMeta] = useState<MetaPayload | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [focusedChamp, setFocusedChamp] = useState<string>("Ivern");
-  const [oracleDraft, setOracleDraft] = useState<{ blue: string[]; red: string[] } | null>(null);
+  const [focusedChamp, setFocusedChamp] = useState<{ champion: string; role?: string }>({ champion: "Ivern" });
+  const [oracleDraft, setOracleDraft] = useState<DraftOracleHandoff | null>(null);
 
   useEffect(() => {
     api.meta().then(setMeta).catch((e) => setErr(String(e)));
@@ -39,13 +44,16 @@ export function App() {
     setTab(next);
   };
 
-  const openChampion = (champ: string) => {
-    setFocusedChamp(champ);
+  const openChampion = (champ: string, role?: string) => {
+    setFocusedChamp({ champion: champ, role });
     switchTab("champions");
   };
 
-  const openItemsForDraft = (blue: string[], red: string[]) => {
-    setOracleDraft({ blue: [...blue], red: [...red] });
+  const openItemsForDraft = (loadouts: DraftOracleHandoff) => {
+    setOracleDraft({
+      blue: loadouts.blue.map((m) => ({ ...m, items: [...m.items] })),
+      red: loadouts.red.map((m) => ({ ...m, items: [...m.items] })),
+    });
     switchTab("items");
   };
 
@@ -99,7 +107,12 @@ export function App() {
         )}
         {meta && visited.has("champions") && (
           <div style={{ display: tab === "champions" ? "contents" : "none" }}>
-            <ChampionView meta={meta} initialChampion={focusedChamp} onSelectChampion={setFocusedChamp} />
+            <ChampionView
+              meta={meta}
+              initialChampion={focusedChamp.champion}
+              initialRole={focusedChamp.role}
+              onSelectChampion={(c, r) => setFocusedChamp({ champion: c, role: r })}
+            />
           </div>
         )}
         {meta && visited.has("items") && (

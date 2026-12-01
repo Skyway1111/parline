@@ -22,29 +22,31 @@ function fmtZ(v: number): string {
 export function ChampionView({
   meta,
   initialChampion,
+  initialRole,
   onSelectChampion,
 }: {
   meta: MetaPayload;
   initialChampion: string;
-  onSelectChampion: (c: string) => void;
+  initialRole?: string;
+  onSelectChampion: (c: string, role?: string) => void;
 }) {
   const [champ, setChamp] = useState(initialChampion);
-  const [role, setRole] = useState<string | undefined>(undefined);
+  const [role, setRole] = useState<string | undefined>(initialRole);
   const [query, setQuery] = useState("");
   const [dossier, setDossier] = useState<any>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setChamp(initialChampion);
-    setRole(undefined);
-  }, [initialChampion]);
+    setRole(initialRole);
+  }, [initialChampion, initialRole]);
 
   useEffect(() => {
     setBusy(true);
     api.championDossier(champ, role)
       .then((res) => {
         setDossier(res);
-        onSelectChampion(champ);
+        onSelectChampion(champ, role);
       })
       .finally(() => setBusy(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -182,6 +184,8 @@ export function ChampionView({
                           ? "badge-teal"
                           : dossier.meta.status.includes("POCKET")
                           ? "badge-violet"
+                          : dossier.meta.status.includes("RARE")
+                          ? "badge-blue"
                           : "badge-rose"
                       }`}
                     >
@@ -189,6 +193,8 @@ export function ChampionView({
                         ? "Active Meta"
                         : dossier.meta.status.includes("POCKET")
                         ? "Pocket / Fearless"
+                        : dossier.meta.status.includes("RARE")
+                        ? "Rare / Untested"
                         : "Abandoned / Nerfed"}
                     </span>
                   )}

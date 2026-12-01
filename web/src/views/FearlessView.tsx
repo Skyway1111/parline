@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, MetaPayload } from "../api";
 import {
   ChampChip,
@@ -55,64 +55,64 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
   const [teamBName, setTeamBName] = useState("BLG");
   const [eloEdge, setEloEdge] = useState(0.0);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   const [solvingBo5, setSolvingBo5] = useState(false);
+  const reqSeqRef = useRef(0);
 
-  const runCopilot = async (overrides?: {
-    gameNo?: number;
-    side?: "blue" | "red";
-    targetRole?: string;
-    chokeRole?: string;
-    bluePartial?: Record<string, string>;
-    redPartial?: Record<string, string>;
-    locked?: string[];
-    bans?: string[];
-  }) => {
-    const g = overrides?.gameNo ?? gameNo;
-    const s = overrides?.side ?? side;
-    const tr = overrides?.targetRole ?? targetRole;
-    const cr = overrides?.chokeRole ?? chokeRole;
-    const bp = overrides?.bluePartial ?? bluePartial;
-    const rp = overrides?.redPartial ?? redPartial;
-    const lk = overrides?.locked ?? locked;
-    const bn = overrides?.bans ?? bans;
+  const runCopilot = async () => {
+    const seq = ++reqSeqRef.current;
     setBusy(true);
+    setErr(null);
     try {
       const [pRes, bRes] = await Promise.all([
         api.copilotPick({
-          side: s,
-          target_role: tr,
-          blue_partial: bp,
-          red_partial: rp,
-          bans: bn,
-          fearless_locked: lk,
-          fearless_game_no: g,
-          choke_role: cr === "none" ? null : cr,
+          side,
+          target_role: targetRole,
+          blue_partial: bluePartial,
+          red_partial: redPartial,
+          bans,
+          fearless_locked: locked,
+          fearless_game_no: gameNo,
+          choke_role: chokeRole === "none" ? null : chokeRole,
           top_k: 6,
           use_item_oracle: true,
         }),
         api.copilotBans({
-          banning_side: s,
-          blue_partial: bp,
-          red_partial: rp,
-          bans: bn,
-          fearless_locked: lk,
-          choke_role: cr === "none" ? null : cr,
+          banning_side: side,
+          blue_partial: bluePartial,
+          red_partial: redPartial,
+          bans,
+          fearless_locked: locked,
+          choke_role: chokeRole === "none" ? null : chokeRole,
           top_k: 5,
         }),
       ]);
+      if (seq !== reqSeqRef.current) return;
       setRecs(pRes.recommendations);
       setDeepBag(pRes.deep_bag_active);
       setBanRecs(bRes.bans);
+    } catch (e) {
+      if (seq !== reqSeqRef.current) return;
+      setRecs([]);
+      setBanRecs([]);
+      setErr(String(e));
     } finally {
-      setBusy(false);
+      if (seq === reqSeqRef.current) setBusy(false);
     }
   };
 
   useEffect(() => {
     api.fearlessAttrition().then(setAttrition);
-    runCopilot();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Auto-recompute whenever ANY draft input changes (debounced so rapid clicks don't spam)
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      runCopilot();
+    }, 140);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameNo, side, targetRole, chokeRole, bluePartial, redPartial, locked, bans]);
 
   const runBo5Solver = async () => {
     setSolvingBo5(true);
@@ -130,47 +130,25 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
   };
 
   const loadIvernG4 = () => {
-    const next = {
-      gameNo: 4,
-      side: "blue" as const,
-      targetRole: "jng",
-      chokeRole: "none",
-      bluePartial: { top: "Rumble", mid: "Smolder", bot: "Jinx", sup: "Leona" },
-      redPartial: { top: "Camille", jng: "Lee Sin", mid: "Ryze", bot: "Ashe", sup: "Thresh" },
-      locked: G4_LOCKED_PRESET,
-      bans: G4_BANS_PRESET,
-    };
-    setGameNo(next.gameNo);
-    setSide(next.side);
-    setTargetRole(next.targetRole);
-    setChokeRole(next.chokeRole);
-    setBluePartial(next.bluePartial);
-    setRedPartial(next.redPartial);
-    setLocked(next.locked);
-    setBans(next.bans);
-    runCopilot(next);
+    setGameNo(4);
+    setSide("blue");
+    setTargetRole("jng");
+    setChokeRole("none");
+    setBluePartial({ top: "Rumble", mid: "Smolder", bot: "Jinx", sup: "Leona" });
+    setRedPartial({ top: "Camille", jng: "Lee Sin", mid: "Ryze", bot: "Ashe", sup: "Thresh" });
+    setLocked(G4_LOCKED_PRESET);
+    setBans(G4_BANS_PRESET);
   };
 
   const loadGame2Choke = () => {
-    const next = {
-      gameNo: 2,
-      side: "blue" as const,
-      targetRole: "bot",
-      chokeRole: "bot",
-      bluePartial: { top: "K'Sante", mid: "Taliyah" },
-      redPartial: { jng: "Vi", sup: "Rell" },
-      locked: G4_LOCKED_PRESET.slice(0, 10),
-      bans: ["Varus", "Kalista", "Corki", "Rumble", "Sylas", "Aurora"],
-    };
-    setGameNo(next.gameNo);
-    setSide(next.side);
-    setTargetRole(next.targetRole);
-    setChokeRole(next.chokeRole);
-    setBluePartial(next.bluePartial);
-    setRedPartial(next.redPartial);
-    setLocked(next.locked);
-    setBans(next.bans);
-    runCopilot(next);
+    setGameNo(2);
+    setSide("blue");
+    setTargetRole("bot");
+    setChokeRole("bot");
+    setBluePartial({ top: "K'Sante", mid: "Taliyah" });
+    setRedPartial({ jng: "Vi", sup: "Rell" });
+    setLocked(G4_LOCKED_PRESET.slice(0, 10));
+    setBans(["Varus", "Kalista", "Corki", "Rumble", "Sylas", "Aurora"]);
   };
 
   const unavailableMap = (excludeChamp?: string): Record<string, string> => {
@@ -317,17 +295,19 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
 
           <div style={{ padding: "8px 10px", background: "var(--bg-elev)", borderRadius: 8, border: "1px solid var(--border)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
-              <span className="mono neg" style={{ fontSize: 10.5 }}>ACTIVE GAME BANS ({bans.length})</span>
+              <span className="mono neg" style={{ fontSize: 10.5 }}>ACTIVE GAME BANS ({bans.length}/10)</span>
               <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <div style={{ width: 132 }}>
-                  <ChampionPicker
-                    value=""
-                    placeholder="+ Add ban…"
-                    champions={meta.champions}
-                    disabledMap={unavailableMap()}
-                    onChange={(ch) => ch && setBans([...bans, ch])}
-                  />
-                </div>
+                {bans.length < 10 && (
+                  <div style={{ width: 132 }}>
+                    <ChampionPicker
+                      value=""
+                      placeholder="+ Add ban…"
+                      champions={meta.champions}
+                      disabledMap={unavailableMap()}
+                      onChange={(ch) => ch && bans.length < 10 && setBans([...bans, ch])}
+                    />
+                  </div>
+                )}
                 {bans.length > 0 && (
                   <button className="btn-ghost" style={{ padding: "3px 7px", fontSize: 10.5 }} onClick={() => setBans([])}>
                     Clear
@@ -414,86 +394,95 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
         </div>
       </div>
 
+      {err && <div className="card neg">{err}</div>}
+
       {/* Recommendations + Phase-2 Bans */}
       <div className="grid-asymmetric">
         <div className="card">
           <div className="card-title">
             <span>Recommended {side === "blue" ? "Blue" : "Red"} {labelRole(targetRole)} Picks</span>
-            <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>Click a row to lock into board</span>
+            <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+              {busy ? "Updating…" : "Click a row to lock into board"}
+            </span>
           </div>
           {showDenialCol && chokeRole !== targetRole && (
             <div className="card-sub" style={{ marginBottom: 8 }}>
               Choke Strategy is set to <strong>{labelRole(chokeRole)}</strong> — Pool Denial bonus applies when Pick Role matches {labelRole(chokeRole)} (currently +0.0pp for {labelRole(targetRole)}).
             </div>
           )}
-          <div className="table-wrap">
-            <table>
+          <div className="table-wrap" style={{ opacity: busy ? 0.55 : 1, transition: "opacity 0.12s ease" }}>
+            <table className="compact-table">
               <thead>
                 <tr>
                   <th>#</th>
                   <th>Champion</th>
                   <th>
+                    Total Odds
+                    <InfoTip text="Combined Draft Odds + Item Synergy + Pool Denial (ranking metric)." />
+                  </th>
+                  <th>
                     Draft Odds
                     <InfoTip text="Adversarial minimax win probability assuming the opponent takes their strongest counter-reply." />
                   </th>
                   <th>
-                    Item Synergy
+                    Items
                     <InfoTip text="Extra win probability unlocked from 10-champion optimal item builds (e.g. Ivern cheap enchanter economy)." />
                   </th>
                   {showDenialCol && (
                     <th>
-                      Pool Denial
-                      <InfoTip text="Cross-game Fearless series value from locking out a scarce meta champion for remaining games. Non-zero when Pick Role matches Choke Strategy." />
+                      Denial
+                      <InfoTip text="Cross-game Fearless series value from locking out a scarce meta champion. Non-zero when Pick Role matches Choke Strategy." />
                     </th>
                   )}
-                  <th>
-                    Total Odds
-                    <InfoTip text="Combined Draft Odds + Item Synergy + Pool Denial." />
-                  </th>
                   <th>25m Par</th>
                   <th>Prescribed Items</th>
                 </tr>
               </thead>
               <tbody>
-                {recs.map((r, idx) => (
-                  <tr
-                    key={r.champion}
-                    className="clickable"
-                    onClick={() => {
-                      if (side === "blue") setBluePartial({ ...bluePartial, [targetRole]: r.champion });
-                      else setRedPartial({ ...redPartial, [targetRole]: r.champion });
-                    }}
-                  >
-                    <td className="mono" style={{ color: idx === 0 ? "var(--teal)" : "var(--text-dim)" }}>#{idx + 1}</td>
-                    <td style={{ fontWeight: 600 }}>
-                      <ChampChip name={r.champion} size={22} />
-                    </td>
-                    <td className="mono">{r.minimax_win_pct?.toFixed(1)}%</td>
-                    <td className={`mono ${(r.item_unlock_pp ?? 0) >= 0 ? "pos" : "neg"}`}>
-                      {r.item_unlock_pp !== undefined ? `${r.item_unlock_pp >= 0 ? "+" : ""}${r.item_unlock_pp.toFixed(1)}pp` : "—"}
-                    </td>
-                    {showDenialCol && (
-                      <td className={`mono ${(r.fearless_denial_pp ?? 0) > 0 ? "violet" : ""}`} style={{ color: (r.fearless_denial_pp ?? 0) > 0 ? undefined : "var(--text-dim)" }}>
-                        +{(r.fearless_denial_pp ?? 0).toFixed(1)}pp
+                {recs.map((r, idx) => {
+                  const isBlocked = busy || locked.includes(r.champion) || bans.includes(r.champion);
+                  return (
+                    <tr
+                      key={r.champion}
+                      className={isBlocked ? "" : "clickable"}
+                      style={{ opacity: isBlocked ? 0.48 : 1 }}
+                      onClick={() => {
+                        if (isBlocked) return;
+                        if (side === "blue") setBluePartial({ ...bluePartial, [targetRole]: r.champion });
+                        else setRedPartial({ ...redPartial, [targetRole]: r.champion });
+                      }}
+                    >
+                      <td className="mono" style={{ color: idx === 0 ? "var(--teal)" : "var(--text-dim)" }}>#{idx + 1}</td>
+                      <td style={{ fontWeight: 600 }}>
+                        <ChampChip name={r.champion} size={22} />
                       </td>
-                    )}
-                    <td className="mono" style={{ fontWeight: 700, color: idx === 0 ? "var(--teal)" : "var(--text)" }}>
-                      {(r.series_adjusted_win_pct ?? r.closed_loop_win_pct ?? r.minimax_win_pct).toFixed(1)}%
-                    </td>
-                    <td className="mono" style={{ color: "var(--amber)" }}>
-                      {r.par_25m_gold >= 0 ? "+" : ""}{Math.round(r.par_25m_gold)}g
-                    </td>
-                    <td>
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        {r.prescribed_items
-                          ? Object.entries(r.prescribed_items).map(([k, v]) => (
-                              <ItemChip key={k} name={String(v)} rolePrefix={k} size={18} />
-                            ))
-                          : "—"}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      <td className="mono" style={{ fontWeight: 700, color: idx === 0 ? "var(--teal)" : "var(--text)" }}>
+                        {(r.series_adjusted_win_pct ?? r.closed_loop_win_pct ?? r.minimax_win_pct).toFixed(1)}%
+                      </td>
+                      <td className="mono">{r.minimax_win_pct?.toFixed(1)}%</td>
+                      <td className={`mono ${(r.item_unlock_pp ?? 0) >= 0 ? "pos" : "neg"}`}>
+                        {r.item_unlock_pp !== undefined ? `${r.item_unlock_pp >= 0 ? "+" : ""}${r.item_unlock_pp.toFixed(1)}pp` : "—"}
+                      </td>
+                      {showDenialCol && (
+                        <td className={`mono ${(r.fearless_denial_pp ?? 0) > 0 ? "violet" : ""}`} style={{ color: (r.fearless_denial_pp ?? 0) > 0 ? undefined : "var(--text-dim)" }}>
+                          +{(r.fearless_denial_pp ?? 0).toFixed(1)}pp
+                        </td>
+                      )}
+                      <td className="mono" style={{ color: "var(--amber)" }}>
+                        {r.par_25m_gold >= 0 ? "+" : ""}{Math.round(r.par_25m_gold)}g
+                      </td>
+                      <td style={{ whiteSpace: "normal" }}>
+                        <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                          {r.prescribed_items
+                            ? Object.entries(r.prescribed_items).map(([k, v]) => (
+                                <ItemChip key={k} name={String(v)} rolePrefix={k} size={17} />
+                              ))
+                            : "—"}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -519,13 +508,11 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                   {banRecs.map((b) => (
                     <tr
                       key={b.ban_champion}
-                      className="clickable"
-                      title={`Click to add ${b.ban_champion} to Active Bans`}
+                      className={bans.length >= 10 ? "" : "clickable"}
+                      title={bans.length >= 10 ? "Maximum 10 active bans reached" : `Click to add ${b.ban_champion} to Active Bans`}
                       onClick={() => {
-                        if (!bans.includes(b.ban_champion)) {
-                          const nb = [...bans, b.ban_champion];
-                          setBans(nb);
-                          runCopilot({ bans: nb });
+                        if (bans.length < 10 && !bans.includes(b.ban_champion)) {
+                          setBans([...bans, b.ban_champion]);
                         }
                       }}
                     >

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, DraftAnalysis, MetaPayload, PickGrade } from "../api";
+import type { DraftOracleHandoff } from "../App";
 import {
   ChampChip,
   ChampIcon,
@@ -39,8 +40,10 @@ function readDraftFromHash(validChamps: Set<string>): { blue: string[]; red: str
     if (b.length === 5 && r.length === 5 && new Set([...b, ...r]).size === 10 && [...b, ...r].every((c) => validChamps.has(c))) {
       return { blue: b, red: r };
     }
+    // Invalid hash (e.g. duplicate or unknown champ): clear it cleanly
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
   } catch {
-    // ignore malformed hash
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }
   return null;
 }
@@ -51,16 +54,25 @@ export function DraftLabView({
   onOpenItemOracle,
 }: {
   meta: MetaPayload;
-  onInspectChampion: (champ: string) => void;
-  onOpenItemOracle: (blue: string[], red: string[]) => void;
+  onInspectChampion: (champ: string, role?: string) => void;
+  onOpenItemOracle: (loadouts: DraftOracleHandoff) => void;
 }) {
-  const validSet = new Set(meta.champions);
-  const hashDraft = readDraftFromHash(validSet);
-  const [blue, setBlue] = useState<string[]>(hashDraft ? hashDraft.blue : meta.presets[0].blue);
-  const [red, setRed] = useState<string[]>(hashDraft ? hashDraft.red : meta.presets[0].red);
-  const [blueTeam, setBlueTeam] = useState<string>(hashDraft ? "" : (meta.presets[0].blue_team ?? ""));
-  const [redTeam, setRedTeam] = useState<string>(hashDraft ? "" : (meta.presets[0].red_team ?? ""));
-  const [activePreset, setActivePreset] = useState<string>(hashDraft ? "" : meta.presets[0].id);
+  const [initState] = useState(() => {
+    const validSet = new Set(meta.champions);
+    const h = readDraftFromHash(validSet);
+    return {
+      blue: h ? h.blue : meta.presets[0].blue,
+      red: h ? h.red : meta.presets[0].red,
+      blueTeam: h ? "" : (meta.presets[0].blue_team ?? ""),
+      redTeam: h ? "" : (meta.presets[0].red_team ?? ""),
+      activePreset: h ? "" : meta.presets[0].id,
+    };
+  });
+  const [blue, setBlue] = useState<string[]>(initState.blue);
+  const [red, setRed] = useState<string[]>(initState.red);
+  const [blueTeam, setBlueTeam] = useState<string>(initState.blueTeam);
+  const [redTeam, setRedTeam] = useState<string>(initState.redTeam);
+  const [activePreset, setActivePreset] = useState<string>(initState.activePreset);
   const [data, setData] = useState<DraftAnalysis | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -116,6 +128,8 @@ export function DraftLabView({
 
   const updateSlot = (side: "blue" | "red", idx: number, val: string, autoRun = false) => {
     setActivePreset("");
+    setBlueTeam("");
+    setRedTeam("");
     const nb = side === "blue" ? blue.map((c, i) => (i === idx ? val : c)) : blue;
     const nr = side === "red" ? red.map((c, i) => (i === idx ? val : c)) : red;
     setBlue(nb);
@@ -222,8 +236,8 @@ export function DraftLabView({
                     <button
                       className="btn-ghost"
                       style={{ padding: "3px 5px", fontSize: 11 }}
-                      title={`Open ${blue[i]} dossier`}
-                      onClick={() => onInspectChampion(blue[i])}
+                      title={`Open ${blue[i]} (${labelRole(r)}) dossier`}
+                      onClick={() => onInspectChampion(blue[i], r)}
                     >
                       ↗
                     </button>
@@ -259,8 +273,8 @@ export function DraftLabView({
                     <button
                       className="btn-ghost"
                       style={{ padding: "3px 5px", fontSize: 11 }}
-                      title={`Open ${red[i]} dossier`}
-                      onClick={() => onInspectChampion(red[i])}
+                      title={`Open ${red[i]} (${labelRole(r)}) dossier`}
+                      onClick={() => onInspectChampion(red[i], r)}
                     >
                       ↗
                     </button>
@@ -280,7 +294,7 @@ export function DraftLabView({
                     name={data.story.best_pick.champion}
                     size={22}
                     side={data.story.best_pick.side}
-                    onClick={() => onInspectChampion(data.story.best_pick.champion)}
+                    onClick={() => onInspectChampion(data.story.best_pick.champion, data.story.best_pick.role)}
                   />
                   <GradePill grade={data.story.best_pick.grade} delta={data.story.best_pick.delta_vs_avg_pp} />
                 </div>
@@ -296,7 +310,7 @@ export function DraftLabView({
                     name={data.story.worst_pick.champion}
                     size={22}
                     side={data.story.worst_pick.side}
-                    onClick={() => onInspectChampion(data.story.worst_pick.champion)}
+                    onClick={() => onInspectChampion(data.story.worst_pick.champion, data.story.worst_pick.role)}
                   />
                   <GradePill grade={data.story.worst_pick.grade} delta={data.story.worst_pick.delta_vs_avg_pp} />
                 </div>
@@ -548,9 +562,9 @@ export function DraftLabView({
                           <td style={{ fontWeight: 600, color: "var(--text-muted)" }}>{labelRole(lc.role)}</td>
                           <td>
                             <span className="pair-inline">
-                              <ChampChip name={lc.blue} size={20} side="blue" onClick={() => onInspectChampion(lc.blue)} />
+                              <ChampChip name={lc.blue} size={20} side="blue" onClick={() => onInspectChampion(lc.blue, lc.role)} />
                               <span style={{ color: "var(--text-dim)", fontSize: 11, margin: "0 2px" }}>vs</span>
-                              <ChampChip name={lc.red} size={20} side="red" onClick={() => onInspectChampion(lc.red)} />
+                              <ChampChip name={lc.red} size={20} side="red" onClick={() => onInspectChampion(lc.red, lc.role)} />
                             </span>
                           </td>
                           <td className={`mono ${lc.delta_gd15 >= 0 ? "pos" : "neg"}`}>{fmtGold(lc.delta_gd15)}</td>
@@ -682,13 +696,15 @@ export function DraftLabView({
                   90-Second Item-Spike Power Windows (Blue Fight Win %, Equal Levels)
                   <InfoTip text="Blue's 5v5 fight win % at equal items (blue line) vs the asymmetric 90-second spike window when Blue finishes an item first (teal upper dots) or Red finishes first (rose lower dots)." />
                 </span>
-                <button
-                  className="btn-ghost"
-                  style={{ padding: "4px 10px", fontSize: 11.5 }}
-                  onClick={() => onOpenItemOracle(blue, red)}
-                >
-                  Open in Item Oracle →
-                </button>
+                {data.default_loadouts && (
+                  <button
+                    className="btn-ghost"
+                    style={{ padding: "4px 10px", fontSize: 11.5 }}
+                    onClick={() => onOpenItemOracle(data.default_loadouts!)}
+                  >
+                    Open in Item Oracle →
+                  </button>
+                )}
               </div>
               <div className="grid-asymmetric" style={{ marginTop: 10, alignItems: "center" }}>
                 <div>

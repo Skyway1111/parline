@@ -248,15 +248,35 @@ export function ItemChip({
 
 export function InfoTip({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ left: number; top: number; below: boolean }>({ left: 12, top: 60, below: false });
   const ref = useRef<HTMLSpanElement>(null);
+
+  const updatePos = () => {
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const popW = Math.min(244, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
+    const below = rect.top < 110;
+    const top = below ? rect.bottom + 8 : rect.top - 8;
+    setPos({ left, top, below });
+  };
 
   useEffect(() => {
     if (!open) return;
+    updatePos();
     const onDoc = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
+    const onScrollOrResize = () => updatePos();
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    window.addEventListener("scroll", onScrollOrResize, true);
+    window.addEventListener("resize", onScrollOrResize);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("scroll", onScrollOrResize, true);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
   }, [open]);
 
   return (
@@ -267,13 +287,20 @@ export function InfoTip({ text }: { text: string }) {
       role="button"
       aria-label={text}
       aria-expanded={open}
+      onMouseEnter={() => {
+        updatePos();
+        setOpen(true);
+      }}
+      onMouseLeave={() => setOpen(false)}
       onClick={(e) => {
         e.stopPropagation();
+        updatePos();
         setOpen((v) => !v);
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
+          updatePos();
           setOpen((v) => !v);
         } else if (e.key === "Escape") {
           setOpen(false);
@@ -281,7 +308,18 @@ export function InfoTip({ text }: { text: string }) {
       }}
     >
       ?
-      <span className="info-tip-pop">{text}</span>
+      {open && (
+        <span
+          className="info-tip-pop-fixed"
+          style={{
+            left: pos.left,
+            top: pos.top,
+            transform: pos.below ? "none" : "translateY(-100%)",
+          }}
+        >
+          {text}
+        </span>
+      )}
     </span>
   );
 }

@@ -163,9 +163,16 @@ class ParlineStore:
         if meta_info:
             f = meta_info["feats"]
             aband = round(float(f[2]), 2)
-            status = "ACTIVE META" if (meta_info.get("n60", 0) >= 8 and aband <= 1.65) else (
-                "POCKET / FEARLESS" if (meta_info.get("n_all", 0) >= 25 and aband <= 2.35) else "ABANDONED / NERFED"
-            )
+            n_all = float(meta_info.get("n_all", 0))
+            n60 = float(meta_info.get("n60", 0))
+            if n_all < 25:
+                status = "RARE / UNTESTED"
+            elif n60 >= 8 and aband <= 1.65:
+                status = "ACTIVE META"
+            elif aband <= 2.35:
+                status = "POCKET / FEARLESS"
+            else:
+                status = "ABANDONED / NERFED"
             meta = {
                 "n_all": int(round(meta_info.get("n_all", 0))),
                 "n60": round(float(meta_info.get("n60", 0)), 1),

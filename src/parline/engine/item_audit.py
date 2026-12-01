@@ -16,12 +16,9 @@ from typing import Any, Sequence
 
 from parline.roles import ROLE_ORDER
 from parline.engine.closed_loop import (
-    _AD_MIDS,
-    _AP_JNGS,
-    _AP_TOPS,
     _ENCHANTERS,
-    _MAGE_BOTS,
     _TANKS,
+    _is_ap,
 )
 from parline.engine.item_oracle import (
     RosterMember,
@@ -194,7 +191,7 @@ class ProItemAuditor:
             if role == "sup":
                 lvl = max(6, lvl - 2)
             # Archetype progression: component -> 1-item -> 1.5 -> 2-item -> 2.5 -> 3-item
-            if role == "bot" and ch not in _MAGE_BOTS:
+            if role == "bot" and not _is_ap(ch):
                 prog = {
                     "0.5": (("Noonquiver", "B. F. Sword"), "Boots"),
                     "1.0": (("Kraken Slayer",), "Berserker's Greaves"),
@@ -212,7 +209,7 @@ class ProItemAuditor:
                     "2.5": (("Redemption", "Ardent Censer", "Amplifying Tome"), "Ionian Boots of Lucidity"),
                     "3.0": (("Redemption", "Ardent Censer", "Staff of Flowing Water"), "Ionian Boots of Lucidity"),
                 }
-            elif role == "sup" or ch in _TANKS:
+            elif role == "sup" or (ch in _TANKS and not _is_ap(ch)):
                 prog = {
                     "0.5": (("Bami's Cinder", "Cloth Armor"), "Boots"),
                     "1.0": (("Sunfire Aegis",), "Plated Steelcaps"),
@@ -221,7 +218,7 @@ class ProItemAuditor:
                     "2.5": (("Sunfire Aegis", "Abyssal Mask", "Warden's Mail"), "Plated Steelcaps"),
                     "3.0": (("Sunfire Aegis", "Abyssal Mask", "Thornmail"), "Plated Steelcaps"),
                 }
-            elif (role == "mid" and ch not in _AD_MIDS) or (role == "top" and ch in _AP_TOPS) or (role == "jng" and ch in _AP_JNGS) or (role == "bot" and ch in _MAGE_BOTS):
+            elif _is_ap(ch):
                 prog = {
                     "0.5": (("Lost Chapter", "Amplifying Tome"), "Boots"),
                     "1.0": (("Blackfire Torch",), "Sorcerer's Shoes"),

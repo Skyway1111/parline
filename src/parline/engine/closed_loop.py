@@ -9,6 +9,9 @@ prescribed optimal items.
 
 from __future__ import annotations
 
+import json
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from parline.engine.item_oracle import (
@@ -18,39 +21,60 @@ from parline.engine.item_oracle import (
     _SINGLE_TARGET_ENCHANTERS,
 )
 
-# Representative 2-item core templates by archetype so 10-champ item oracle runs zero-shot on any draft
+# Representative 2-item core templates by data-driven damage & range profile
 _ENCHANTERS = _AOE_ENCHANTERS | _SINGLE_TARGET_ENCHANTERS
 _ENCHANTER_JNGS = frozenset({"Ivern"})
-_MAGE_BOTS = frozenset({"Ziggs", "Seraphine", "Swain", "Karthus", "Brand", "Hwei", "Mel", "Viktor", "Veigar"})
-_AP_TOPS = frozenset({"Rumble", "Gwen", "Kennen", "Mordekaiser", "Aurora", "Vladimir", "Singed", "Gragas", "Sylas", "Kayle"})
-_AP_JNGS = frozenset({"Karthus", "Nidalee", "Brand", "Zyra", "Lillia", "Taliyah", "Elise", "Fiddlesticks", "Evelynn", "Diana", "Morgana", "Amumu", "Maokai", "Sejuani", "Zac"})
-_AD_MIDS = frozenset({"Tristana", "Lucian", "Corki", "Smolder", "Yone", "Yasuo", "Jayce", "Zed", "Qiyana", "Talon", "Naafiri", "Irelia", "Akshan", "Pantheon"})
-_TANKS = frozenset({"Ornn", "K'Sante", "Sion", "Maokai", "Sejuani", "Nautilus", "Alistar", "Leona", "Braum", "Rell", "Poppy", "Tahm Kench", "Skarner", "Cho'Gath", "Zac", "Amumu", "Shen", "Rakan", "Dr. Mundo", "Malphite"})
+_TANKS = frozenset({"Ornn", "K'Sante", "Sion", "Maokai", "Sejuani", "Nautilus", "Alistar", "Leona", "Braum", "Rell", "Poppy", "Tahm Kench", "Skarner", "Cho'Gath", "Zac", "Amumu", "Shen", "Rakan", "Dr. Mundo", "Malphite", "Galio"})
+
+
+@lru_cache(maxsize=1)
+def _champ_ability_profiles() -> dict[str, tuple[float, float]]:
+    """Return ``{champ: (magic_damage_share, attack_range)}`` from ability_features.json."""
+    path = Path(__file__).resolve().parents[3] / "data" / "ability_features.json"
+    if not path.exists():
+        return {}
+    raw = json.loads(path.read_text(encoding="utf-8")).get("champions", {})
+    return {
+        ch: (float(d.get("magic_damage_share", 0.0)), float(d.get("attack_range", 175.0)))
+        for ch, d in raw.items()
+    }
+
+
+def _is_ap(champ: str) -> bool:
+    ms, _ = _champ_ability_profiles().get(champ, (0.0, 175.0))
+    return ms >= 0.48
+
+
+def _is_ranged_ad(champ: str) -> bool:
+    ms, rng = _champ_ability_profiles().get(champ, (0.0, 175.0))
+    return rng >= 425.0 and ms < 0.48
 
 
 def _default_member(champ: str, role: str) -> RosterMember:
-    """Assign realistic ~20-minute (Lv11-13, 2-item) baseline loadout for zero-shot 5v5 oracle."""
+    """Assign realistic ~20-minute (Lv11-13, 2-item) baseline loadout from ability damage/range profile."""
     r = role.lower()
     if r == "top":
-        if champ in _TANKS:
+        if champ in _TANKS and not _is_ap(champ):
             return RosterMember(champ, 13, "top", ("Sunfire Aegis", "Thornmail"), "Plated Steelcaps")
-        if champ in _AP_TOPS:
+        if _is_ap(champ):
             return RosterMember(champ, 13, "top", ("Liandry's Torment", "Riftmaker"), "Sorcerer's Shoes")
+        if _is_ranged_ad(champ):
+            return RosterMember(champ, 13, "top", ("Kraken Slayer", "Phantom Dancer"), "Berserker's Greaves")
         return RosterMember(champ, 13, "top", ("Trinity Force", "Sundered Sky"), "Plated Steelcaps")
     if r == "jng" or r == "jungle":
         if champ in _ENCHANTER_JNGS:
             return RosterMember(champ, 12, "jungle", ("Redemption",), "Ionian Boots of Lucidity")
         if champ in _TANKS:
             return RosterMember(champ, 12, "jungle", ("Sunfire Aegis", "Locket of the Iron Solari"), "Mercury's Treads")
-        if champ in _AP_JNGS:
+        if _is_ap(champ):
             return RosterMember(champ, 12, "jungle", ("Blackfire Torch", "Liandry's Torment"), "Sorcerer's Shoes")
         return RosterMember(champ, 12, "jungle", ("Sundered Sky", "Sterak's Gage"), "Mercury's Treads")
     if r == "mid":
-        if champ in _AD_MIDS:
-            return RosterMember(champ, 13, "mid", ("Eclipse", "Muramana"), "Ionian Boots of Lucidity")
-        return RosterMember(champ, 13, "mid", ("Blackfire Torch", "Shadowflame"), "Sorcerer's Shoes")
+        if _is_ap(champ):
+            return RosterMember(champ, 13, "mid", ("Blackfire Torch", "Shadowflame"), "Sorcerer's Shoes")
+        return RosterMember(champ, 13, "mid", ("Eclipse", "Muramana"), "Ionian Boots of Lucidity")
     if r in ("bot", "bottom"):
-        if champ in _MAGE_BOTS:
+        if _is_ap(champ):
             return RosterMember(champ, 12, "bottom", ("Blackfire Torch", "Shadowflame"), "Sorcerer's Shoes")
         return RosterMember(champ, 12, "bottom", ("Kraken Slayer", "Runaan's Hurricane"), "Berserker's Greaves")
     # support (1st-item slot left open for oracle evaluation!)
