@@ -3,6 +3,7 @@ import { api, MetaPayload } from "../api";
 import {
   ChampChip,
   ChampIcon,
+  InfoTip,
   ItemChip,
   formatThreatRole,
   labelRole,
@@ -178,13 +179,36 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
               </select>
             </label>
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <span className="badge badge-violet">{locked.length} Fearless Locked</span>
             <span className={`badge ${deepBag ? "badge-teal" : "badge-blue"}`}>
               {deepBag ? "Deep-Bag Pocket Pool Active" : "Primary Meta Pool"}
+              <InfoTip text="In Fearless Games 3–5 (20+ locked champions), the solver automatically widens beyond top blind-picks to surface niche counters like Ivern, Karthus, or Zac." />
             </span>
           </div>
         </div>
+
+        {/* Locked Fearless Champions Visual Strip */}
+        {locked.length > 0 && (
+          <div style={{ marginTop: 10, padding: "8px 10px", background: "var(--bg-elev)", borderRadius: 8, border: "1px solid var(--border)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <span className="mono violet" style={{ fontSize: 10.5 }}>PERMANENTLY LOCKED OUT FROM EARLIER GAMES ({locked.length})</span>
+              <button className="btn-ghost" style={{ padding: "2px 8px", fontSize: 10.5 }} onClick={() => setLocked([])}>Clear Locks</button>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+              {locked.map((ch) => (
+                <span
+                  key={ch}
+                  title={`Click to unlock ${ch}`}
+                  style={{ cursor: "pointer", opacity: 0.78 }}
+                  onClick={() => setLocked(locked.filter((x) => x !== ch))}
+                >
+                  <ChampIcon name={ch} size={22} borderColor="rgba(167, 139, 250, 0.45)" />
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Partial Draft Board */}
         <div className="draft-board" style={{ marginTop: 14 }}>
@@ -255,9 +279,18 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                 <tr>
                   <th>#</th>
                   <th>Champion</th>
-                  <th>Minimax</th>
-                  <th>Item Unlock</th>
-                  <th>Closed-Loop</th>
+                  <th>
+                    Draft Odds
+                    <InfoTip text="Adversarial minimax win probability assuming the opponent takes their strongest counter-reply." />
+                  </th>
+                  <th>
+                    Item Synergy
+                    <InfoTip text="Extra win probability unlocked from 10-champion optimal item builds (e.g. Ivern cheap enchanter economy)." />
+                  </th>
+                  <th>
+                    Total Odds
+                    <InfoTip text="Combined Draft Odds + Item Synergy + Fearless Series Pool Denial (when a Choke strategy is active)." />
+                  </th>
                   <th>25m Par</th>
                   <th>Prescribed Items</th>
                 </tr>

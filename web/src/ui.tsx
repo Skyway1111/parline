@@ -240,6 +240,42 @@ export function ItemChip({
   );
 }
 
+export function InfoTip({ text }: { text: string }) {
+  return (
+    <span className="info-tip" tabIndex={0} aria-label={text}>
+      ?
+      <span className="info-tip-pop">{text}</span>
+    </span>
+  );
+}
+
+export function GradePill({
+  grade,
+  delta,
+  title,
+}: {
+  grade: string;
+  delta: number;
+  title?: string;
+}) {
+  const cls =
+    grade === "S"
+      ? "grade-s"
+      : grade === "A"
+      ? "grade-a"
+      : grade === "B"
+      ? "grade-b"
+      : grade === "C"
+      ? "grade-c"
+      : "grade-d";
+  return (
+    <span className={`grade-pill ${cls}`} title={title}>
+      <strong>{grade}</strong>
+      <span>{delta >= 0 ? "+" : ""}{delta.toFixed(1)}</span>
+    </span>
+  );
+}
+
 export function TeamBadge({
   name,
   league,

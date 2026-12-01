@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { api, MetaPayload } from "../api";
-import { ChampIcon, ItemIcon, labelRole } from "../ui";
+import { ChampIcon, InfoTip, ItemIcon, labelRole } from "../ui";
+
+const ROLE_CANDIDATES: Record<string, string[]> = {
+  top: ["Death's Dance", "Sterak's Gage", "Black Cleaver", "Sundered Sky", "Spear of Shojin", "Maw of Malmortius", "Randuin's Omen"],
+  jungle: ["Locket of the Iron Solari", "Staff of Flowing Water", "Moonstone Renewer", "Ardent Censer", "Black Cleaver", "Sterak's Gage", "Death's Dance"],
+  mid: ["Cryptbloom", "Void Staff", "Rabadon's Deathcap", "Shadowflame", "Morellonomicon", "Liandry's Torment"],
+  bottom: ["Lord Dominik's Regards", "Mortal Reminder", "Infinity Edge", "Rapid Firecannon", "Phantom Dancer", "Bloodthirster"],
+  support: ["Locket of the Iron Solari", "Abyssal Mask", "Redemption", "Ardent Censer", "Moonstone Renewer", "Frozen Heart", "Randuin's Omen"],
+};
 
 interface OraclePreset {
   id: string;
@@ -96,11 +104,13 @@ const ORACLE_PRESETS: OraclePreset[] = [
 
 export function ItemOracleView({ meta }: { meta: MetaPayload }) {
   const [preset, setPreset] = useState<OraclePreset>(ORACLE_PRESETS[0]);
+  const [subjectIdx, setSubjectIdx] = useState<number>(ORACLE_PRESETS[0].subjectIndex);
+  const [candidates, setCandidates] = useState<string[]>(ORACLE_PRESETS[0].candidates);
   const [ranked, setRanked] = useState<any[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  const runOracle = async (p: OraclePreset) => {
+  const runOracle = async (p: OraclePreset, sIdx: number, cands: string[]) => {
     if (!meta.calculator_available) return;
     setBusy(true);
     setErr(null);
@@ -108,8 +118,8 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
       const res = await api.itemOracle({
         allies: p.allies,
         enemies: p.enemies,
-        subject_index: p.subjectIndex,
-        candidates: p.candidates,
+        subject_index: sIdx,
+        candidates: cands,
       });
       setRanked(res.ranked_items);
     } catch (e) {
@@ -120,12 +130,30 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
   };
 
   useEffect(() => {
-    runOracle(preset);
+    runOracle(preset, subjectIdx, candidates);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preset]);
+  }, [preset, subjectIdx, candidates]);
 
-  const subject = preset.allies[preset.subjectIndex];
+  const selectPreset = (p: OraclePreset) => {
+    setPreset(p);
+    setSubjectIdx(p.subjectIndex);
+    setCandidates(p.candidates);
+  };
+
+  const selectSubject = (idx: number) => {
+    const member = preset.allies[idx];
+    const nextCands =
+      idx === preset.subjectIndex
+        ? preset.candidates
+        : (ROLE_CANDIDATES[member.role] ?? preset.candidates).filter((c) => !member.items.includes(c));
+    setSubjectIdx(idx);
+    setCandidates(nextCands.slice(0, 6));
+  };
+
+  const subject = preset.allies[subjectIdx];
   const maxVal = Math.max(100, ...ranked.map((r) => Math.max(0, r.value_per_2500g)));
+  const bestItem = ranked[0];
+  const worstItem = ranked[ranked.length - 1];
 
   return (
     <>
@@ -149,7 +177,7 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
           <button
             key={p.id}
             className={`chip ${preset.id === p.id ? "active" : ""}`}
-            onClick={() => setPreset(p)}
+            onClick={() => selectPreset(p)}
           >
             {p.label}
           </button>
@@ -159,25 +187,30 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
       {/* 10-Champ Context Strip */}
       <div className="grid-2">
         <div className="card">
-          <div className="card-title" style={{ color: "var(--blue)" }}>Allies (Evaluating: {subject.champion})</div>
+          <div className="card-title">
+            <span style={{ color: "var(--blue)" }}>Allies (Click any player to evaluate)</span>
+            <span className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>Active: {subject.champion}</span>
+          </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
             {preset.allies.map((a, idx) => (
               <div
                 key={a.champion}
+                onClick={() => selectSubject(idx)}
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
                   padding: "6px 10px",
                   borderRadius: 7,
-                  background: idx === preset.subjectIndex ? "var(--teal-soft)" : "var(--bg-elev)",
-                  border: idx === preset.subjectIndex ? "1px solid rgba(45,212,191,0.4)" : "1px solid var(--border)",
+                  cursor: "pointer",
+                  background: idx === subjectIdx ? "var(--teal-soft)" : "var(--bg-elev)",
+                  border: idx === subjectIdx ? "1px solid rgba(45,212,191,0.45)" : "1px solid var(--border)",
                   fontSize: 12,
                 }}
               >
                 <span className="entity-inline">
-                  <ChampIcon name={a.champion} size={24} borderColor={idx === preset.subjectIndex ? "var(--teal)" : "rgba(56,189,248,0.45)"} />
-                  <strong className={idx === preset.subjectIndex ? "pos" : ""}>{a.champion}</strong>
+                  <ChampIcon name={a.champion} size={24} borderColor={idx === subjectIdx ? "var(--teal)" : "rgba(56,189,248,0.45)"} />
+                  <strong className={idx === subjectIdx ? "pos" : ""}>{a.champion}</strong>
                   <span className="mono" style={{ color: "var(--text-dim)", fontSize: 11 }}>Lv {a.level}</span>
                 </span>
                 <span className="pair-inline">
@@ -229,11 +262,14 @@ export function ItemOracleView({ meta }: { meta: MetaPayload }) {
           <div className="card-title">
             <span className="entity-inline">
               <ChampIcon name={subject.champion} size={22} />
-              Causal Item Ranking for {subject.champion} ({labelRole(subject.role)})
+              Best Next Item for {subject.champion} ({labelRole(subject.role)})
+              <InfoTip text="Simulates a full 10-second 5v5 fight against the exact enemy armor/MR/HP and prices self DPS, ally buffs, armor/MR shred, anti-heal, and survival passives per 2,500g spent." />
             </span>
-            <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-              Normalized to 2,500g · ΔW vs pool mean
-            </span>
+            {bestItem && worstItem && (
+              <span className="mono pos" style={{ fontSize: 11.5 }}>
+                #1 {bestItem.item} beats worst buy by +{(bestItem.delta_w_pp - worstItem.delta_w_pp).toFixed(2)}pp
+              </span>
+            )}
           </div>
           <div className="table-wrap" style={{ marginTop: 10 }}>
             <table>

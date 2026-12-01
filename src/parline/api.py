@@ -164,6 +164,112 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
         else 0.0
     )
 
+    # 5. Per-Pick Marginal Value & Best Replacement for ALL 10 slots (ONE vectorized batch call, ~15ms!)
+    base_blue_wp = float(wp_arr[0])
+    used_all = set(req.blue) | set(req.red)
+    cf_blue: list[list[str]] = []
+    cf_red: list[list[str]] = []
+    cf_meta: list[tuple[str, int, str]] = []
+    for side_lbl in ("blue", "red"):
+        for ri, r in enumerate(ROLE_ORDER):
+            actual_ch = req.blue[ri] if side_lbl == "blue" else req.red[ri]
+            pool = [c for c in st.copilot.role_pools[r] if c not in used_all or c == actual_ch][:14]
+            if actual_ch not in pool:
+                pool.append(actual_ch)
+            for alt in pool:
+                if alt == actual_ch:
+                    continue
+                if side_lbl == "blue":
+                    nb = list(req.blue)
+                    nb[ri] = alt
+                    cf_blue.append(nb)
+                    cf_red.append(list(req.red))
+                else:
+                    nr = list(req.red)
+                    nr[ri] = alt
+                    cf_blue.append(list(req.blue))
+                    cf_red.append(nr)
+                cf_meta.append((side_lbl, ri, alt))
+
+    cf_wp_arr = st.copilot._batch_eval_win_and_par(cf_blue, cf_red)[0] if cf_blue else []
+    by_slot: dict[tuple[str, int], list[tuple[str, float]]] = {}
+    for k, (side_lbl, ri, alt) in enumerate(cf_meta):
+        side_wp = float(cf_wp_arr[k]) if side_lbl == "blue" else float(100.0 - cf_wp_arr[k])
+        by_slot.setdefault((side_lbl, ri), []).append((alt, side_wp))
+
+    def _grade_from_delta(d_pp: float) -> tuple[str, str]:
+        if d_pp >= 2.0:
+            return "S", "Draft Anchor"
+        if d_pp >= 0.7:
+            return "A", "Strong Pick"
+        if d_pp >= -0.7:
+            return "B", "Solid Fit"
+        if d_pp >= -1.8:
+            return "C", "Suboptimal"
+        return "D", "Draft Leak"
+
+    pick_grades: list[dict[str, Any]] = []
+    for side_lbl in ("blue", "red"):
+        actual_side_wp = base_blue_wp if side_lbl == "blue" else (100.0 - base_blue_wp)
+        for ri, r in enumerate(ROLE_ORDER):
+            ch = req.blue[ri] if side_lbl == "blue" else req.red[ri]
+            alts = by_slot.get((side_lbl, ri), [])
+            if alts:
+                alt_wps = sorted(w for _, w in alts)
+                median_wp = alt_wps[len(alt_wps) // 2]
+                best_alt, best_alt_wp = max(alts, key=lambda x: x[1])
+                delta_vs_avg = actual_side_wp - median_wp
+                best_gain = max(0.0, best_alt_wp - actual_side_wp)
+            else:
+                delta_vs_avg = 0.0
+                best_alt, best_gain = None, 0.0
+            grade, verdict = _grade_from_delta(delta_vs_avg)
+            pick_grades.append({
+                "side": side_lbl,
+                "role": r,
+                "champion": ch,
+                "grade": grade,
+                "verdict": verdict,
+                "delta_vs_avg_pp": round(delta_vs_avg, 2),
+                "best_alt": best_alt if best_gain >= 0.35 else None,
+                "best_alt_gain_pp": round(best_gain, 2),
+            })
+
+    best_pick = max(pick_grades, key=lambda x: x["delta_vs_avg_pp"])
+    worst_pick = min(pick_grades, key=lambda x: x["delta_vs_avg_pp"])
+    exp15 = float(curve_obj.expected_gold.get(15, 0.0))
+    exp25 = float(curve_obj.expected_gold.get(25, 0.0))
+    par25_val = float(curve_obj.gold_par.get(25, 0.0))
+    even40 = float(curve_obj.even_gold_win_pct.get(40, curve_obj.even_gold_win_pct.get(35, 50.0)))
+    even15 = float(curve_obj.even_gold_win_pct.get(15, 50.0))
+
+    if abs(even40 - 50.0) < 1.5:
+        scaler_label = "Even at 40m"
+        scaler_detail = "Both comps scale evenly if gold stays flat."
+    elif even40 > 50.0:
+        scaler_label = f"Blue {even40:.1f}%"
+        scaler_detail = f"If gold is even at 40 min, Blue wins {even40:.1f}% of fights."
+    else:
+        scaler_label = f"Red {(100.0 - even40):.1f}%"
+        scaler_detail = f"If gold is even at 40 min, Red wins {(100.0 - even40):.1f}% of fights."
+
+    if abs(par25_val) < 150:
+        par_short = "Even (±150g)"
+        par_plain = "At 25 min, even gold is a 50/50 game."
+    elif par25_val > 0:
+        par_short = f"Blue +{round(par25_val):,}g"
+        par_plain = f"Blue must lead by +{round(par25_val):,}g at 25 min just to break even."
+    else:
+        par_short = f"Blue -{round(-par25_val):,}g"
+        par_plain = f"Blue can be down {round(-par25_val):,}g at 25 min and still be 50/50."
+
+    fav_side = "Blue" if closed_wp >= 50.0 else "Red"
+    fav_pct = closed_wp if closed_wp >= 50.0 else (100.0 - closed_wp)
+    exp25_side = "Blue" if exp25 >= 0 else "Red"
+    headline = (
+        f"{exp25_side} is projected +{round(abs(exp25)):,}g ahead by 25 min. {par_plain}"
+    )
+
     return {
         "blue": req.blue,
         "red": req.red,
@@ -174,8 +280,23 @@ def api_draft_analyze(req: DraftEvalRequest) -> dict[str, Any]:
             "par_arbitrage_25m": round(float(arb25_arr[0]), 0),
             "par_tax_g_per_min": round(float(curve_obj.par_tax_g_per_min), 1),
             "blue_deficit_tolerance_25m": round(float(curve_obj.gold_deficit_for_even(25, "blue")), 0),
-            "even_gold_win_40m": round(float(curve_obj.even_gold_win_pct.get(40, curve_obj.even_gold_win_pct.get(35, 50.0))), 1),
+            "even_gold_win_15m": round(even15, 1),
+            "even_gold_win_40m": round(even40, 1),
+            "expected_gd_15m": round(exp15, 0),
+            "expected_gd_25m": round(exp25, 0),
         },
+        "story": {
+            "headline": headline,
+            "favored_side": fav_side,
+            "favored_win_pct": round(fav_pct, 1),
+            "par_short": par_short,
+            "par_plain": par_plain,
+            "scaler_label": scaler_label,
+            "scaler_detail": scaler_detail,
+            "best_pick": best_pick,
+            "worst_pick": worst_pick,
+        },
+        "pick_grades": pick_grades,
         "scaling_curve": curve_obj.to_dict(),
         "lane_counters": lane_1v1,
         "synergy": synergy,

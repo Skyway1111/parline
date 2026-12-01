@@ -24,6 +24,17 @@ export interface MetaPayload {
   counts: { champions: number; teams: number; players: number };
 }
 
+export interface PickGrade {
+  side: "blue" | "red";
+  role: string;
+  champion: string;
+  grade: "S" | "A" | "B" | "C" | "D";
+  verdict: string;
+  delta_vs_avg_pp: number;
+  best_alt: string | null;
+  best_alt_gain_pp: number;
+}
+
 export interface DraftAnalysis {
   blue: string[];
   red: string[];
@@ -34,8 +45,23 @@ export interface DraftAnalysis {
     par_arbitrage_25m: number;
     par_tax_g_per_min: number;
     blue_deficit_tolerance_25m: number;
+    even_gold_win_15m: number;
     even_gold_win_40m: number;
+    expected_gd_15m: number;
+    expected_gd_25m: number;
   };
+  story: {
+    headline: string;
+    favored_side: "Blue" | "Red";
+    favored_win_pct: number;
+    par_short: string;
+    par_plain: string;
+    scaler_label: string;
+    scaler_detail: string;
+    best_pick: PickGrade;
+    worst_pick: PickGrade;
+  };
+  pick_grades: PickGrade[];
   scaling_curve: {
     even_gold_win_pct: Record<string, number>;
     gold_par: Record<string, number>;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, MetaPayload } from "../api";
-import { ChampChip, ChampIcon, labelMechanism, labelRole, labelUnit } from "../ui";
+import { ChampChip, ChampIcon, InfoTip, labelMechanism, labelRole, labelUnit } from "../ui";
 
 const SPOTLIGHTS = ["Ivern", "Rumble", "Smolder", "Azir", "Jinx", "Lee Sin", "Xin Zhao", "Ambessa", "K'Sante", "Lulu"];
 
@@ -155,12 +155,50 @@ export function ChampionView({
                 </div>
                 {dossier.meta && (
                   <div className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>
-                    Pro Games: {dossier.meta.n_all} · 60d Games: {dossier.meta.n60} · Peak Presence: {dossier.meta.peak_presence_pct}% ·
-                    Abandonment: <strong className={dossier.meta.abandonment_index > 1.65 ? "warn" : "pos"}>{dossier.meta.abandonment_index}</strong> ·
-                    Recency WR: <strong className={dossier.meta.recency_wr_eb_pp >= 0 ? "pos" : "neg"}>{dossier.meta.recency_wr_eb_pp >= 0 ? "+" : ""}{dossier.meta.recency_wr_eb_pp}pp</strong>
+                    Pro Games: {dossier.meta.n_all} · Last 60d: {dossier.meta.n60} · Peak Presence: {dossier.meta.peak_presence_pct}% ·
+                    Abandonment: <strong className={dossier.meta.abandonment_index > 1.65 ? "warn" : "pos"}>{dossier.meta.abandonment_index}</strong>
+                    <InfoTip text="Abandonment > 1.65 flags picks pros stopped playing after a nerf or meta shift, even if their historical win rate still looks good." />
                   </div>
                 )}
               </div>
+            </div>
+            {/* Instant Plain-English Champion Summary Strip */}
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              {(() => {
+                const p15 = curve.find((c) => c.minute === 15)?.par_gold ?? 0;
+                const p25 = curve.find((c) => c.minute === 25)?.par_gold ?? 0;
+                const p35 = curve.find((c) => c.minute === 35)?.par_gold ?? p25;
+                const arch =
+                  p35 <= -150 ? "Late Scaler" : p25 <= -150 ? "Mid-Game Spike" : p15 >= 120 ? "Early Tempo" : "Balanced Curve";
+                const bestM = dossier.best_matchups?.[0];
+                const worstM = dossier.worst_matchups?.[0];
+                return (
+                  <>
+                    <div className="mini-kpi" style={{ minWidth: 140 }}>
+                      <div className="mini-kpi-lbl">Power Curve</div>
+                      <div className="mini-kpi-val pos" style={{ fontSize: 14 }}>{arch}</div>
+                    </div>
+                    <div className="mini-kpi" style={{ minWidth: 150 }}>
+                      <div className="mini-kpi-lbl">25m Gold-Par</div>
+                      <div className={`mini-kpi-val ${p25 <= 0 ? "pos" : "warn"}`} style={{ fontSize: 14 }}>
+                        {p25 <= 0 ? `Can trail ${Math.round(p25)}g` : `Needs +${Math.round(p25)}g`}
+                      </div>
+                    </div>
+                    {bestM && (
+                      <div className="mini-kpi" style={{ minWidth: 145, cursor: "pointer" }} onClick={() => setChamp(bestM.opponent)}>
+                        <div className="mini-kpi-lbl">Best Into</div>
+                        <div style={{ marginTop: 3 }}><ChampChip name={bestM.opponent} size={18} /> <span className="mono pos" style={{ fontSize: 11.5 }}>+{bestM.delta_win_pp}pp</span></div>
+                      </div>
+                    )}
+                    {worstM && (
+                      <div className="mini-kpi" style={{ minWidth: 145, cursor: "pointer" }} onClick={() => setChamp(worstM.opponent)}>
+                        <div className="mini-kpi-lbl">Avoid Into</div>
+                        <div style={{ marginTop: 3 }}><ChampChip name={worstM.opponent} size={18} /> <span className="mono neg" style={{ fontSize: 11.5 }}>{worstM.delta_win_pp}pp</span></div>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </div>
 
