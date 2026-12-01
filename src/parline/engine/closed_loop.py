@@ -121,7 +121,7 @@ def evaluate_draft_item_synergy(
             sup_cands = ["Abyssal Mask", "Locket of the Iron Solari", "Thornmail", "Frozen Heart", "Redemption"]
         sup_scores = _safe_eval(orc, allies, enemies, 4, sup_cands)
 
-        if bot_ch in _MAGE_BOTS:
+        if _is_ap(bot_ch):
             bot_cands = ["Rabadon's Deathcap", "Void Staff", "Cryptbloom", "Morellonomicon"]
         else:
             bot_cands = ["Infinity Edge", "Lord Dominik's Regards", "Mortal Reminder", "Bloodthirster", "Phantom Dancer"]

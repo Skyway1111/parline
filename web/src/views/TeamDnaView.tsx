@@ -127,11 +127,11 @@ export function TeamDnaView() {
           <div className="grid-2" style={{ gap: 12, marginTop: 10, marginBottom: 12 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", background: "var(--bg-elev)", padding: "9px 12px", borderRadius: 8, border: "1px solid rgba(56,189,248,0.3)" }}>
               <TeamBadge name={teamA.name} league={displayLeague(teamA.primary_league ?? teamA.league)} size={26} />
-              <span className="badge badge-blue">{classifyTeam(teamA)} · {teamA.win_pct}% WR</span>
+              <span className="badge badge-blue">{classifyTeam(teamA)} · {Number(teamA.win_pct).toFixed(1)}% WR</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", background: "var(--bg-elev)", padding: "9px 12px", borderRadius: 8, border: "1px solid rgba(251,113,133,0.3)" }}>
               <TeamBadge name={teamB.name} league={displayLeague(teamB.primary_league ?? teamB.league)} size={26} />
-              <span className="badge badge-rose">{classifyTeam(teamB)} · {teamB.win_pct}% WR</span>
+              <span className="badge badge-rose">{classifyTeam(teamB)} · {Number(teamB.win_pct).toFixed(1)}% WR</span>
             </div>
           </div>
 
@@ -182,13 +182,36 @@ export function TeamDnaView() {
             <text x="316" y="34" fill="var(--text-dim)" fontSize="10" fontFamily="var(--font-mono)">↑ ELITE MID CONVERSION</text>
             <text x="52" y="144" fill="var(--text-dim)" fontSize="10" fontFamily="var(--font-mono)">← SLOW EARLY</text>
 
-            {teams.slice(0, 65).map((t, idx) => {
-              const cx = toX(t.early_exec_g);
-              const cy = toY(t.mid_conv_g);
-              const r = Math.max(4, Math.min(9.5, (t.win_pct - 28) / 5.5));
-              const col = t.late_clutch_pp >= 0 ? "var(--teal)" : "var(--rose)";
-              const showLabel = idx < 14 || t.name === cmpA || t.name === cmpB;
-              return (
+            {(() => {
+              const pts = teams.slice(0, 65).map((t) => {
+                const cx = toX(t.early_exec_g);
+                const cy = toY(t.mid_conv_g);
+                const r = Math.max(4, Math.min(9.5, (t.win_pct - 28) / 5.5));
+                const col = t.late_clutch_pp >= 0 ? "var(--teal)" : "var(--rose)";
+                const distFromOrigin = Math.hypot((cx - 310) / 255, (cy - 150) / 120);
+                return { t, cx, cy, r, col, distFromOrigin };
+              });
+              // Prioritize labeling: compare teams, extreme quadrant outliers, then top win-rate teams without overlapping!
+              const labelOrder = [...pts].sort((a, b) => {
+                const aSel = a.t.name === cmpA || a.t.name === cmpB ? 1 : 0;
+                const bSel = b.t.name === cmpA || b.t.name === cmpB ? 1 : 0;
+                if (aSel !== bSel) return bSel - aSel;
+                const aOut = a.distFromOrigin >= 0.88 ? 1 : 0;
+                const bOut = b.distFromOrigin >= 0.88 ? 1 : 0;
+                if (aOut !== bOut) return bOut - aOut;
+                return Number(b.t.win_pct) - Number(a.t.win_pct);
+              });
+              const placed: Array<{ x: number; y: number }> = [];
+              const labeledIds = new Set<string>();
+              for (const p of labelOrder) {
+                const ly = p.cy - p.r - 3;
+                const collides = placed.some((q) => Math.abs(q.x - p.cx) < 64 && Math.abs(q.y - ly) < 13);
+                if (!collides && labeledIds.size < 16) {
+                  placed.push({ x: p.cx, y: ly });
+                  labeledIds.add(p.t.team_id);
+                }
+              }
+              return pts.map(({ t, cx, cy, r, col }) => (
                 <g
                   key={t.team_id}
                   style={{ cursor: "pointer" }}
@@ -197,14 +220,14 @@ export function TeamDnaView() {
                   onClick={() => setCmpB(t.name)}
                 >
                   <circle cx={cx} cy={cy} r={r} fill={col} fillOpacity={0.8} stroke="var(--bg)" strokeWidth="1" />
-                  {showLabel && (
+                  {labeledIds.has(t.team_id) && (
                     <text x={cx} y={cy - r - 3} className="svg-lbl" fill="var(--text)" fontSize="10" fontFamily="var(--font-sans)" textAnchor="middle">
                       {t.name.length > 14 ? t.name.slice(0, 13) + "…" : t.name}
                     </text>
                   )}
                 </g>
-              );
-            })}
+              ));
+            })()}
           </svg>
         </div>
       </div>
@@ -235,7 +258,7 @@ export function TeamDnaView() {
                     <td>
                       <TeamBadge name={t.name} league={displayLeague(t.primary_league ?? t.league)} size={21} />
                     </td>
-                    <td className="mono" style={{ fontWeight: 700 }}>{t.win_pct}%</td>
+                    <td className="mono" style={{ fontWeight: 700 }}>{Number(t.win_pct).toFixed(1)}%</td>
                     <td className={`mono ${t.draft_edge_g >= 0 ? "pos" : "neg"}`}>{Math.round(t.draft_edge_g)}g</td>
                     <td className={`mono ${t.early_exec_g >= 0 ? "pos" : "neg"}`}>{Math.round(t.early_exec_g)}g</td>
                     <td className={`mono ${t.mid_conv_g >= 0 ? "pos" : "neg"}`}>{Math.round(t.mid_conv_g)}g</td>

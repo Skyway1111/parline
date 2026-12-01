@@ -13,10 +13,11 @@ DB_PATH = ROOT.parent / "lol-match-predictor" / "data" / "league_predictor.db"
 TEAM_DNA_PATH = ROOT / "data" / "team_dna_2026.json"
 PLAYER_POE_PATH = ROOT / "data" / "player_poe_latest.json"
 
-TIER1_DOMESTIC = ("LCK", "LPL", "LEC", "LCS", "LTA", "LTA N", "LTA S", "LCP", "PCS", "CBLOL", "VCS")
+TIER1_DOMESTIC = ("LCK", "LPL", "LEC", "LCS", "LTA", "LTA N", "LTA S", "LCP", "CBLOL")
 TIER1_INTL = ("WLDs", "MSI", "EWC", "FST")
 TIER1_ALL = set(TIER1_DOMESTIC) | set(TIER1_INTL)
 DOMESTIC_PRIORITY = {lg: i for i, lg in enumerate(TIER1_DOMESTIC)}
+NON_TIER1_NAME_TOKENS = ("academy", "challengers", "scholars", "university", "young", "esports.a")
 
 
 def main() -> None:
@@ -36,12 +37,16 @@ def main() -> None:
     """).fetchall():
         team_lg_cnt[tid][lg] += int(cnt)
 
-    # Compute genuine leagues & Tier-1 status per team_id (must play >=50% of games in Tier-1!)
+    team_name_by_id = dict(con.execute("SELECT team_id, team_name FROM oe_team_names").fetchall())
+
+    # Compute genuine leagues & Tier-1 status per team_id (must play >=50% of games in Tier-1 & not be an Academy team!)
     team_meta: dict[str, dict[str, object]] = {}
     for tid, counts in team_lg_cnt.items():
         tot = sum(counts.values())
         t1_games = sum(c for lg, c in counts.items() if lg in TIER1_ALL)
-        is_t1 = (tot > 0) and (t1_games / tot >= 0.50)
+        tname_l = str(team_name_by_id.get(tid, "") or "").lower()
+        is_feeder_name = any(tok in tname_l for tok in NON_TIER1_NAME_TOKENS)
+        is_t1 = (not is_feeder_name) and (tot > 0) and (t1_games / tot >= 0.50)
 
         # Keep leagues where team played >=10% of games or >=5 games (or Worlds/MSI >=3 games)
         lgs = [

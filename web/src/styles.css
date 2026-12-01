@@ -911,4 +911,12 @@ tr.clickable { cursor: pointer; }
 }
 .th-sort:hover { color: var(--text); }
 
+/* Keep mobile stacking overrides at the end of the cascade so .draft-board never stays 3-col on phones */
+@media (max-width: 900px) {
+  .draft-board {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
 

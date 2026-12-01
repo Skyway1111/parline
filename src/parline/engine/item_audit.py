@@ -100,7 +100,7 @@ class ProItemAuditor:
                 if role_l in ("bot", "bottom"):
                     pool_tag, pool_set, pool_list = (
                         ("mage_flex", set(_MAGE_FLEX), list(_MAGE_FLEX))
-                        if m.champion in _MAGE_BOTS
+                        if _is_ap(m.champion)
                         else ("adc_flex", set(_ADC_FLEX), list(_ADC_FLEX))
                     )
                 elif role_l == "sup" or role_l == "support":
@@ -111,15 +111,15 @@ class ProItemAuditor:
                     )
                 elif role_l == "mid":
                     pool_tag, pool_set, pool_list = (
-                        ("bruiser_flex", set(_BRUISER_FLEX), list(_BRUISER_FLEX))
-                        if m.champion in _AD_MIDS
-                        else ("mage_flex", set(_MAGE_FLEX), list(_MAGE_FLEX))
+                        ("mage_flex", set(_MAGE_FLEX), list(_MAGE_FLEX))
+                        if _is_ap(m.champion)
+                        else ("bruiser_flex", set(_BRUISER_FLEX), list(_BRUISER_FLEX))
                     )
                 else:
                     # Top / Jng
-                    if m.champion in _TANKS:
+                    if m.champion in _TANKS and not _is_ap(m.champion):
                         pool_tag, pool_set, pool_list = ("tank_front_flex", set(_TANK_FRONT_FLEX), list(_TANK_FRONT_FLEX))
-                    elif (role_l == "top" and m.champion in _AP_TOPS) or (role_l in ("jng", "jungle") and m.champion in _AP_JNGS):
+                    elif _is_ap(m.champion):
                         pool_tag, pool_set, pool_list = ("mage_flex", set(_MAGE_FLEX), list(_MAGE_FLEX))
                     else:
                         pool_tag, pool_set, pool_list = ("bruiser_flex", set(_BRUISER_FLEX), list(_BRUISER_FLEX))

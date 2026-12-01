@@ -59,24 +59,31 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
   const [solvingBo5, setSolvingBo5] = useState(false);
   const reqSeqRef = useRef(0);
 
+  const activeBoard = side === "blue" ? bluePartial : redPartial;
+  const openSideRoles = ROLES.filter((r) => !activeBoard[r]);
+  const sideBoardFull = openSideRoles.length === 0;
+
   const runCopilot = async () => {
     const seq = ++reqSeqRef.current;
     setBusy(true);
     setErr(null);
     try {
+      const pickPromise = sideBoardFull
+        ? Promise.resolve({ recommendations: [], deep_bag_active: gameNo >= 3 || locked.length >= 20 })
+        : api.copilotPick({
+            side,
+            target_role: targetRole,
+            blue_partial: bluePartial,
+            red_partial: redPartial,
+            bans,
+            fearless_locked: locked,
+            fearless_game_no: gameNo,
+            choke_role: chokeRole === "none" ? null : chokeRole,
+            top_k: 6,
+            use_item_oracle: true,
+          });
       const [pRes, bRes] = await Promise.all([
-        api.copilotPick({
-          side,
-          target_role: targetRole,
-          blue_partial: bluePartial,
-          red_partial: redPartial,
-          bans,
-          fearless_locked: locked,
-          fearless_game_no: gameNo,
-          choke_role: chokeRole === "none" ? null : chokeRole,
-          top_k: 6,
-          use_item_oracle: true,
-        }),
+        pickPromise,
         api.copilotBans({
           banning_side: side,
           blue_partial: bluePartial,
@@ -411,6 +418,11 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
             </div>
           )}
           <div className="table-wrap" style={{ opacity: busy ? 0.55 : 1, transition: "opacity 0.12s ease" }}>
+            {sideBoardFull ? (
+              <div className="loading">
+                {side === "blue" ? "Blue" : "Red"} board is full (5/5 locked) — open a slot above to run Co-Pilot recommendations.
+              </div>
+            ) : (
             <table className="compact-table">
               <thead>
                 <tr>
@@ -448,8 +460,11 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                       style={{ opacity: isBlocked ? 0.48 : 1 }}
                       onClick={() => {
                         if (isBlocked) return;
-                        if (side === "blue") setBluePartial({ ...bluePartial, [targetRole]: r.champion });
-                        else setRedPartial({ ...redPartial, [targetRole]: r.champion });
+                        const nextBoard = { ...activeBoard, [targetRole]: r.champion };
+                        if (side === "blue") setBluePartial(nextBoard);
+                        else setRedPartial(nextBoard);
+                        const nextOpen = ROLES.find((roleKey) => !nextBoard[roleKey]);
+                        if (nextOpen) setTargetRole(nextOpen);
                       }}
                     >
                       <td className="mono" style={{ color: idx === 0 ? "var(--teal)" : "var(--text-dim)" }}>#{idx + 1}</td>
@@ -485,6 +500,7 @@ export function FearlessView({ meta }: { meta: MetaPayload }) {
                 })}
               </tbody>
             </table>
+            )}
           </div>
         </div>
 

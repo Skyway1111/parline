@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, MetaPayload } from "./api";
 import { AssetsContext } from "./ui";
 import { DraftLabView } from "./views/DraftLabView";
@@ -29,10 +29,16 @@ export function App() {
   const [err, setErr] = useState<string | null>(null);
   const [focusedChamp, setFocusedChamp] = useState<{ champion: string; role?: string }>({ champion: "Ivern" });
   const [oracleDraft, setOracleDraft] = useState<DraftOracleHandoff | null>(null);
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     api.meta().then(setMeta).catch((e) => setErr(String(e)));
   }, []);
+
+  useEffect(() => {
+    const activeBtn = navRef.current?.querySelector(".nav-tab.active") as HTMLElement | null;
+    activeBtn?.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+  }, [tab]);
 
   const switchTab = (next: TabId) => {
     setVisited((prev) => {
@@ -65,7 +71,7 @@ export function App() {
           <span>Parline</span>
         </div>
 
-        <nav className="nav-tabs" aria-label="Primary sections">
+        <nav className="nav-tabs" ref={navRef} aria-label="Primary sections">
           {TABS.map((t) => (
             <button
               key={t.id}

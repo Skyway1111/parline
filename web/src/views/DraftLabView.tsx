@@ -382,9 +382,13 @@ export function DraftLabView({
                     </span>
                     <span className="driver-chip">
                       <span style={{ color: "var(--text-muted)" }}>Items</span>
-                      <strong className={data.story.odds_drivers.items_pp >= 0 ? "pos" : "neg"}>
-                        {fmtPP(data.story.odds_drivers.items_pp, 1)}
-                      </strong>
+                      {data.item_synergy?.error ? (
+                        <strong className="warn" title={data.item_synergy.error}>N/A</strong>
+                      ) : (
+                        <strong className={data.story.odds_drivers.items_pp >= 0 ? "pos" : "neg"}>
+                          {fmtPP(data.story.odds_drivers.items_pp, 1)}
+                        </strong>
+                      )}
                     </span>
                   </div>
                 )}
