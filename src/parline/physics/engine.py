@@ -503,7 +503,7 @@ class PurePhysicsEngine:
             "tf_w0": tf_w0,
             "tf_w1": tf_w1,
             "pregame_w": np.array([0.10, 0.07, 0.02, 0.02], dtype=np.float64),
-            "beta_gold": {10: 0.70, 15: 0.52, 20: 0.48, 25: 0.46, 30: 0.37, 35: 0.28, 40: 0.22},
+            "beta_gold": {10: 0.70, 15: 0.52, 20: 0.48, 25: 0.46, 30: 0.37, 35: 0.20, 40: 0.13},
             "meta": {},
         }
 
@@ -590,7 +590,7 @@ class PurePhysicsEngine:
         roles = np.arange(5)[None, :]
         base_g = _ROLE_GOLD_CLOCK[minute][None, :]
         has_ornn = a["is_ornn"][ids].max(axis=1, keepdims=True)
-        ornn_bonus = has_ornn * np.clip((minute - 22.0) / 13.0, 0.0, 1.0) * 1000.0
+        ornn_bonus = has_ornn * np.clip((minute - 20.0) / 14.0, 0.0, 1.0) * 1000.0
 
         slot_gold_delta = slot_gold_override if slot_gold_override is not None else (gold_delta_team[:, None] * _GOLD_DIFF_SHARE[None, :])
         slot_gold = np.maximum(500.0, base_g + slot_gold_delta + ornn_bonus)
@@ -997,12 +997,17 @@ class PurePhysicsEngine:
         late_capstone = b_cap - r_cap
 
         # Pure even-gold phase-averaged item-completion economy (orthogonal to actual team gold diff!)
+        # Ornn's Masterwork passive grants literal free item-stat upgrades (+1,000g/ally ramping Lv13->17 = 20m->34m)
+        # that ALSO break the standard item-slot cap late!
         roles_idx = np.arange(5)[None, :]
         bg_m = _ROLE_GOLD_CLOCK[minute][None, :]
-        kl_b0 = np.clip((bg_m - 1100.0) / self.item_cost[ib, roles_idx], 0.0, 4.4)
-        kl_r0 = np.clip((bg_m - 1100.0) / self.item_cost[ir, roles_idx], 0.0, 4.4)
-        kl_b0[:, 4] = np.minimum(kl_b0[:, 4], 3.4)
-        kl_r0[:, 4] = np.minimum(kl_r0[:, 4], 3.4)
+        ornn_ramp = float(np.clip((minute - 20.0) / 14.0, 0.0, 1.0))
+        ornn_g_b = a["is_ornn"][ib].max(axis=1, keepdims=True) * ornn_ramp * 1000.0
+        ornn_g_r = a["is_ornn"][ir].max(axis=1, keepdims=True) * ornn_ramp * 1000.0
+        kl_b0 = np.clip((bg_m + ornn_g_b - 1100.0) / self.item_cost[ib, roles_idx], 0.0, 4.4 + 0.40 * (ornn_g_b > 0.0))
+        kl_r0 = np.clip((bg_m + ornn_g_r - 1100.0) / self.item_cost[ir, roles_idx], 0.0, 4.4 + 0.40 * (ornn_g_r > 0.0))
+        kl_b0[:, 4] = np.minimum(kl_b0[:, 4], 3.4 + 0.40 * (ornn_g_b[:, 0] > 0.0))
+        kl_r0[:, 4] = np.minimum(kl_r0[:, 4], 3.4 + 0.40 * (ornn_g_r[:, 0] > 0.0))
         ce_b0 = np.where(a["is_enchanter"][ib] > 0.5, 0.70, 0.55)
         ce_r0 = np.where(a["is_enchanter"][ir] > 0.5, 0.70, 0.55)
         ke_b0 = np.maximum(0.0, kl_b0 - 0.5 * (1.0 - ce_b0) * np.clip((4.0 - kl_b0) / 0.5, 0.0, 1.0))
@@ -1010,7 +1015,7 @@ class PurePhysicsEngine:
         item_econ_k_eff = ke_b0.mean(axis=1) - ke_r0.mean(axis=1)
         global_reach = a["global_reach"][ib].sum(axis=1) - a["global_reach"][ir].sum(axis=1)
         team_def_tools = (a["def_tools"][ib].sum(axis=1) - a["def_tools"][ir].sum(axis=1)) / 2.5
-        ornn_masterwork = (a["is_ornn"][ib].max(axis=1) - a["is_ornn"][ir].max(axis=1)) * np.clip((minute - 20.0) / 14.0, 0.0, 1.0)
+        ornn_masterwork = (a["is_ornn"][ib].max(axis=1) - a["is_ornn"][ir].max(axis=1)) * ornn_ramp
         # 5-slot economy saturation: cap enchanter gold-greed at 0.28 (support-item econ) so Ivern's
         # tiny-base damage ratio (0.51) isn't mistaken for a gold-hungry carry, while keeping full tank-vs-carry balance!
         b_ge = np.where(a["is_enchanter"][ib] > 0.5, np.minimum(a["gold_elast_dmg"][ib], 0.28), a["gold_elast_dmg"][ib])

@@ -301,10 +301,10 @@ def main() -> None:
     eta_pre = data["eta_pregame"].astype(np.float64)
 
     slices_def = [
-        ("15m", 0.0, X_tf15, eta15, 0.35),
-        ("25m", 0.5, X_tf25, eta25, 0.55),
-        ("30m+", 0.80, X_tf35, eta30, 0.80),
-        ("34m+", 1.0, X_tf35, eta34, 1.25),
+        ("15m", 0.0, X_tf15, eta15, 0.45),
+        ("25m", 0.5, X_tf25, eta25, 0.90),
+        ("30m+", 0.80, X_tf35, eta30, 0.85),
+        ("34m+", 1.0, X_tf35, eta34, 1.15),
     ]
 
     def _build_joint(mask_base: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
@@ -324,8 +324,12 @@ def main() -> None:
     X_jtr, y_jtr, off_jtr, sw_jtr = _build_joint(is_train)
     X_jte, y_jte, off_jte, sw_jte = _build_joint(is_test)
 
-    # Standardize columns for isotropic L2 regularization, then unscale back to physical units!
-    col_sd = np.maximum(X_tf25[is_train].std(axis=0), 1e-4)
+    # Standardize columns using max std across 15m/25m/35m so late-ramping features (e.g. ornn_masterwork)
+    # are never over-penalized by 2.8x relative to 25m std!
+    col_sd = np.maximum(
+        np.maximum(X_tf15[is_train].std(axis=0), X_tf25[is_train].std(axis=0)),
+        np.maximum(X_tf35[is_train].std(axis=0), 1e-4),
+    )
     scale_2d = np.concatenate([col_sd, col_sd])
     X_jtr_s = X_jtr / scale_2d[None, :]
     X_jte_s = X_jte / scale_2d[None, :]
@@ -334,16 +338,24 @@ def main() -> None:
     # (prevents collinear ridge sign inversions like rewarding mono-damage or dual-enchanter!).
     # Only genuinely two-sided tradeoffs (global_reach, team_gold_elast) are unconstrained.
     _FREE_SIGN = {"global_reach", "team_gold_elast"}
-    bounds_single = []
+    bounds_early, bounds_late = [], []
     for j, nm in enumerate(TF5V5_FEATURE_NAMES):
         if nm in _FREE_SIGN:
-            bounds_single.append((None, None))
+            bounds_early.append((None, None))
+            bounds_late.append((None, None))
         elif nm == "team_summon_body":
-            # 7-champion Riot Trait_Pet body signal: keep modest cap to preserve LCO stability
-            bounds_single.append((0.0, 0.14 * float(col_sd[j])))
+            # Riot Trait_Pet combat summon signal: keep modest cap to preserve LCO stability
+            bounds_early.append((0.0, 0.14 * float(col_sd[j])))
+            bounds_late.append((0.0, 0.14 * float(col_sd[j])))
+        elif nm == "ornn_masterwork":
+            # Ornn Masterwork is zero before Lv13 (~20m): lock early weight to 0 so smoothness penalty
+            # never invents a fake 15m weight or drags down the late-game Masterwork effect!
+            bounds_early.append((0.0, 0.0))
+            bounds_late.append((0.0, None))
         else:
-            bounds_single.append((0.0, None))
-    bounds_2d = bounds_single + bounds_single
+            bounds_early.append((0.0, None))
+            bounds_late.append((0.0, None))
+    bounds_2d = bounds_early + bounds_late
 
     def _fit_joint_w(X_tr_s: np.ndarray, y_tr: np.ndarray, off_tr: np.ndarray, sw_tr: np.ndarray, lam0: float, lam1: float) -> np.ndarray:
         # Penalize both overall magnitude (lam0) and early->late slope smoothness (lam1 * ||w_late - w_early||^2)
@@ -410,17 +422,36 @@ def main() -> None:
     tf_w1 = w_late - w_early
     print(f"  Selected L2=(lam0={best_lams[0]:.0f}, lam1={best_lams[1]:.0f}) on 2024->2025 split")
 
-    # Report strict 2026 OOS log-loss delta over Champion-Blind Skill+Gold Offsets!
+    # Derive late-game beta_gold (30m/35m/40m) empirically from 2024-2025 training games (zero magic constants, zero 2026 leakage!)
+    sf_logit = data["sf_logit"].astype(np.float64)
+    def _fit_train_beta_gold(min_dur_s: float) -> float:
+        m = is_train & np.isfinite(data["team_gd25"]) & (dur_s >= min_dur_s)
+        gm = data["team_gd25"][m].astype(np.float64) / 1000.0
+        ym = y_win[m]
+        sfm = sf_logit[m]
+        def _nll(p: np.ndarray) -> float:
+            z = p[0] + p[1] * gm + p[2] * sfm
+            return float(np.mean(np.logaddexp(0.0, z) - ym * z))
+        r = minimize(_nll, np.array([0.0, 0.3, 1.0]), method="BFGS")
+        return float(max(0.05, r.x[1]))
+
+    b30_emp = _fit_train_beta_gold(1800.0)
+    b35_emp = _fit_train_beta_gold(2040.0)
+    b40_raw = _fit_train_beta_gold(2280.0)
+    # Floor 40m against 15-minute measurement attenuation between GD25 and 40m (keeps 40m par realistic near item cap)
+    b40_emp = max(b40_raw, 0.65 * b35_emp)
+
     beta_g_arr = data["beta_gold_10_15_20_25"]
     beta_gold = {
         10: round(float(beta_g_arr[0]), 4),
         15: round(float(beta_g_arr[1]), 4),
         20: round(float(beta_g_arr[2]), 4),
         25: round(float(beta_g_arr[3]), 4),
-        30: 0.367,
-        35: 0.280,
-        40: 0.215,
+        30: round(b30_emp, 4),
+        35: round(b35_emp, 4),
+        40: round(b40_emp, 4),
     }
+    print(f"  Empirically derived late beta_gold (2024-25 train): 30m={beta_gold[30]:.4f}, 35m={beta_gold[35]:.4f}, 40m={beta_gold[40]:.4f} (raw38m={b40_raw:.4f})")
     eng.weights["tf_w0"] = tf_w0
     eng.weights["tf_w1"] = tf_w1
     eng.weights["beta_gold"] = beta_gold
