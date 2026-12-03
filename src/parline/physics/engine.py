@@ -77,7 +77,7 @@ LANE_EXTRA_FEATURES: dict[str, tuple[str, ...]] = {
     "sup": ("bot_rng_150", "aoe_cc", "ally_shield_k", "senna_fasting"),
 }
 
-# Universal 5v5 teamfight + comp-architecture feature names (lean 16D orthogonal basis!)
+# Universal 5v5 teamfight + comp-architecture feature names (lean 19D orthogonal basis!)
 TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "sim_hp_margin",        # 5v5 spatial-temporal Lanchester survivability + DPS margin
     "sim_surv_diff",        # 5v5 survivor fraction diff
@@ -85,16 +85,19 @@ TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "pierce_vs_block",      # Team piercing/zone reliability minus stops_first into enemy frontline
     "team_aoe_cc",          # Team AoE hard CC sum (engage & peel reliability)
     "frontline_arch",       # Concave frontline physics (0-fl collapse, 3+ tank tempo tax, dbl-ench trap)
-    "ench_fl_synergy",      # Enchanter x Frontline scaling protection synergy
+    "ench_fl_synergy",      # Enchanter x (Real Frontline + Hypercarry) scaling protection synergy
     "carry_mono_dmg_tax",   # Carry-only (non-tank!) lopsided AD/AP tax vs enemy frontline
-    "tank_shred_vs_fl",     # Team calculator tank-shred ratio x enemy frontline count
+    "tank_shred_vs_fl",     # Carry-only calculator tank-shred ratio x enemy frontline count
     "aa_carry_scaling",     # Sustained crit/AA hypercarry scaling vs spell-gated caster ADCs
     "late_capstone",        # Team calculator 2->4 item slope + stackers
     "item_econ_k_eff",      # Mean completed items k_eff at (t, G) (cheap item spike tempo!)
     "global_reach",         # Team global/semi-global map pressure
     "team_def_tools",       # Untargetable / invuln / spellshield / revive survival
     "ornn_masterwork",      # Ornn Masterwork late-game team stats
-    "team_gold_elast",      # Team carry-density / economy-saturation balance (calculator gold->DPS elasticity)
+    "team_gold_elast",      # Carry-only gold-greed / economy-saturation balance
+    "team_ally_ehp_sust",   # Enchanter/support 10s ally shielding/healing EHP (scales with k_eff -> HSP x AH x AP!)
+    "team_summon_body",     # Level & AP-scaling persistent frontline summon body (5.5v5: Daisy, Tibbers, etc.)
+    "team_zone_control",    # Objective zone denial & brush/wall terrain control (Riot .bin + ability_features)
 )
 
 TEAM_GD_FEATURE_NAMES: tuple[str, ...] = (
@@ -328,6 +331,19 @@ class PurePhysicsEngine:
         for f in float_fields:
             self.attr[f][n] = float(np.median(self.attr[f][:n]))
 
+        # Augment pure Riot ability metadata from ability_features.json (terrain creation & persistent AoE zones)
+        self.attr["af_terrain"] = np.zeros(n + 1, dtype=np.float64)
+        self.attr["af_persistent_aoe"] = np.zeros(n + 1, dtype=np.float64)
+        af_path = self.data_dir / "ability_features.json"
+        if af_path.exists():
+            af_champs = json.loads(af_path.read_text(encoding="utf-8")).get("champions", {})
+            for i, ch in enumerate(self.champions):
+                afd = af_champs.get(ch)
+                if not afd:
+                    continue
+                self.attr["af_terrain"][i] = 1.0 if any(float(afd.get(f"{s}_has_terrain", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
+                self.attr["af_persistent_aoe"][i] = 1.0 if any(float(afd.get(f"{s}_has_persistent_aoe", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
+
         # Smoothly cap extreme stationary-dummy raw damage outliers so no single dummy exploit distorts fights
         for prefix, cap in (("lv3_dmg8s", 950.0), ("lv3_burst3s", 650.0), ("lv6_dmg10s", 2200.0), ("lv6_burst35s", 1400.0)):
             self.attr[prefix] = _soft_cap(self.attr[prefix], cap)
@@ -552,10 +568,13 @@ class PurePhysicsEngine:
         pen_ar = np.clip(a["k3_pen_ar"][ids] * pen_scale, 0.0, 0.45)
         pen_mr = np.clip(a["k3_pen_mr"][ids] * pen_scale, 0.0, 0.45)
 
-        est_ap = np.where(a["mag_share"][ids] >= 0.45, k_eff * 68.0, 0.0)
-        ench_hsp = 1.0 + ench * np.clip(k_eff, 0.0, 4.2) * 0.22
+        est_ap = np.where((a["mag_share"][ids] >= 0.45) | (ench > 0.5), k_eff * 52.0, 0.0)
+        # Support/enchanter items multiply shield/heal output via BOTH +HSP% (Moonstone/Redemption/Dawncore)
+        # AND Ability Haste (~16-20 AH/item cutting 7s CD -> ~4s CD = ~1.65x more casts per 10s fight!)
+        ench_hsp = 1.0 + ench * np.clip(k_eff, 0.0, 4.8) * 0.20
+        ench_ah = 1.0 + ench * np.clip(k_eff, 0.0, 4.8) * 0.16
         fl_shield_mult = 0.45 + 0.55 * np.clip(fl_count, 0.0, 2.0) / 2.0
-        ally_sust = (a["ally_sh_base"][ids] + a["ally_sh_ap"][ids] * est_ap) * np.clip(0.45 + 0.26 * k_eff, 0.45, 1.75) * ench_hsp * fl_shield_mult
+        ally_sust = (a["ally_sh_base"][ids] + a["ally_sh_ap"][ids] * est_ap) * np.clip(0.50 + 0.18 * k_eff, 0.50, 1.40) * ench_hsp * ench_ah * fl_shield_mult
 
         calc_heal = _interp4(a["lv6_heal"][ids], a["k1_heal"][ids], a["k2_heal"][ids], a["k3_heal"][ids], a["k4_heal"][ids])
         self_sust = np.minimum(np.maximum(a["self_sh_base"][ids] * 0.65, calc_heal * 0.75), 0.48 * hp)
@@ -850,9 +869,13 @@ class PurePhysicsEngine:
         r_mono = (np.clip((rp_sh - 0.78) / 0.16, 0.0, 1.0) + np.clip((rm_sh - 0.68) / 0.18, 0.0, 1.0)) * (0.4 + 0.6 * np.minimum(sb["fl_count"], 2.0) / 2.0)
         carry_mono_dmg_tax = r_mono - b_mono
 
-        # Calculator tank-shred ratio x enemy frontline count
-        b_shred = a["tank_shred_ratio"][ib].mean(axis=1) * np.minimum(sr["fl_count"], 2.5)
-        r_shred = a["tank_shred_ratio"][ir].mean(axis=1) * np.minimum(sb["fl_count"], 2.5)
+        # Carry-only mask (non-frontliner, non-enchanter): damage carries shred tanks & compete for farm gold!
+        b_cw = ((a["is_frontliner"][ib] < 0.5) & (a["is_enchanter"][ib] < 0.5)).astype(np.float64)
+        r_cw = ((a["is_frontliner"][ir] < 0.5) & (a["is_enchanter"][ir] < 0.5)).astype(np.float64)
+
+        # Carry-only calculator tank-shred ratio x enemy frontline count (enchanters don't drag down ADC tank shred!)
+        b_shred = ((a["tank_shred_ratio"][ib] * b_cw).sum(axis=1) / np.maximum(1.0, b_cw.sum(axis=1))) * np.minimum(sr["fl_count"], 2.5)
+        r_shred = ((a["tank_shred_ratio"][ir] * r_cw).sum(axis=1) / np.maximum(1.0, r_cw.sum(axis=1))) * np.minimum(sb["fl_count"], 2.5)
         tank_shred_vs_fl = b_shred - r_shred
 
         # Sustained crit/AA hypercarry scaling vs spell-gated caster ADCs (first-principles AA continuity x range!)
@@ -869,7 +892,27 @@ class PurePhysicsEngine:
         global_reach = a["global_reach"][ib].sum(axis=1) - a["global_reach"][ir].sum(axis=1)
         team_def_tools = (a["def_tools"][ib].sum(axis=1) - a["def_tools"][ir].sum(axis=1)) / 2.5
         ornn_masterwork = (a["is_ornn"][ib].max(axis=1) - a["is_ornn"][ir].max(axis=1)) * np.clip((minute - 20.0) / 14.0, 0.0, 1.0)
-        team_gold_elast = a["gold_elast_dmg"][ib].mean(axis=1) - a["gold_elast_dmg"][ir].mean(axis=1)
+        # 5-slot economy saturation: cap enchanter gold-greed at 0.28 (support-item econ) so Ivern's
+        # tiny-base damage ratio (0.51) isn't mistaken for a gold-hungry carry, while keeping full tank-vs-carry balance!
+        b_ge = np.where(a["is_enchanter"][ib] > 0.5, np.minimum(a["gold_elast_dmg"][ib], 0.28), a["gold_elast_dmg"][ib])
+        r_ge = np.where(a["is_enchanter"][ir] > 0.5, np.minimum(a["gold_elast_dmg"][ir], 0.28), a["gold_elast_dmg"][ir])
+        team_gold_elast = b_ge.mean(axis=1) - r_ge.mean(axis=1)
+
+        # True enchanter ally shielding/healing EHP (scales with k_eff -> HSP x AH x AP; excludes K'Sante/TK self-shields)
+        b_ally_ehp = np.minimum((sb["ally_sust"] * a["is_enchanter"][ib]).sum(axis=1), 3200.0) / 1500.0
+        r_ally_ehp = np.minimum((sr["ally_sust"] * a["is_enchanter"][ir]).sum(axis=1), 3200.0) / 1500.0
+        team_ally_ehp_sust = b_ally_ehp - r_ally_ehp
+
+        # Persistent frontline combat summon body (5.5v5: Daisy 1000->4400 HP + 30->90 AR/MR, Tibbers, scaling with level & AP!)
+        lv_frac = float(np.clip((minute - 10.0) / 25.0, 0.0, 1.0))
+        b_summon = (a["has_summon_tank"][ib] * (0.15 + 0.85 * lv_frac) * (1.0 + 0.14 * np.clip(sb["k_eff"], 0.0, 4.5))).sum(axis=1)
+        r_summon = (a["has_summon_tank"][ir] * (0.15 + 0.85 * lv_frac) * (1.0 + 0.14 * np.clip(sr["k_eff"], 0.0, 4.5))).sum(axis=1)
+        team_summon_body = b_summon - r_summon
+
+        # Objective zone denial & vision/terrain control (Brushmaker bushes, walls, persistent AoE zones)
+        b_zone = (a["bin_zone"][ib] + 0.45 * a["af_terrain"][ib] + 0.45 * a["af_persistent_aoe"][ib]).sum(axis=1) / 3.0
+        r_zone = (a["bin_zone"][ir] + 0.45 * a["af_terrain"][ir] + 0.45 * a["af_persistent_aoe"][ir]).sum(axis=1) / 3.0
+        team_zone_control = b_zone - r_zone
 
         X = np.column_stack([
             hp_margin,
@@ -888,6 +931,9 @@ class PurePhysicsEngine:
             team_def_tools,
             ornn_masterwork,
             team_gold_elast,
+            team_ally_ehp_sust,
+            team_summon_body,
+            team_zone_control,
         ])
         aux = {
             "hp_margin": hp_margin,

@@ -334,7 +334,15 @@ def main() -> None:
     # (prevents collinear ridge sign inversions like rewarding mono-damage or dual-enchanter!).
     # Only genuinely two-sided tradeoffs (global_reach, team_gold_elast) are unconstrained.
     _FREE_SIGN = {"global_reach", "team_gold_elast"}
-    bounds_single = [(None, None) if nm in _FREE_SIGN else (0.0, None) for nm in TF5V5_FEATURE_NAMES]
+    bounds_single = []
+    for j, nm in enumerate(TF5V5_FEATURE_NAMES):
+        if nm in _FREE_SIGN:
+            bounds_single.append((None, None))
+        elif nm == "team_summon_body":
+            # Rare 2-champion frontline summon body: bound raw w <= 0.075 (max ~2.5pp at 35m) to prevent LCO overfit
+            bounds_single.append((0.0, 0.075 * float(col_sd[j])))
+        else:
+            bounds_single.append((0.0, None))
     bounds_2d = bounds_single + bounds_single
 
     def _fit_joint_w(X_tr_s: np.ndarray, y_tr: np.ndarray, off_tr: np.ndarray, sw_tr: np.ndarray, lam0: float, lam1: float) -> np.ndarray:
