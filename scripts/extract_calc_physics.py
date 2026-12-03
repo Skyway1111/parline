@@ -129,6 +129,7 @@ _ARCHETYPE_BUILDS: dict[str, tuple[str, ...]] = {
     "tank_sup": ("Locket of the Iron Solari", "Knight's Vow", "Zeke's Convergence", "Thornmail"),
     "tank": ("Sunfire Aegis", "Thornmail", "Jak'Sho, The Protean", "Randuin's Omen"),
     "ap_bruiser": ("Liandry's Torment", "Riftmaker", "Zhonya's Hourglass", "Void Staff"),
+    "ap_skirmisher": ("Nashor's Tooth", "Riftmaker", "Rabadon's Deathcap", "Zhonya's Hourglass"),
     "ap_dps": ("Nashor's Tooth", "Shadowflame", "Rabadon's Deathcap", "Void Staff"),
     "ap_mage": ("Blackfire Torch", "Shadowflame", "Rabadon's Deathcap", "Void Staff"),
     "ap_assassin": ("Lich Bane", "Shadowflame", "Zhonya's Hourglass", "Rabadon's Deathcap"),
@@ -171,9 +172,11 @@ def _classify_kit_archetype(cd: dict[str, Any], ab: dict[str, Any]) -> str:
             return "ad_marksman_caster"
         return "ad_marksman_crit"
 
-    # 4. AP champions (AP-DPS auto-attackers vs AP assassins vs AP bruisers vs Mages)
+    # 4. AP champions (AP skirmishers w/ Nashor+Riftmaker vs ranged AP-DPS vs AP assassins vs AP bruisers vs Mages)
     if adaptive == "MAGIC_DAMAGE" or ms >= 0.55:
-        if "MARKSMAN" in roles or cname in {"Kayle", "Gwen"} or (
+        if atk_type == "MELEE" and ("SKIRMISHER" in roles or as_pl >= 2.2) and "ASSASSIN" not in roles and "TANK" not in roles and "VANGUARD" not in roles and "WARDEN" not in roles:
+            return "ap_skirmisher"
+        if "MARKSMAN" in roles or cname == "Kayle" or (
             as_pl >= 2.6 and atk_type == "RANGED" and "BURST" not in roles and "ARTILLERY" not in roles and "ASSASSIN" not in roles
         ):
             return "ap_dps"

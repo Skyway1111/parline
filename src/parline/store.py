@@ -315,6 +315,7 @@ class ParlineStore:
                     ("bin_dot", "DoT"),
                 )
                 if float(raw_c.get(key, 0)) >= 0.5
+                or (key == "bin_zone" and float(self.physics.attr["af_def_zone"][self.physics.id_of[champion]]) >= 0.5)
             ],
         }
 

@@ -97,7 +97,9 @@ TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "team_gold_elast",      # Carry-only gold-greed / economy-saturation balance
     "team_ally_ehp_sust",   # Enchanter/support 10s ally shielding/healing EHP (scales with k_eff -> HSP x AH x AP!)
     "team_summon_body",     # Level & AP-scaling persistent frontline summon body (5.5v5: Daisy, Tibbers, etc.)
-    "team_zone_control",    # Objective zone denial & brush/wall terrain control (Riot .bin + ability_features)
+    "team_zone_control",    # Objective zone denial, brush/wall terrain & defensive no-cross zones (Gwen W, Ivern W, Xin R)
+    "combat_dur_sust",      # Combat resist/DR steroids (Gwen W, Jax R, Leona W) + in-combat self-healing (omnivamp/drain)
+    "team_true_dmg",        # True damage share bypassing late Armor/MR stacking (Gwen, Camille, Vayne, Fiora, Smolder)
 )
 
 TEAM_GD_FEATURE_NAMES: tuple[str, ...] = (
@@ -331,9 +333,11 @@ class PurePhysicsEngine:
         for f in float_fields:
             self.attr[f][n] = float(np.median(self.attr[f][:n]))
 
-        # Augment pure Riot ability metadata from ability_features.json (terrain creation & persistent AoE zones)
+        # Augment pure Riot ability metadata from ability_features.json (terrain, persistent AoE, defensive no-cross zones, resist buffs)
         self.attr["af_terrain"] = np.zeros(n + 1, dtype=np.float64)
         self.attr["af_persistent_aoe"] = np.zeros(n + 1, dtype=np.float64)
+        self.attr["af_def_zone"] = np.zeros(n + 1, dtype=np.float64)
+        self.attr["af_res_buff"] = np.zeros(n + 1, dtype=np.float64)
         af_path = self.data_dir / "ability_features.json"
         if af_path.exists():
             af_champs = json.loads(af_path.read_text(encoding="utf-8")).get("champions", {})
@@ -343,6 +347,21 @@ class PurePhysicsEngine:
                     continue
                 self.attr["af_terrain"][i] = 1.0 if any(float(afd.get(f"{s}_has_terrain", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
                 self.attr["af_persistent_aoe"][i] = 1.0 if any(float(afd.get(f"{s}_has_persistent_aoe", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
+                dz = 0.0
+                rb = 0.0
+                for s in ("Q", "W", "E", "R"):
+                    rad = float(afd.get(f"{s}_effect_radius", 0.0))
+                    if 300.0 <= rad <= 750.0 and (
+                        float(afd.get(f"{s}_has_untargetable", 0.0)) > 0.5
+                        or float(afd.get(f"{s}_has_invulnerable", 0.0)) > 0.5
+                        or float(afd.get(f"{s}_has_projectile_block", 0.0)) > 0.5
+                        or float(afd.get(f"{s}_has_stealth", 0.0)) > 0.5
+                    ):
+                        dz = 1.0
+                    rb += (float(afd.get(f"{s}_armor_gain_flat", 0.0)) + float(afd.get(f"{s}_mr_gain_flat", 0.0))) / 80.0
+                    rb += float(afd.get(f"{s}_damage_reduction_pct", 0.0)) / 30.0
+                self.attr["af_def_zone"][i] = dz
+                self.attr["af_res_buff"][i] = min(rb, 2.0)
 
         # Smoothly cap extreme stationary-dummy raw damage outliers so no single dummy exploit distorts fights
         for prefix, cap in (("lv3_dmg8s", 950.0), ("lv3_burst3s", 650.0), ("lv6_dmg10s", 2200.0), ("lv6_burst35s", 1400.0)):
@@ -925,10 +944,18 @@ class PurePhysicsEngine:
         r_summon = (a["has_summon_tank"][ir] * (0.15 + 0.85 * lv_frac) * (1.0 + 0.14 * np.clip(sr["k_eff"], 0.0, 4.5))).sum(axis=1)
         team_summon_body = b_summon - r_summon
 
-        # Objective zone denial & vision/terrain control (Brushmaker bushes, walls, persistent AoE zones)
-        b_zone = (a["bin_zone"][ib] + 0.45 * a["af_terrain"][ib] + 0.45 * a["af_persistent_aoe"][ib]).sum(axis=1) / 3.0
-        r_zone = (a["bin_zone"][ir] + 0.45 * a["af_terrain"][ir] + 0.45 * a["af_persistent_aoe"][ir]).sum(axis=1) / 3.0
+        # Objective zone denial, vision/terrain & defensive no-cross zones (Gwen W, Ivern W, Xin R, Akali W, Kindred R, Anivia)
+        b_zone = (a["bin_zone"][ib] + 0.45 * a["af_terrain"][ib] + 0.45 * a["af_persistent_aoe"][ib] + 0.60 * a["af_def_zone"][ib]).sum(axis=1) / 3.0
+        r_zone = (a["bin_zone"][ir] + 0.45 * a["af_terrain"][ir] + 0.45 * a["af_persistent_aoe"][ir] + 0.60 * a["af_def_zone"][ir]).sum(axis=1) / 3.0
         team_zone_control = b_zone - r_zone
+
+        # Combat durability steroids (bonus AR/MR/DR buffs like Gwen W, Jax R, Leona W) + late in-combat self-healing (omnivamp/drain)
+        b_dur = (a["af_res_buff"][ib] + np.minimum(a["k4_heal"][ib], 1500.0) / 1000.0).sum(axis=1) / 3.0
+        r_dur = (a["af_res_buff"][ir] + np.minimum(a["k4_heal"][ir], 1500.0) / 1000.0).sum(axis=1) / 3.0
+        combat_dur_sust = b_dur - r_dur
+
+        # True damage share bypassing late Armor/MR stacking (Gwen passive, Camille Q, Vayne W, Fiora, Smolder)
+        team_true_dmg = a["true_share"][ib].sum(axis=1) - a["true_share"][ir].sum(axis=1)
 
         X = np.column_stack([
             hp_margin,
@@ -950,6 +977,8 @@ class PurePhysicsEngine:
             team_ally_ehp_sust,
             team_summon_body,
             team_zone_control,
+            combat_dur_sust,
+            team_true_dmg,
         ])
         aux = {
             "hp_margin": hp_margin,
