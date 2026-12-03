@@ -996,7 +996,7 @@ class PurePhysicsEngine:
         r_cap = a["late_slope_2to4"][ir].mean(axis=1) + 0.30 * a["is_stacker"][ir].sum(axis=1)
         late_capstone = b_cap - r_cap
 
-        # Pure even-gold phase-averaged item-completion economy (orthogonal to actual team gold diff!)
+        # Pure even-gold item-completion economy (orthogonal to actual team gold diff!)
         # Ornn's Masterwork passive grants literal free item-stat upgrades (+1,000g/ally ramping Lv13->17 = 20m->34m)
         # that ALSO break the standard item-slot cap late!
         roles_idx = np.arange(5)[None, :]
@@ -1008,19 +1008,12 @@ class PurePhysicsEngine:
         kl_r0 = np.clip((bg_m + ornn_g_r - 1100.0) / self.item_cost[ir, roles_idx], 0.0, 4.4 + 0.40 * (ornn_g_r > 0.0))
         kl_b0[:, 4] = np.minimum(kl_b0[:, 4], 3.4 + 0.40 * (ornn_g_b[:, 0] > 0.0))
         kl_r0[:, 4] = np.minimum(kl_r0[:, 4], 3.4 + 0.40 * (ornn_g_r[:, 0] > 0.0))
-        ce_b0 = np.where(a["is_enchanter"][ib] > 0.5, 0.70, 0.55)
-        ce_r0 = np.where(a["is_enchanter"][ir] > 0.5, 0.70, 0.55)
-        ke_b0 = np.maximum(0.0, kl_b0 - 0.5 * (1.0 - ce_b0) * np.clip((4.0 - kl_b0) / 0.5, 0.0, 1.0))
-        ke_r0 = np.maximum(0.0, kl_r0 - 0.5 * (1.0 - ce_r0) * np.clip((4.0 - kl_r0) / 0.5, 0.0, 1.0))
-        item_econ_k_eff = ke_b0.mean(axis=1) - ke_r0.mean(axis=1)
+        item_econ_k_eff = kl_b0.mean(axis=1) - kl_r0.mean(axis=1)
         global_reach = a["global_reach"][ib].sum(axis=1) - a["global_reach"][ir].sum(axis=1)
         team_def_tools = (a["def_tools"][ib].sum(axis=1) - a["def_tools"][ir].sum(axis=1)) / 2.5
         ornn_masterwork = (a["is_ornn"][ib].max(axis=1) - a["is_ornn"][ir].max(axis=1)) * ornn_ramp
-        # 5-slot economy saturation: cap enchanter gold-greed at 0.28 (support-item econ) so Ivern's
-        # tiny-base damage ratio (0.51) isn't mistaken for a gold-hungry carry, while keeping full tank-vs-carry balance!
-        b_ge = np.where(a["is_enchanter"][ib] > 0.5, np.minimum(a["gold_elast_dmg"][ib], 0.28), a["gold_elast_dmg"][ib])
-        r_ge = np.where(a["is_enchanter"][ir] > 0.5, np.minimum(a["gold_elast_dmg"][ir], 0.28), a["gold_elast_dmg"][ir])
-        team_gold_elast = b_ge.mean(axis=1) - r_ge.mean(axis=1)
+        # Pure combat-calculator gold elasticity (zero hand-set enchanter cap)
+        team_gold_elast = a["gold_elast_dmg"][ib].mean(axis=1) - a["gold_elast_dmg"][ir].mean(axis=1)
 
         # True enchanter ally shielding/healing EHP (scales with k_eff -> HSP x AH x AP; excludes K'Sante/TK self-shields)
         b_ally_ehp = np.minimum((sb["ally_sust"] * a["is_enchanter"][ib]).sum(axis=1), 3200.0) / 1500.0
@@ -1235,17 +1228,12 @@ class PurePhysicsEngine:
         Answers: 'Assuming all other 4v4 lanes are even, how far behind/ahead can this champion
         alone be against their direct role opponent and still keep the 5v5 at 50/50?'
         """
-        # Empirical per-role gold leverage ratio relative to team average (28k pro games: Top 0.82, Jng 1.05, Mid 1.01, Bot 1.20, Sup 0.84)
-        _ROLE_BETA_RATIO = (0.82, 1.05, 1.01, 1.20, 0.84)
-        a = self.attr
+        # Empirical per-role gold leverage ratio relative to team average (2024-25 train: Top 0.87, Jng 1.01, Mid 1.00, Bot 1.22, Sup 0.90)
+        _ROLE_BETA_RATIO = (0.87, 1.01, 1.00, 1.22, 0.90)
         B = ib.shape[0]
         tau = self._time_blend(minute)
         w = self.weights["tf_w0"] + tau * self.weights["tf_w1"]
-        # Champion-specific gold sensitivity in role_idx (low-econ enchanters/tanks lose less power per 1k deficit than hypercarries)
-        ge_b = np.where(a["is_enchanter"][ib[:, role_idx]] > 0.5, 0.28, a["gold_elast_dmg"][ib[:, role_idx]])
-        ge_r = np.where(a["is_enchanter"][ir[:, role_idx]] > 0.5, 0.28, a["gold_elast_dmg"][ir[:, role_idx]])
-        ge_mult = np.clip(0.5 * (ge_b + ge_r) / 0.45, 0.72, 1.25)
-        beta_role = self._beta_gold_at(minute) * _ROLE_BETA_RATIO[role_idx] * ge_mult
+        beta_role = self._beta_gold_at(minute) * _ROLE_BETA_RATIO[role_idx]
 
         lo = np.full(B, -9000.0, dtype=np.float64)
         hi = np.full(B, +9000.0, dtype=np.float64)
