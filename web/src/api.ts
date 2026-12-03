@@ -218,6 +218,102 @@ export interface BoardAnalysis {
   };
 }
 
+export interface VisualizerRow {
+  champion: string;
+  role: string;
+  archetype: string;
+  meta_tag: string;
+  curve_shape: string;
+  is_primary: boolean;
+  is_frontliner: boolean;
+  is_enchanter: boolean;
+  role_par_15m: number;
+  role_par_25m: number;
+  role_par_30m: number;
+  role_par_35m: number;
+  team_par_25m: number;
+  team_par_35m: number;
+  even_15m: number;
+  even_25m: number;
+  even_30m: number;
+  even_35m: number;
+  scaling_slope: number;
+  ideal_role_par_25m: number;
+  worst_role_par_25m: number;
+  volatility_spread_g: number;
+  comp_swing_g: number;
+  ideal_spot: string;
+  worst_spot: string;
+  item_cost: number;
+  attack_range: number;
+  combat_range: number;
+  gold_elasticity: number;
+  aoe_cc_sec: number;
+  mobility_score: number;
+  tank_shred_ratio: number;
+  ally_shield_heal_10s: number;
+  n_2026: number;
+  bans_2026: number;
+  n_all: number;
+  deconf_wr_26: number | null;
+  deconf_wr_all: number | null;
+  late_wr_26: number | null;
+  late_wr_all: number | null;
+  gd15_26: number | null;
+  gd15_all: number | null;
+}
+
+export interface VisualizerShell {
+  id: string;
+  label: string;
+  short: string;
+  comp: string[];
+}
+
+export interface VisualizerDataset {
+  rows: VisualizerRow[];
+  shells: VisualizerShell[];
+  archetypes: string[];
+  meta_tags: string[];
+  roles: string[];
+}
+
+export interface VisualizerCurvePt {
+  minute: number;
+  even_win_pct: number;
+  team_par: number;
+  role_par: number;
+}
+
+export interface VisualizerMatchupRow {
+  opponent: string;
+  archetype: string;
+  n_2026: number;
+  wp_15m: number;
+  wp_25m: number;
+  wp_30m: number;
+  role_par_25m: number;
+  team_par_25m: number;
+  gd15: number;
+  tier: "ideal" | "avg" | "tough";
+}
+
+export interface VisualizerChampionCard {
+  champion: string;
+  role: string;
+  curve_shape: string;
+  kit_profile: any;
+  shell: { id: string; label: string; short: string };
+  avg_curve: VisualizerCurvePt[];
+  ideal_curve: VisualizerCurvePt[];
+  trap_curve: VisualizerCurvePt[];
+  ideal_spot_label: string;
+  trap_spot_label: string;
+  best_synergies: Array<{ partner: string; partner_role: string; synergy_pp: number }>;
+  worst_synergies: Array<{ partner: string; partner_role: string; synergy_pp: number }>;
+  matchups: VisualizerMatchupRow[];
+}
+
 async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     headers: { "Content-Type": "application/json" },
@@ -281,6 +377,19 @@ export const api = {
     depth?: number;
   }) =>
     reqJson<BoardAnalysis>("/api/board/analyze", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  visualizerDataset: () => reqJson<VisualizerDataset>("/api/visualizer/dataset"),
+  visualizerChampionCard: (body: {
+    champion: string;
+    role?: string;
+    shell_id?: string;
+    min_picks?: number;
+    exclude?: string[];
+    custom_opponents?: string[];
+  }) =>
+    reqJson<VisualizerChampionCard>("/api/visualizer/champion-card", {
       method: "POST",
       body: JSON.stringify(body),
     }),

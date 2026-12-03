@@ -554,6 +554,78 @@ button.entity-inline:hover span { text-decoration: underline; }
 .pv-mv.ban { text-decoration: line-through; color: var(--text-muted); }
 .pv-mv em { font-style: normal; color: var(--text-dim); }
 
+/* Data Visualizer (SlicerDicer / Crystal Reports studio) */
+.seg {
+  display: inline-flex; border: 1px solid var(--border-strong); border-radius: 8px;
+  overflow: hidden; background: var(--bg-card);
+}
+.seg button {
+  padding: 6px 11px; border: none; border-right: 1px solid var(--border);
+  background: transparent; color: var(--text-muted); font-size: 12.5px; font-weight: 600;
+}
+.seg button:last-child { border-right: none; }
+.seg button:hover { color: var(--text); background: var(--bg-hover); }
+.seg button.on { background: var(--text); color: var(--bg); }
+.viz-shell { display: flex; flex-direction: column; gap: 14px; }
+.viz-layout { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 18px; align-items: start; }
+.viz-rail { display: flex; flex-direction: column; gap: 16px; padding: 16px; position: sticky; top: 68px; max-height: calc(100vh - 86px); overflow-y: auto; }
+.viz-block { display: flex; flex-direction: column; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.viz-block:last-child { border-bottom: none; padding-bottom: 0; }
+.viz-templates { display: flex; flex-direction: column; gap: 6px; }
+.viz-tpl {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--bg-card); text-align: left; transition: border-color 0.14s, background 0.14s;
+}
+.viz-tpl:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+.viz-tpl.active { border-color: var(--gold); background: color-mix(in oklab, var(--gold) 10%, var(--bg-card)); }
+.viz-tpl-name { font-weight: 700; font-size: 13.5px; color: var(--text); }
+.viz-tpl-sub { font-size: 11.5px; color: var(--text-muted); }
+.viz-select {
+  width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--bg-card); color: var(--text); font-size: 13px;
+}
+.viz-pill {
+  padding: 4px 9px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--bg-card); color: var(--text-muted); font-size: 11.5px; font-weight: 650;
+}
+.viz-pill.on { border-color: var(--gold); color: var(--text); background: color-mix(in oklab, var(--gold) 14%, var(--bg-card)); }
+.viz-search-wrap { position: relative; }
+.viz-search-wrap input { width: 100%; }
+.viz-dropdown {
+  position: absolute; inset: calc(100% + 4px) 0 auto 0; z-index: 30;
+  background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: 8px;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.25); display: flex; flex-direction: column; overflow: hidden;
+}
+.viz-dropdown button {
+  padding: 7px 10px; text-align: left; border: none; background: transparent;
+  font-size: 13px; color: var(--text);
+}
+.viz-dropdown button:hover { background: var(--bg-hover); }
+.viz-chip-x {
+  padding: 3px 8px; border-radius: 999px; border: 1px solid color-mix(in oklab, var(--neg) 50%, var(--border));
+  background: color-mix(in oklab, var(--neg) 12%, var(--bg-card)); color: var(--neg); font-size: 11.5px; font-weight: 650;
+}
+.viz-chip-quick {
+  padding: 3px 8px; border-radius: 999px; border: 1px dashed var(--border-strong);
+  background: transparent; color: var(--text-muted); font-size: 11px;
+}
+.viz-chip-quick:hover { color: var(--text); border-color: var(--text-muted); }
+.viz-check { display: flex; align-items: center; gap: 7px; margin-top: 9px; font-size: 12.5px; color: var(--text-muted); cursor: pointer; }
+.viz-stage { min-width: 0; display: flex; flex-direction: column; }
+.viz-canvas-frame {
+  background: var(--bg-elev); border: 1px solid var(--border); border-radius: 14px;
+  padding: 14px; display: flex; justify-content: center; align-items: flex-start;
+}
+.viz-svg { width: 100%; height: auto; display: block; border-radius: 10px; box-shadow: 0 12px 36px rgb(0 0 0 / 0.22); }
+.viz-svg-portrait { max-width: 760px; }
+.viz-hover-bar { margin-top: 10px; padding: 10px 14px; font-size: 13px; }
+.viz-table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+.viz-toast {
+  align-self: flex-end; padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 650;
+  background: color-mix(in oklab, var(--pos) 16%, var(--bg-card)); border: 1px solid var(--pos); color: var(--pos);
+}
+
 /* Modal */
 .modal-backdrop {
   position: fixed;
@@ -579,7 +651,8 @@ button.entity-inline:hover span { text-decoration: underline; }
   .game-row .gold-cell { grid-column: 2 / -1; max-width: 220px; }
 }
 @media (max-width: 960px) {
-  .grid-2, .grid-asymmetric, .grid-lanes { grid-template-columns: 1fr; }
+  .grid-2, .grid-asymmetric, .grid-lanes, .viz-layout { grid-template-columns: 1fr; }
+  .viz-rail { position: static; max-height: none; }
   .topbar { padding: 0 14px; gap: 14px; }
   .dossier-id { max-width: 100%; }
   .dossier-art { opacity: 0.35; width: 100%; }

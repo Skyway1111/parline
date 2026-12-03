@@ -4,13 +4,15 @@ import { AssetsContext, labelRole, Stat, withTransition } from "./ui";
 import { BoardHandoff, ProGamesView } from "./views/ProGamesView";
 import { ChampionView } from "./views/ChampionView";
 import { DraftBoardView } from "./views/DraftBoardView";
+import { VisualizerView } from "./views/VisualizerView";
 
-type TabId = "games" | "champions" | "board";
+type TabId = "games" | "champions" | "board" | "visualizer";
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: "games", label: "Pro games" },
   { id: "champions", label: "Champions" },
   { id: "board", label: "Draft board" },
+  { id: "visualizer", label: "Data visualizer" },
 ];
 
 export function App() {
@@ -147,6 +149,12 @@ export function App() {
                 onClearHandoff={() => setBoardHandoff(null)}
                 onInspectChampion={openChampion}
               />
+            </div>
+          )}
+
+          {meta && visited.has("visualizer") && (
+            <div style={{ display: tab === "visualizer" ? "contents" : "none" }}>
+              <VisualizerView meta={meta} onInspectChampion={openChampion} />
             </div>
           )}
         </main>

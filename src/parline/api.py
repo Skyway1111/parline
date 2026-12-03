@@ -14,7 +14,7 @@ import numpy as np
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -22,6 +22,7 @@ from parline.engine import RosterMember, evaluate_draft_item_synergy
 from parline.engine.closed_loop import _default_member
 from parline.roles import ROLE_ORDER
 from parline.store import PRESET_MATCHUPS, get_store
+from parline.visualizer import build_champion_card_data, build_visualizer_dataset, fetch_ddragon_image
 
 _COMPUTE_LOCK = threading.Lock()
 
@@ -869,6 +870,55 @@ async def api_players_poe(
     valid_sort = sort_by if sort_by in ("poe_gd15", "poe_gd25", "poe_xp15", "eff_n") else "poe_gd15"
     out.sort(key=lambda x: x[valid_sort], reverse=(order.lower() != "asc"))
     return {"players": out[:limit], "total": len(out)}
+
+
+class VisualizerCardRequest(BaseModel):
+    champion: str
+    role: str | None = None
+    shell_id: str = "frontline_hypercarry"
+    min_picks: int = 20
+    exclude: list[str] = Field(default_factory=list)
+    custom_opponents: list[str] | None = None
+
+
+@app.get("/api/visualizer/dataset")
+async def api_visualizer_dataset() -> dict[str, Any]:
+    """Unified SlicerDicer flat dataset of all played (champion, role) slots with par, volatility & pro stats."""
+    st = get_store()
+    with _COMPUTE_LOCK:
+        return build_visualizer_dataset(st)
+
+
+@app.post("/api/visualizer/champion-card")
+async def api_visualizer_champion_card(req: VisualizerCardRequest) -> dict[str, Any]:
+    """Dynamic Champion Social Card + 2026 Pro Matchups Parity Table for any champion, role & comp shell."""
+    st = get_store()
+    role = req.role or st.primary_role(req.champion)
+    try:
+        with _COMPUTE_LOCK:
+            return build_champion_card_data(
+                st,
+                req.champion,
+                role,
+                shell_id=req.shell_id,
+                min_picks=req.min_picks,
+                exclude=req.exclude,
+                custom_opponents=req.custom_opponents,
+            )
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.get("/api/visualizer/proxy-image")
+def api_visualizer_proxy_image(url: str = Query(...)) -> Response:
+    """CORS-safe cached proxy for DDragon champion icons/splash so browser 2x PNG export works cleanly."""
+    try:
+        data, ctype = fetch_ddragon_image(url)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Asset fetch failed: {e}")
+    return Response(content=data, media_type=ctype, headers={"Cache-Control": "public, max-age=86400"})
 
 
 # Serve compiled frontend from web/dist if built
