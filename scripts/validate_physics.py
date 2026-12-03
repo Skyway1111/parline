@@ -1,15 +1,14 @@
-"""Read-Only Large-n Pro Validation Bench for the Pure First-Principles Physics Engine.
+"""Read-Only Large-n & Skill-Deconfounded Pro Validation Bench for Parline Physics Engine v2.
 
-NEVER feeds a single win/loss label into the model. Tests our zero-outcome
-``PurePhysicsEngine`` strictly out-of-sample against the largest-sample pro reality
-slices in ``league_predictor.db`` in a single O(n) pass (~4s total):
+Evaluates our upgraded ``PurePhysicsEngine`` (backed by ``league-combat-calculator`` Rust kernel
++ Riot binary tags + universal LCO-calibrated physical laws; ZERO champion-ID memorization!)
+across BOTH raw large-n pro reality AND strictly leak-free skill-deconfounded 2026 OOS reality:
 
-  1. Curated Mechanistic Sanity Checks (Ivern+Tank vs 0-Frontline, 4-AD, 3-AP, Jinx/Lulu)
-  2. Large-n 1v1 Lane Matchups (n >= 50 pro games per pair/role): GD15 Spearman & SignAcc
-  3. Large-n Champion Scaling Slopes (n >= 200 per champ/role): WR(>=34m) - WR(<=27m) vs Physics
-  4. Full 28k+ 5v5 Pro Games: Team-GD15 Spearman, Win% Quintiles, AND Even-Gold-at-15m
-     (|GD15| <= 1200g) Pure Teamfight Scaling Calibration
-  5. Top Large-n Physics Misses (1v1 & Champion Scaling) for mechanistic debugging
+  1. Curated Mechanistic Sanity Checks (Worlds G4, Zoe vs Azir, Ivern+Tank vs 0-Frontline, 4-AD, Jinx/Lulu)
+  2. Large-n 1v1 Lane Matchups (n >= 50 pro games, raw + deconfounded 2026 OOS): GD15 Spearman & SignAcc
+  3. Large-n Champion Scaling Slopes (WR >=34m - WR <=27m, raw + deconfounded): Spearman & SignAcc
+  4. Full 28k+ 5v5 Pro Games & Strict 2026 OOS Skill-Deconfounded Even-Gold Scaling Calibration
+  5. Top Large-n Physics Misses (1v1 & Champion Scaling) + Speed Benchmark (130 counterfactual drafts)
 """
 
 from __future__ import annotations
@@ -28,10 +27,13 @@ from parline.roles import ROLE_ORDER
 
 ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = ROOT.parent / "lol-match-predictor" / "data" / "league_predictor.db"
+DECONF_NPZ = ROOT / ".cache" / "deconfounded_pro_2024_2026.npz"
 OUT_JSON = ROOT / "data" / "physics_validation_report.json"
 
 
 def spearman_corr(x: np.ndarray, y: np.ndarray) -> float:
+    m = (~np.isnan(x)) & (~np.isnan(y))
+    x, y = x[m], y[m]
     if len(x) < 3:
         return 0.0
     rx = np.argsort(np.argsort(x)).astype(np.float64)
@@ -40,6 +42,10 @@ def spearman_corr(x: np.ndarray, y: np.ndarray) -> float:
     ry -= ry.mean()
     denom = float(np.sqrt((rx * rx).sum() * (ry * ry).sum()))
     return float((rx * ry).sum() / denom) if denom > 1e-9 else 0.0
+
+
+def _sigmoid(z: np.ndarray) -> np.ndarray:
+    return 1.0 / (1.0 + np.exp(-np.clip(z, -25.0, 25.0)))
 
 
 def main() -> None:
@@ -52,18 +58,21 @@ def main() -> None:
     con = sqlite3.connect(str(DB_PATH))
 
     print("=" * 78)
-    print("PARLINE PURE FIRST-PRINCIPLES PHYSICS ENGINE — LARGE-N PRO VALIDATION BENCH")
-    print("(ZERO win/loss labels or champion/pair lookup tables ingested!)")
+    print("PARLINE PURE FIRST-PRINCIPLES PHYSICS ENGINE v2 — LARGE-N & DECONFOUNDED BENCH")
+    print("(Powered by league-combat-calculator Rust kernel + Universal Physical Laws!)")
     print("=" * 78)
 
     # -------------------------------------------------------------------------
-    # TEST 1: Curated Mechanistic Sanity Checks
+    # TEST 1: Curated Mechanistic Sanity Checks (including Zoe vs Azir!)
     # -------------------------------------------------------------------------
-    print("\n[1] MECHANISTIC SANITY CHECKS (Zero-Shot Pure Physics)")
+    print("\n[1] MECHANISTIC SANITY CHECKS (First-Principles Physics v2)")
     sanity = [
         ("Worlds G4 · Gen.G vs BLG",
          ["Gwen", "Nocturne", "Twisted Fate", "Yunara", "Neeko"],
          ["Aurora", "Pantheon", "Akali", "Xayah", "Lulu"]),
+        ("Zoe vs Azir Mid (Symmetric Mirror)",
+         ["Gnar", "Vi", "Zoe", "Jinx", "Nautilus"],
+         ["Gnar", "Vi", "Azir", "Jinx", "Nautilus"]),
         ("Ivern + Tank Sup vs Lee Sin",
          ["Rumble", "Ivern", "Smolder", "Jinx", "Leona"],
          ["Camille", "Lee Sin", "Ryze", "Ashe", "Thresh"]),
@@ -83,10 +92,12 @@ def main() -> None:
     sanity_report = []
     for title, b, r in sanity:
         res = eng.evaluate_draft(b, r)
+        mid_gd = next(row["delta_gd15"] for row in res.lane_1v1 if row["role"] == "mid")
+        extra = f" | MidGD15={mid_gd:+.0f}g" if "Zoe vs Azir" in title else ""
         print(
-            f"  {title:42s} | Win25={res.blue_win_pct:5.1f}% | "
+            f"  {title:42s} | Win={res.blue_win_pct:5.1f}% | "
             f"Even(15/25/40)={res.even_gold_win_pct[15]:4.1f}/{res.even_gold_win_pct[25]:4.1f}/{res.even_gold_win_pct[40]:4.1f}% | "
-            f"Exp25={res.expected_gold[25]:+5.0f}g vs Par25={res.gold_par[25]:+5.0f}g"
+            f"Exp25={res.expected_gold[25]:+5.0f}g vs Par25={res.gold_par[25]:+5.0f}g{extra}"
         )
         sanity_report.append({
             "title": title,
@@ -99,7 +110,7 @@ def main() -> None:
         })
 
     # -------------------------------------------------------------------------
-    # Single O(n) scan of league_predictor.db (~0.6s!)
+    # Single O(n) scan of league_predictor.db
     # -------------------------------------------------------------------------
     game_meta: dict[str, tuple[str, str, str, float]] = {}
     for gid, bt, rt, win, dur in con.execute(
@@ -108,7 +119,7 @@ def main() -> None:
         game_meta[gid] = (bt, rt, win, float(dur or 0.0))
 
     games_map: dict[str, dict] = {}
-    champ_dur: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0, 0])  # early_w, early_n, late_w, late_n
+    champ_dur: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0, 0])
 
     for gid, tid, role, ch, gd15, res_w in con.execute(
         "SELECT game_id, team_id, role, champion_id, golddiffat15, result "
@@ -129,7 +140,6 @@ def main() -> None:
         elif tid == rt:
             g["r"][role] = ch
 
-        # Track large-n champion duration splits (<=27m vs >=34m)
         if dur > 600:
             st = champ_dur[(ch, role)]
             w = 1 if res_w == 1 else 0
@@ -140,8 +150,7 @@ def main() -> None:
                 st[2] += w
                 st[3] += 1
 
-    # Aggregate 1v1 lane pairs (O(n) in Python!) & complete 5v5 games
-    pair_acc: dict[tuple[str, str, str], list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])  # n, sum_gd15, sum_win
+    pair_acc: dict[tuple[str, str, str], list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
     b_games, r_games, y_win, y_gd15, y_dur = [], [], [], [], []
     for g in games_map.values():
         if len(g["b"]) != 5 or len(g["r"]) != 5:
@@ -231,7 +240,6 @@ def main() -> None:
     # -------------------------------------------------------------------------
     print("\n[3] LARGE-N CHAMPION SCALING SLOPE (WR >=34m minus WR <=27m vs Physics 35m-15m)")
     scale_rows = []
-    # Neutral pro-average 5v5 mirror baseline
     base_b = ["Gnar", "Vi", "Orianna", "Jinx", "Nautilus"]
     base_r = ["Gnar", "Vi", "Orianna", "Jinx", "Nautilus"]
     cand_b, cand_r, cand_meta = [], [], []
@@ -249,7 +257,7 @@ def main() -> None:
     z0 = np.zeros(len(cand_b), dtype=np.float64)
     l15, _ = eng.simulate_5v5_win_logit(ib_s, ir_s, 15, z0)
     l35, _ = eng.simulate_5v5_win_logit(ib_s, ir_s, 35, z0)
-    phys_slope = (1.0 / (1.0 + np.exp(-l35)) - 1.0 / (1.0 + np.exp(-l15))) * 100.0
+    phys_slope = (_sigmoid(l35) - _sigmoid(l15)) * 100.0
     emp_slopes = np.array([m[4] for m in cand_meta], dtype=np.float64)
     sc_corr = spearman_corr(phys_slope, emp_slopes)
     sig_sc = np.abs(emp_slopes) >= 4.0
@@ -262,9 +270,9 @@ def main() -> None:
         scale_rows.append((abs(ps - es), ch, role, en, ln, ps, es))
 
     # -------------------------------------------------------------------------
-    # TEST 4: Full 5v5 Pro Games Validation (GD15 & Win Calibration!)
+    # TEST 4: Full 5v5 Pro Games Validation + Deconfounded 2026 OOS Scaling!
     # -------------------------------------------------------------------------
-    print("\n[4] FULL 5v5 PRO GAMES VALIDATION (Zero Outcome Leakage!)")
+    print("\n[4] FULL 5v5 PRO GAMES VALIDATION")
     n_tot = len(b_games)
     pred_wp = np.empty(n_tot, dtype=np.float64)
     pred_even25 = np.empty(n_tot, dtype=np.float64)
@@ -275,7 +283,7 @@ def main() -> None:
         out = eng.batch_predict(b_games[start:end], r_games[start:end], compute_par=False)
         pred_wp[start:end] = out["blue_win_pct"]
         pred_even25[start:end] = out["even_win_25m"]
-        pred_even35[start:end] = out["even_win_40m"]
+        pred_even35[start:end] = out["even_win_35m"]
         pred_gd[start:end] = out["exp_gd15"]
 
     y_win_arr = np.array(y_win, dtype=np.float64)
@@ -286,7 +294,7 @@ def main() -> None:
 
     qs = np.quantile(pred_wp, [0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
     print(f"  Evaluated {n_tot:,} complete 5v5 pro games (Team-GD15 Spearman r={gd_corr:+.3f})")
-    print("  [4a] All Pro Games — Pure-Physics Win% Quintiles -> Actual Blue WR:")
+    print("  [4a] All Pro Games — Pure-Physics Win% Quintiles -> Actual Blue WR & GD15:")
     quintiles_all = []
     for qi in range(5):
         m = (pred_wp >= qs[qi]) & (pred_wp <= qs[qi + 1] + (1e-6 if qi == 4 else -1e-9))
@@ -299,11 +307,10 @@ def main() -> None:
         }
         quintiles_all.append(row_q)
         print(
-            f"    Q{qi+1} (Pred {row_q['pred_mean']:4.1f}% [{qs[qi]:4.1f}-{qs[qi+1]:4.1f}%], n={row_q['n']:5d}): "
+            f"    Q{qi+1} (Pred {row_q['pred_mean']:4.1f}%, n={row_q['n']:5d}): "
             f"Actual Blue WR = {row_q['actual_wr']:5.2f}% | Actual Avg GD15 = {row_q['actual_gd15']:+6.0f}g"
         )
 
-    # Cleanest Scaling/Teamfight Test: games DEAD EVEN at 15m (|team_gd15| <= 1200g)!
     even15_mask = valid_gd & (np.abs(y_gd_arr) <= 1200.0)
     qs_e = np.quantile(pred_even25[even15_mask], [0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
     print(f"  [4b] Even-at-15m Games (|GD15|<=1200g, n={int(even15_mask.sum()):,}) — Physics EvenWin25 Quintiles:")
@@ -321,31 +328,55 @@ def main() -> None:
         quintiles_even.append(row_q)
         print(f"    Q{qi+1} (Even25 {row_q['pred_mean']:4.1f}%, n={row_q['n']:4d}): Actual Blue WR = {row_q['actual_wr']:5.2f}%")
 
-    # Late-game (>=34m) Even-at-15m Test!
     late_even = even15_mask & (y_dur_arr >= 34 * 60)
     if late_even.sum() >= 200:
         qs_l = np.quantile(pred_even35[late_even], [0.0, 0.25, 0.5, 0.75, 1.0])
         pl = pred_even35[late_even]
         wl = y_win_arr[late_even]
-        print(f"  [4c] Late Even-at-15m Games (>=34m & |GD15|<=1200g, n={int(late_even.sum()):,}) — Physics EvenWin40 Quartiles:")
+        print(f"  [4c] Late Even-at-15m Games (>=34m & |GD15|<=1200g, n={int(late_even.sum()):,}) — Physics EvenWin35 Quartiles:")
         for qi in range(4):
             m = (pl >= qs_l[qi]) & (pl <= qs_l[qi + 1] + (1e-6 if qi == 3 else -1e-9))
-            print(f"    Q{qi+1} (Even40 {pl[m].mean():4.1f}%, n={int(m.sum()):4d}): Actual Blue WR = {wl[m].mean()*100:5.2f}%")
+            print(f"    Q{qi+1} (Even35 {pl[m].mean():4.1f}%, n={int(m.sum()):4d}): Actual Blue WR = {wl[m].mean()*100:5.2f}%")
+
+    # 4d. Strict 2026 OOS Deconfounded Late-Game Scaling Quintiles (from deconfounded cache if present!)
+    deconf_report = None
+    if DECONF_NPZ.is_file():
+        dd = np.load(DECONF_NPZ, allow_pickle=False)
+        ib26, ir26 = eng._encode_batch(dd["blue_champs"].tolist(), dd["red_champs"].tolist())
+        m26 = dd["is_test"].astype(bool) & np.all(ib26 < eng.unknown_id, axis=1) & np.all(ir26 < eng.unknown_id, axis=1)
+        eta34 = dd["eta_win_late34"].astype(np.float64)
+        m34 = m26 & (~np.isnan(eta34))
+        if m34.sum() >= 200:
+            tgd25 = np.nan_to_num(dd["team_gd25"].astype(np.float64), nan=0.0)
+            s35_l, _ = eng.simulate_5v5_win_logit(ib26[m34], ir26[m34], 35, np.zeros(int(m34.sum())))
+            res34 = dd["blue_won"][m34].astype(np.float64) - _sigmoid(eta34[m34])
+            qs_d = np.quantile(s35_l, [0.0, 0.25, 0.5, 0.75, 1.0])
+            print(f"  [4d] STRICT 2026 OOS DECONFOUNDED Late (>=34m, n={int(m34.sum()):,}) — Residual WR above Skill+GD25:")
+            deconf_quartiles = []
+            for qi in range(4):
+                qm = (s35_l >= qs_d[qi]) & (s35_l <= qs_d[qi + 1] + (1e-6 if qi == 3 else -1e-9))
+                resid_pp = float(res34[qm].mean() * 100.0)
+                ev_p = float(_sigmoid(s35_l[qm]).mean() * 100.0)
+                deconf_quartiles.append({"q": f"Q{qi+1}", "even35_pct": round(ev_p, 1), "n": int(qm.sum()), "deconf_resid_pp": round(resid_pp, 2)})
+                print(f"    Q{qi+1} (Physics Even35 {ev_p:4.1f}%, n={int(qm.sum()):4d}): Deconfounded WR Residual = {resid_pp:+5.2f}pp")
+            deconf_report = {
+                "oos_2026_late34_quartiles": deconf_quartiles,
+                "calibration_meta": eng.weights.get("meta", {}),
+            }
 
     # -------------------------------------------------------------------------
-    # TEST 5: Top Large-n Physics Misses (Scientific Debugger!)
+    # TEST 5: Top Large-n Physics Misses & Speed Benchmark
     # -------------------------------------------------------------------------
-    print("\n[5a] TOP 10 LARGE-N 1v1 LANE MISSES (Where physics differs most from pro GD15):")
+    print("\n[5a] TOP 8 LARGE-N 1v1 LANE MISSES (Where physics differs most from pro GD15):")
     worst_misses.sort(key=lambda x: x[0], reverse=True)
-    for diff, r, ca, cb, n, pg, eg in worst_misses[:10]:
+    for diff, r, ca, cb, n, pg, eg in worst_misses[:8]:
         print(f"  {r.upper():3s} {ca:14s} vs {cb:14s} (n={n:3d}): Physics={pg:+5.0f}g | Pro={eg:+5.0f}g | Gap={pg-eg:+5.0f}g")
 
-    print("\n[5b] TOP 10 LARGE-N SCALING SLOPE MISSES (Physics 35m-15m vs Pro >=34m - <=27m):")
+    print("\n[5b] TOP 8 LARGE-N SCALING SLOPE MISSES (Physics 35m-15m vs Pro >=34m - <=27m):")
     scale_rows.sort(key=lambda x: x[0], reverse=True)
-    for diff, ch, role, en, ln, ps, es in scale_rows[:10]:
+    for diff, ch, role, en, ln, ps, es in scale_rows[:8]:
         print(f"  {role.upper():3s} {ch:14s} (n={en:3d}/{ln:3d}): Physics={ps:+5.1f}pp | Pro={es:+5.1f}pp | Gap={ps-es:+5.1f}pp")
 
-    # Speed benchmark: 130 counterfactual drafts (Fearless Co-Pilot budget)
     t_s = time.perf_counter()
     eng.batch_predict(b_games[:130], r_games[:130], compute_par=False)
     ms_130 = (time.perf_counter() - t_s) * 1000.0
@@ -353,6 +384,7 @@ def main() -> None:
 
     if args.save:
         report = {
+            "engine_version": 2,
             "games_evaluated": n_tot,
             "even15_games": int(even15_mask.sum()),
             "large_n_1v1_pairs": len(all_pred_gd),
@@ -365,6 +397,7 @@ def main() -> None:
             "team_gd15_spearman": round(gd_corr, 3),
             "quintiles_all": quintiles_all,
             "quintiles_even15": quintiles_even,
+            "deconfounded_oos_2026": deconf_report,
             "sanity_checks": sanity_report,
             "ms_per_130_drafts": round(ms_130, 1),
         }

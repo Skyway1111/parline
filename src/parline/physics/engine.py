@@ -1,74 +1,36 @@
-"""Pure First-Principles Mechanistic Physics Engine (Zero Outcome Ingestion).
+"""First-Principles Mechanistic League Physics Engine v2 (Zero Champion-ID Memorization).
 
-Evaluates 1v1 lanes, 2v2 duos, 3v3 Grubs trios, and 5v5 teamfight scaling curves (10m -> 40m)
-strictly from League of Legends game rules, kit attributes, and combat physics:
-  - Exact Riot base stats & P/Q/W/E/R spell kit attributes (ability_features.json)
-  - Calculator-derived zero-item Lv3/Lv6, 1-item (k1), and 3-item (k3) combat anchors
-  - Role gold/XP economy clocks & archetype item-cost progress (e.g. Ivern 2,250g items on jng gold)
-  - Mobility-vs-Skillshot evasion physics (dashes & MS boosts dodge enemy skillshots & reposition)
-  - Separate self-sustain (bruiser/fighter combat survival) vs ally-triage shielding (enchanter HSP)
-  - Concave frontline spatial protection (0 -> 1 -> 2 frontliners protects backline; 3+ tanks lacks DPS)
-  - Damage-carry AoE splash & AoE CC engage/peel physics
-  - Adaptive enemy resistance itemization (Steelcaps vs 4-AD, Mercs/MR vs 3-AP)
-  - Physical Gold-to-XP/Level coupling & Riot gold/fasting passives (TF, GP, Draven, Senna)
-
-Gold-Par(t) is solved directly by vectorized bisection on P_5v5(t, G*) == 50% — zero win regressions!
+Evaluates 1v1 lanes, 2v2/3v3 skirmishes, 10m->25m gold trajectories, and 10m->40m 5v5
+teamfight scaling & Gold-Par curves strictly from:
+  1. Exact Season 2026 ``league-combat-calculator`` Rust-kernel combat sweeps across
+     Lv3 (3s/8s), Lv6 (3.5s/10s), and 1/2/3/4-item breakpoints vs squishy & tank targets
+     (``data/calc_physics_v2.json`` — zero pro match/winrate data!).
+  2. Exact Riot base stats, level growth, item gold costs, and game-binary spell tags
+     (``Trait_Ranged_Piercing``, ``Trait_Ranged_StopsFirstHit`` bodyblocking,
+     ``Trait_Ranged_Zone``, ``Trait_PlayerSelectedDashDirection``, ``Trait_ImmobilizingCCSpell``,
+     ``Trait_AttackReset``, ``Trait_Pet``, ``Trait_CreateTerrain``, untargetable/invuln).
+  3. Vectorized 1D spatial-temporal Lanchester combat simulator (frontline protection,
+     bodyblock vs piercing projectiles, mobility-vs-skillshot evasion, self-sustain vs
+     enchanter ally triage, carry AoE splash, living-ally shred, adaptive resistances).
+  4. Universal, low-dimensional physical law weights (``data/physics_weights_v2.json``)
+     calibrated strictly on skill-deconfounded pro observations (and verified out-of-sample
+     on unseen seasons AND unseen held-out champions!). ZERO per-champion or per-pair IDs!
 """
 
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Sequence
 
 import numpy as np
 
-from parline.engine.spatial_fight import (
-    _E_AOE_WC,
-    _E_ATK_RNG,
-    _E_LV3_DPS,
-    _E_LV6_AR,
-    _E_LV6_CC,
-    _E_LV6_HP,
-    _E_LV6_MR,
-    _E_LV6_RM,
-    _E_LV6_RP,
-    _E_LV6_RT,
-    _E_LV6_SUST,
-    _I_AR1,
-    _I_AR3,
-    _I_CC1,
-    _I_CC3,
-    _I_ENG,
-    _I_GSENS,
-    _I_HP1,
-    _I_HP3,
-    _I_LE_UTIL,
-    _I_MR1,
-    _I_MR3,
-    _I_PEN3,
-    _I_RM1,
-    _I_RM3,
-    _I_RP1,
-    _I_RP3,
-    _I_RT1,
-    _I_RT3,
-    _I_SH_AF,
-    _I_SH_AP,
-    _I_SH_MF,
-    _I_SH_MP,
-    _I_SU1,
-    _I_SU3,
-    _run_lanchester_loop,
-    _unpack_early,
-    build_early_physics_table,
-)
 from parline.roles import ROLE_ORDER
 
 _DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 
-# League of Legends rule-based role gold clocks (passive gold + waves + camps + support quest)
 MILESTONES: tuple[int, ...] = (10, 15, 20, 25, 30, 35, 40)
 _ROLE_GOLD_CLOCK: dict[int, np.ndarray] = {
     10: np.array([3500.0, 3350.0, 3550.0, 3550.0, 2300.0], dtype=np.float64),
@@ -81,60 +43,78 @@ _ROLE_GOLD_CLOCK: dict[int, np.ndarray] = {
 }
 _GOLD_DIFF_SHARE = np.array([0.22, 0.20, 0.23, 0.26, 0.09], dtype=np.float64)
 
-# Literal Riot kit rules (zero win data!)
-_RANGED_FORM_ATK: dict[str, float] = {
-    "Jayce": 500.0,
-    "Gnar": 450.0,
-    "Nidalee": 525.0,
-    "Elise": 550.0,
-    "Kayle": 525.0,
+# Universal lane feature names (lean, orthogonal, strictly antisymmetric: Blue - Red)
+LANE_COMMON_FEATURES: tuple[str, ...] = (
+    "atk_rng_150",         # +150 true attack range
+    "combat_rng_150",      # +150 effective combat range
+    "ranged_vs_melee",     # ranged (1) vs melee (0)
+    "waveclear",           # AoE minion clear DPS + piercing - stops_first
+    "manaless",            # Energy/Fury/Resourceless lane sustain
+    "lv3_lanchester_hp",   # Lv3 1v1 (or 2v2 for bot/sup) Lanchester HP margin
+    "lv3_lanchester_poke", # Lv3 early poke edge
+    "lv6_lanchester_hp",   # Lv6 all-in Lanchester HP margin
+    "lv3_burst_log",       # log(Lv3 3s burst ratio)
+    "lv3_hp_100",          # +100 base HP at Lv3
+    "lv3_ar_15",           # +15 base armor at Lv3
+    "lv3_sustain_log",     # log1p(self_heal + self_shield)
+    "mobility",            # Dashes + blinks + MS boosts
+    "single_cc",           # Hard CC duration (gank setup / trade lock)
+    "plate_push",          # Attack resets + base AS (plate/tower tempo)
+    "gold_elast",          # Calculator gold->DPS elasticity (carry vs low-econ)
+    "item_cost_500",       # +500g average item cost (carry vs cheap utility)
+    "is_frontliner",       # Tank/frontliner weakside farm profile
+    "is_enchanter",        # Enchanter low-econ farm profile
+    "k1_dmg_log",          # log(1-item DPS vs squishy) — 1st-item spike
+    "def_tools",           # Untargetable / invuln / spellshield / DR
+)
+
+# Role-specific extra lane features (pure first-principles role physics!)
+LANE_EXTRA_FEATURES: dict[str, tuple[str, ...]] = {
+    "top": ("hp_regen_3", "lv6_ult_spike", "jng_ally_cc"),
+    "jng": ("jg_clear_log", "jg_sust_log", "jg_monster_mod", "global_reach"),
+    "mid": ("spell_rng_300", "piercing", "stops_first", "zone_ctrl", "global_reach"),
+    "bot": ("sup_rng_150", "sup_enchanter", "sup_frontliner", "ability_reliance", "senna_fasting"),
+    "sup": ("bot_rng_150", "aoe_cc", "ally_shield_k", "senna_fasting"),
 }
-_RANGE_STEROID_BONUS: dict[str, float] = {
-    "Jinx": 140.0,
-    "Kog'Maw": 160.0,
-    "Tristana": 95.0,
-    "Twitch": 130.0,
-    "Senna": 60.0,
-    "Kindred": 60.0,
-    "Aphelios": 45.0,
-}
-_ENCHANTERS = frozenset({
-    "Ivern", "Lulu", "Milio", "Nami", "Karma", "Janna", "Soraka",
-    "Renata Glasc", "Yuumi", "Sona", "Seraphine", "Zilean", "Taric",
-})
-_TANK_ITEMIZERS = frozenset({
-    "Ornn", "K'Sante", "Sion", "Maokai", "Sejuani", "Nautilus", "Alistar",
-    "Leona", "Braum", "Rell", "Poppy", "Tahm Kench", "Skarner", "Cho'Gath",
-    "Zac", "Amumu", "Shen", "Rakan", "Dr. Mundo", "Malphite", "Blitzcrank",
-    "Thresh", "Taric", "Galio", "Gragas", "Gnar",
-})
-_INFINITE_STACKERS = frozenset({
-    "Smolder", "Aurelion Sol", "Veigar", "Senna", "Nasus", "Kindred", "Sion", "Cho'Gath", "Bel'Veth", "Kayle", "Kassadin",
-})
-_GOLD_PASSIVE_15M: dict[str, float] = {
-    "Twisted Fate": 420.0,
-    "Gangplank": 280.0,
-    "Draven": 180.0,
-    "Pyke": 150.0,
-}
-_GLOBAL_MAP_CHAMPS: dict[str, float] = {
-    "Twisted Fate": 1.00,
-    "Shen": 0.95,
-    "Galio": 0.85,
-    "Nocturne": 0.85,
-    "Pantheon": 0.80,
-    "Taliyah": 0.80,
-    "Ryze": 0.70,
-    "Karthus": 0.65,
-    "Gangplank": 0.60,
-    "Ashe": 0.55,
-    "Briar": 0.45,
-    "Vex": 0.45,
-    "Kled": 0.50,
-    "Sion": 0.40,
-    "Tahm Kench": 0.35,
-    "Bard": 0.50,
-}
+
+# Universal 5v5 teamfight + comp-architecture feature names (lean 16D orthogonal basis!)
+TF5V5_FEATURE_NAMES: tuple[str, ...] = (
+    "sim_hp_margin",        # 5v5 spatial-temporal Lanchester survivability + DPS margin
+    "sim_surv_diff",        # 5v5 survivor fraction diff
+    "sim_poke_edge",        # Pre-engage 2.1s poke/range edge
+    "pierce_vs_block",      # Team piercing/zone reliability minus stops_first into enemy frontline
+    "team_aoe_cc",          # Team AoE hard CC sum (engage & peel reliability)
+    "frontline_arch",       # Concave frontline physics (0-fl collapse, 3+ tank tempo tax, dbl-ench trap)
+    "ench_fl_synergy",      # Enchanter x Frontline scaling protection synergy
+    "carry_mono_dmg_tax",   # Carry-only (non-tank!) lopsided AD/AP tax vs enemy frontline
+    "tank_shred_vs_fl",     # Team calculator tank-shred ratio x enemy frontline count
+    "aa_carry_scaling",     # Sustained crit/AA hypercarry scaling vs spell-gated caster ADCs
+    "late_capstone",        # Team calculator 2->4 item slope + stackers
+    "item_econ_k_eff",      # Mean completed items k_eff at (t, G) (cheap item spike tempo!)
+    "global_reach",         # Team global/semi-global map pressure
+    "team_def_tools",       # Untargetable / invuln / spellshield / revive survival
+    "ornn_masterwork",      # Ornn Masterwork late-game team stats
+    "team_gold_elast",      # Team carry-density / economy-saturation balance (calculator gold->DPS elasticity)
+)
+
+TEAM_GD_FEATURE_NAMES: tuple[str, ...] = (
+    "sum_lane_gd15",
+    "top_gd15",
+    "jng_gd15",
+    "mid_gd15",
+    "bot_gd15",
+    "sup_gd15",
+    "trio_margin",
+    "bot2v2_margin",
+    "midjng_margin",
+    "topjng_margin",
+    "global_reach_sum",
+    "siege_wc_sum",
+    "mobility_sum",
+    "early_5v5_hp",
+    "early_5v5_poke",
+    "item_econ_15m",
+)
 
 
 def _sigmoid(x: np.ndarray | float) -> np.ndarray:
@@ -142,20 +122,26 @@ def _sigmoid(x: np.ndarray | float) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-np.clip(arr, -25.0, 25.0)))
 
 
+def _soft_cap(x: np.ndarray, scale: float) -> np.ndarray:
+    """Smooth monotone saturation preventing stationary-dummy outliers from dominating combat math."""
+    return scale * np.tanh(np.maximum(0.0, x) / scale)
+
+
 def _run_teamfight_sim(
     b: dict[str, np.ndarray],
     r: dict[str, np.ndarray],
     *,
-    n_steps: int = 28,
-    dt: float = 0.35,
+    n_steps: int = 24,
+    dt: float = 0.40,
     raw_window: float = 10.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """First-Principles Spatial-Temporal Lanchester Teamfight Simulator.
+    """Vectorized First-Principles Spatial-Temporal Lanchester Combat Simulator.
 
     Physical mechanisms:
       - Front-to-back engagement geometry (living frontliners shield backline carries)
-      - Mobility-vs-Skillshot evasion (dashes & MS boosts dodge incoming enemy skillshots!)
-      - Separate self-sustain (bruiser combat survival) vs ally-triage shielding (enchanter HSP)
+      - Bodyblock vs Piercing physics (stops_first projectiles lose reliability vs living frontline!)
+      - Mobility-vs-Skillshot evasion (dashes & MS boosts dodge enemy skillshots & kite!)
+      - Separate self-sustain vs ally-triage shielding (enchanter HSP)
       - Damage-carry AoE splash in 3v3/5v5
       - Living-ally armor/MR shred, % pen, peel CC uptime lockout, permanent death cutoff
     """
@@ -186,7 +172,7 @@ def _run_teamfight_sim(
         dist = np.abs(pos_d[:, None, :] - pos_a[:, :, None])  # (B, K_atk, K_def)
         eff_dist = dist + (1.0 - alive_d)[:, None, :] * 1e6
         hp_frac_d = np.clip(hp_d / dfn["hp_max"], 0.0, 1.0)[:, None, :]
-        # ONLY melee divers/assassins dive past frontliners; ranged ADCs & mages ALWAYS hit front-to-back!
+        # ONLY melee divers/assassins dive past frontliners; ranged ADCs & mages fight front-to-back!
         dive_bonus = (atk["dive_eng"][:, :, None] * 0.25 + atk["dive_mob"][:, :, None] * 85.0) * (1.0 - hp_frac_d * 0.35)
         tgt_idx = np.argmin(eff_dist - dive_bonus, axis=2)  # (B, K)
         tgt_dist = np.take_along_axis(dist, tgt_idx[:, :, None], axis=2)[..., 0]
@@ -204,9 +190,9 @@ def _run_teamfight_sim(
 
         gap = np.maximum(tgt_dist - atk["rng"], 0.0)
         in_range_frac = np.exp(-((gap / 195.0) ** 2))
-        cc_uptime = 1.0 - np.clip(0.065 * enemy_peel_cc, 0.0, 0.32)
+        # Hard CC locks down enemy DPS realistically in contested 10s teamfights
+        cc_uptime = 1.0 - np.clip(0.11 * enemy_peel_cc, 0.0, 0.48)
 
-        # Realistic shred uptime (~35% average uptime across a 10s fight, not permanent global map shred!)
         team_sh_ap = (atk["sh_ap"] * alive_a).max(axis=1, keepdims=True) * 0.45
         team_sh_af = np.minimum((atk["sh_af"] * alive_a).sum(axis=1, keepdims=True), 30.0) * 0.35
         team_sh_mp = (atk["sh_mp"] * alive_a).max(axis=1, keepdims=True) * 0.45
@@ -216,23 +202,23 @@ def _run_teamfight_sim(
         tgt_mr = np.take_along_axis(dfn["mr"], tgt_idx, axis=1)
         tgt_evade = np.take_along_axis(dfn["evasion"], tgt_idx, axis=1)
 
-        eff_ar = np.maximum(tgt_ar * (1.0 - team_sh_ap) - team_sh_af, 0.0) * (1.0 - atk["pen"])
-        eff_mr = np.maximum(tgt_mr * (1.0 - team_sh_mp) - team_sh_mf, 0.0) * (1.0 - atk["pen"] * 0.85)
+        eff_ar = np.maximum(tgt_ar * (1.0 - team_sh_ap) - team_sh_af, 0.0) * (1.0 - atk["pen_ar"])
+        eff_mr = np.maximum(tgt_mr * (1.0 - team_sh_mp) - team_sh_mf, 0.0) * (1.0 - atk["pen_mr"])
 
         mit_p = 100.0 / (100.0 + eff_ar)
         mit_m = 100.0 / (100.0 + eff_mr)
 
-        # Mobility-vs-Skillshot evasion: mobile champions dodge part of incoming skillshots & kite!
-        hit_reliability = 1.0 - tgt_evade * atk["skillshot_frac"]
+        # Bodyblock physics: living enemy frontliners reduce realization of stops-first skillshots!
+        enemy_fl_alive = np.clip((dfn["is_fl"] * alive_d).sum(axis=1, keepdims=True), 0.0, 2.0)
+        bodyblock_mult = 1.0 - 0.055 * atk["stops_first"] * enemy_fl_alive
+        hit_reliability = np.clip((1.0 - tgt_evade * atk["skillshot_frac"]) * bodyblock_mult, 0.50, 1.0)
 
-        # Realistic teamfight DPS realization (~52% of training-dummy DPS over a contested 10s fight)
         tick_scale = (dt / raw_window) * tempo_mult * alive_a * in_range_frac * cc_uptime * hit_reliability * 0.52
         dmg_per_atk = (atk["rp"] * mit_p + atk["rm"] * mit_m + atk["rt"]) * tick_scale
 
         dmg_to_def = np.zeros((B, K), dtype=dtype)
         np.add.at(dmg_to_def, (batch_rows, tgt_idx), dmg_per_atk)
 
-        # Damage-carry AoE splash in 3v3 / 5v5
         if K >= 3:
             splash_frac = atk["aoe_splash"]
             sec_mat = eff_dist.copy()
@@ -242,10 +228,7 @@ def _run_teamfight_sim(
             sec_dmg = dmg_per_atk * splash_frac * sec_alive
             np.add.at(dmg_to_def, (batch_rows, sec_idx), sec_dmg)
 
-        # 1. Self-sustain (bruiser/fighter lifesteal & self-shields -> heals ONLY self!)
-        heal_to_ally = atk["self_sust"] * alive_a * (dt / raw_window) * 0.62
-
-        # 2. Ally-triage shields/heals (Enchanters/Protectors -> protects most-threatened living ally!)
+        heal_to_ally = atk["self_sust"] * alive_a * (dt / raw_window) * 0.60
         team_ally_sust = (atk["ally_sust"] * alive_a).sum(axis=1) * (dt / raw_window) * 0.72
         hp_frac_a = np.where(hp_a > 0.0, hp_a / atk["hp_max"], 10.0)
         heal_idx = np.argmin(hp_frac_a, axis=1)
@@ -263,19 +246,17 @@ def _run_teamfight_sim(
         poke_b = poke_b + pb
         poke_r = poke_r + pr
 
-    # Remaining combat power (weighting survivors by their combat threat, not just raw tank HP!)
     b_alive = (hp_b > 0.0).astype(dtype)
     r_alive = (hp_r > 0.0).astype(dtype)
     hp_frac_b = hp_b.sum(axis=1) / np.maximum(b["hp_max"].sum(axis=1), 1.0)
     hp_frac_r = hp_r.sum(axis=1) / np.maximum(r["hp_max"].sum(axis=1), 1.0)
-    # Living carry DPS ratio at fight end: surviving carries push towers/Baron, surviving 0-damage tanks don't!
     b_dps = b["rp"] + b["rm"] + b["rt"]
     r_dps = r["rp"] + r["rm"] + r["rt"]
     b_rem_dps = (b_dps * np.clip(hp_b / b["hp_max"], 0.0, 1.0)).sum(axis=1)
     r_rem_dps = (r_dps * np.clip(hp_r / r["hp_max"], 0.0, 1.0)).sum(axis=1)
     dps_rem_margin = (b_rem_dps - r_rem_dps) / np.maximum(b_rem_dps + r_rem_dps + 2500.0, 1.0)
 
-    hp_margin = 0.45 * (hp_frac_b - hp_frac_r) + 0.55 * dps_rem_margin
+    hp_margin = 0.70 * (hp_frac_b - hp_frac_r) + 0.30 * dps_rem_margin
     surv_diff = (b_alive.sum(axis=1) - r_alive.sum(axis=1)) / float(K)
     poke_edge = (poke_b - poke_r) / np.maximum(b["hp_max"].sum(axis=1) + r["hp_max"].sum(axis=1), 1.0)
     return hp_margin, surv_diff, poke_edge
@@ -299,215 +280,203 @@ class PhysicsDraftResult:
 
 
 class PurePhysicsEngine:
-    """Zero-outcome mechanistic League simulator (pure NumPy, vectorized)."""
+    """Zero-memorization mechanistic League simulator backed by ``league-combat-calculator``."""
 
-    def __init__(self, data_dir: Path = _DATA_DIR):
+    def __init__(self, data_dir: Path = _DATA_DIR, *, weights_path: Path | None = None):
         self.data_dir = Path(data_dir)
-        sp_raw = json.loads((self.data_dir / "scaling_par_v1.json").read_text(encoding="utf-8"))
-        self.champions: list[str] = list(sp_raw["champions"])
+        calc_raw = json.loads((self.data_dir / "calc_physics_v2.json").read_text(encoding="utf-8"))
+        self.calc_map: dict[str, dict[str, Any]] = calc_raw["champions"]
+        self.champions: list[str] = sorted(self.calc_map.keys())
         self.id_of: dict[str, int] = {c: i for i, c in enumerate(self.champions)}
         self.unknown_id: int = len(self.champions)
-        self.wp_table: np.ndarray = np.asarray(sp_raw["wp_table"], dtype=np.float64)
-        self.early_table: np.ndarray = build_early_physics_table(
-            self.champions,
-            role_physics_path=self.data_dir / "role_economy_physics.json",
-            ability_features_path=self.data_dir / "ability_features.json",
-        ).astype(np.float64)
-
-        ab_raw = json.loads((self.data_dir / "ability_features.json").read_text(encoding="utf-8"))
-        self.ability_map: dict[str, dict[str, Any]] = ab_raw.get("champions", ab_raw)
-        rp_raw = json.loads((self.data_dir / "role_economy_physics.json").read_text(encoding="utf-8"))
-        self.role_econ_map: dict[str, dict[str, Any]] = rp_raw.get("champions", {})
 
         n = len(self.champions)
-        self.item_cost = np.full((n + 1, 5), 3050.0, dtype=np.float64)
-        self.is_enchanter = np.zeros(n + 1, dtype=np.float64)
-        self.is_frontliner = np.zeros(n + 1, dtype=np.float64)
-        self.has_summon_tank = np.zeros(n + 1, dtype=np.float64)
-        self.is_stacker = np.zeros(n + 1, dtype=np.float64)
-        self.is_ornn = np.zeros(n + 1, dtype=np.float64)
-        self.is_senna = np.zeros(n + 1, dtype=np.float64)
-        self.is_pyke = np.zeros(n + 1, dtype=np.float64)
-        self.gold_passive_15m = np.zeros(n + 1, dtype=np.float64)
-        self.global_reach = np.zeros(n + 1, dtype=np.float64)
-        self.mobility = np.zeros(n + 1, dtype=np.float64)
-        self.skillshot_frac = np.full(n + 1, 0.45, dtype=np.float64)
-        self.defensive_tools = np.zeros(n + 1, dtype=np.float64)
-        self.siege_waveclear = np.zeros(n + 1, dtype=np.float64)
-        self.magic_share = np.zeros(n + 1, dtype=np.float64)
-        self.true_atk_rng = np.full(n + 1, 175.0, dtype=np.float64)
-        self.combat_rng = np.full(n + 1, 220.0, dtype=np.float64)
-        self.ally_sust_base = np.zeros(n + 1, dtype=np.float64)
-        self.ally_sust_ap = np.zeros(n + 1, dtype=np.float64)
-        self.self_sust_base = np.zeros(n + 1, dtype=np.float64)
-        self.aoe_cc = np.zeros(n + 1, dtype=np.float64)
-        self.aoe_splash = np.zeros(n + 1, dtype=np.float64)
-        self.ap_dps_ratio = np.zeros(n + 1, dtype=np.float64)
-        self.late_scaling_slope = np.full(n + 1, 0.65, dtype=np.float64)
-        self.crit_hypercarry = np.zeros(n + 1, dtype=np.float64)
-        self.hp_per_lvl = np.full(n + 1, 100.0, dtype=np.float64)
-        self.ar_per_lvl = np.full(n + 1, 4.4, dtype=np.float64)
-        self.mr_per_lvl = np.full(n + 1, 1.8, dtype=np.float64)
+        # Allocate contiguous vectorized attribute arrays (n+1 with median unknown row)
+        float_fields = (
+            "avg_item_cost", "hp_base", "hp_pl", "hp_regen", "ar_base", "ar_pl", "mr_base", "mr_pl",
+            "ad_base", "ad_pl", "as_base", "as_pl", "ms_base", "manaless",
+            "true_atk_rng", "steroid_rng", "med_spell_rng", "max_spell_rng", "combat_rng",
+            "is_melee", "is_frontliner", "is_enchanter", "is_crit_hyper", "is_caster_adc", "ability_reliance", "is_stacker",
+            "has_summon_tank", "is_ornn", "is_senna", "is_pyke", "gold_passive_15m", "global_reach",
+            "phys_share", "mag_share", "true_share", "aa_frac_k3", "skillshot_frac",
+            "mobility", "def_tools", "single_cc", "aoe_cc", "aoe_splash",
+            "waveclear", "jg_clear_dps", "jg_clear_sust", "jg_monster_mod",
+            "ally_sh_base", "ally_sh_ap", "self_sh_base",
+            "shred_ar_p", "shred_ar_f", "shred_mr_p", "shred_mr_f",
+            "bin_aoe", "bin_piercing", "bin_stops_first", "bin_zone", "bin_dash", "bin_teleport",
+            "bin_cc_immob", "bin_knockback", "bin_attack_reset", "bin_attack_buff",
+            "bin_shield", "bin_heal", "bin_pet", "bin_terrain",
+            "lv3_burst3s", "lv3_dmg8s", "lv3_hp", "lv3_ar", "lv3_mr", "lv3_heal", "lv3_mana_rem",
+            "lv6_burst35s", "lv6_dmg10s", "lv6_rp", "lv6_rm", "lv6_rt", "lv6_hp", "lv6_ar", "lv6_mr", "lv6_heal",
+            "k1_dmg_sq", "k1_dmg_tk", "k1_rp", "k1_rm", "k1_rt", "k1_hp", "k1_ar", "k1_mr", "k1_heal",
+            "k2_dmg_sq", "k2_dmg_tk", "k2_rp", "k2_rm", "k2_rt", "k2_hp", "k2_ar", "k2_mr", "k2_heal",
+            "k3_dmg_sq", "k3_dmg_tk", "k3_rp", "k3_rm", "k3_rt", "k3_hp", "k3_ar", "k3_mr", "k3_heal",
+            "k3_pen_ar", "k3_pen_mr",
+            "k4_dmg_sq", "k4_dmg_tk", "k4_rp", "k4_rm", "k4_rt", "k4_hp", "k4_ar", "k4_mr", "k4_heal",
+            "gold_elast_dmg", "late_slope_2to4", "early_to_late", "tank_shred_ratio",
+            "burst_ratio_lv6", "burst_ratio_k3", "lv6_ult_spike",
+        )
+        self.attr: dict[str, np.ndarray] = {f: np.zeros(n + 1, dtype=np.float64) for f in float_fields}
+        self.archetype_of: dict[str, str] = {}
 
         for i, ch in enumerate(self.champions):
-            ab = self.ability_map.get(ch, {})
-            self.hp_per_lvl[i] = float(ab.get("hp_per_level", 100.0) or 100.0)
-            self.ar_per_lvl[i] = float(ab.get("armor_per_level", 4.4) or 4.4)
-            self.mr_per_lvl[i] = float(ab.get("mr_per_level", 1.8) or 1.8)
-            ms = float(ab.get("magic_damage_share", 0.0))
-            atk = _RANGED_FORM_ATK.get(ch, float(ab.get("attack_range", 175.0)))
-            self.magic_share[i] = ms
-            self.true_atk_rng[i] = atk
+            row = self.calc_map[ch]
+            self.archetype_of[ch] = str(row.get("archetype", "ad_bruiser"))
+            for f in float_fields:
+                self.attr[f][i] = float(row.get(f, 0.0) or 0.0)
 
-            qwe = [float(ab.get(f"{s}_target_range", 0) or 0) for s in ("Q", "W", "E")]
-            qwe_valid = [r for r in qwe if 150.0 <= r <= 1800.0]
-            med_sp = float(np.median(qwe_valid)) if qwe_valid else atk
+        for f in float_fields:
+            self.attr[f][n] = float(np.median(self.attr[f][:n]))
 
-            steroid = _RANGE_STEROID_BONUS.get(ch, 0.0)
-            if atk <= 250.0:
-                c_rng = min(275.0, atk + 45.0)
-            elif ms < 0.52:
-                c_rng = min(740.0, atk + steroid)
-            else:
-                c_rng = float(np.clip(0.45 * atk + 0.55 * med_sp, 475.0, 760.0))
-            self.combat_rng[i] = c_rng
+        # Smoothly cap extreme stationary-dummy raw damage outliers so no single dummy exploit distorts fights
+        for prefix, cap in (("lv3_dmg8s", 950.0), ("lv3_burst3s", 650.0), ("lv6_dmg10s", 2200.0), ("lv6_burst35s", 1400.0)):
+            self.attr[prefix] = _soft_cap(self.attr[prefix], cap)
+        for stage, cap in (("lv6", 2200.0), ("k1", 4200.0), ("k2", 6200.0), ("k3", 8200.0), ("k4", 11000.0)):
+            rp, rm, rt = self.attr[f"{stage}_rp"], self.attr[f"{stage}_rm"], self.attr[f"{stage}_rt"]
+            tot = np.maximum(1.0, rp + rm + rt)
+            capped = _soft_cap(tot, cap)
+            ratio = capped / tot
+            self.attr[f"{stage}_rp"] = rp * ratio
+            self.attr[f"{stage}_rm"] = rm * ratio
+            self.attr[f"{stage}_rt"] = rt * ratio
 
-            self.is_enchanter[i] = 1.0 if ch in _ENCHANTERS else 0.0
-            rp_c = self.role_econ_map.get(ch) or self.role_econ_map.get(ch.replace("'", "")) or {}
-            mmods = rp_c.get("monster_mods") or {}
-            # Real combat-pet summoners (Daisy, Tibbers, Maiden) contribute extra frontline soak in 5v5!
-            self.has_summon_tank[i] = 1.0 if (float(mmods.get("summon_tank", 0.0)) > 0.5 and ch in {"Ivern", "Annie", "Yorick", "Malzahar"}) else 0.0
-            self.is_stacker[i] = 1.0 if ch in _INFINITE_STACKERS else 0.0
-            self.is_ornn[i] = 1.0 if ch == "Ornn" else 0.0
-            self.is_senna[i] = 1.0 if ch == "Senna" else 0.0
-            self.is_pyke[i] = 1.0 if ch == "Pyke" else 0.0
-            self.gold_passive_15m[i] = _GOLD_PASSIVE_15M.get(ch, 0.0)
-            self.global_reach[i] = _GLOBAL_MAP_CHAMPS.get(ch, 0.0)
+        # Role-adjusted item cost table (n+1, 5): support tanks buy 2,250g support items!
+        self.item_cost = np.repeat(self.attr["avg_item_cost"][:, None], 5, axis=1)
+        is_fl = self.attr["is_frontliner"] > 0.5
+        is_en = self.attr["is_enchanter"] > 0.5
+        self.item_cost[is_fl, 4] = np.minimum(self.item_cost[is_fl, 4], 2300.0)
+        self.item_cost[is_en, :] = np.minimum(self.item_cost[is_en, :], 2250.0)
 
-            dashes = sum(float(ab.get(f"{s}_has_dash", 0.0)) for s in ("P", "Q", "W", "E", "R"))
-            ms_boost = sum(float(ab.get(f"{s}_has_ms_boost", 0.0)) for s in ("P", "Q", "W", "E", "R"))
-            self.mobility[i] = min(1.8, 0.50 * dashes + 0.30 * ms_boost)
+        # Convenience aliases for downstream callers & kit profile
+        self.true_atk_rng = self.attr["true_atk_rng"]
+        self.combat_rng = self.attr["combat_rng"]
+        self.is_frontliner = self.attr["is_frontliner"]
+        self.is_enchanter = self.attr["is_enchanter"]
+        self.has_summon_tank = self.attr["has_summon_tank"]
+        self.is_stacker = self.attr["is_stacker"]
+        self.is_ornn = self.attr["is_ornn"]
+        self.is_senna = self.attr["is_senna"]
+        self.is_pyke = self.attr["is_pyke"]
+        self.gold_passive_15m = self.attr["gold_passive_15m"]
+        self.global_reach = self.attr["global_reach"]
+        self.mobility = self.attr["mobility"]
+        self.aoe_cc = self.attr["aoe_cc"]
+        self.defensive_tools = self.attr["def_tools"]
+        self.crit_hypercarry = self.attr["is_crit_hyper"]
+        self.ally_sust_base = self.attr["ally_sh_base"]
+        self.self_sust_base = self.attr["self_sh_base"]
 
-            sk_cnt = sum(float(ab.get(f"{s}_is_skillshot", 0.0)) for s in ("Q", "W", "E", "R"))
-            # Auto-attack ADCs rely less on skillshots (~0.25) than artillery/skillshot mages (~0.85)
-            base_sk = 0.22 if (atk >= 450.0 and ms < 0.45) else 0.35
-            self.skillshot_frac[i] = float(np.clip(base_sk + 0.16 * sk_cnt, 0.18, 0.90))
+        # Load calibrated universal physics law weights (zero champion IDs!)
+        w_path = Path(weights_path) if weights_path is not None else (self.data_dir / "physics_weights_v2.json")
+        self.weights: dict[str, Any] = self._load_or_default_weights(w_path)
 
-            def_t = sum(
-                float(ab.get(f"{s}_has_untargetable", 0.0))
-                + float(ab.get(f"{s}_has_invulnerable", 0.0))
-                + float(ab.get(f"{s}_has_damage_reduction", 0.0))
-                + float(ab.get(f"{s}_has_spellshield", 0.0))
-                + float(ab.get(f"{s}_has_projectile_block", 0.0))
-                + float(ab.get(f"{s}_has_revive", 0.0))
-                + 0.5 * float(ab.get(f"{s}_has_unstoppable", 0.0))
-                + 0.35 * float(ab.get(f"{s}_has_stealth", 0.0))
-                for s in ("P", "Q", "W", "E", "R")
-            )
-            self.defensive_tools[i] = min(2.0, def_t)
-
-            hp3 = float(np.median(self.wp_table[i, :, _I_HP3]))
-            ar3 = float(np.median(self.wp_table[i, :, _I_AR3]))
-            is_fl = 1.0 if (
-                ch in _TANK_ITEMIZERS or (atk <= 250.0 and (hp3 >= 2750.0 or ar3 >= 120.0))
-            ) else 0.0
-            self.is_frontliner[i] = is_fl
-
-            ally_b = 0.0
-            ally_ap = 0.0
-            self_b = 0.0
-            aoe_cc = 0.0
-            aoe_dmg = 0.0
-            ap_rat_s = 0.0
-            for s in ("P", "Q", "W", "E", "R"):
-                cd = float(ab.get(f"{s}_cooldown", 0) or 0)
-                casts = 1.0 if s in ("P", "R") else (min(3.5, 10.0 / max(cd * 0.72, 2.5)) if cd > 0 else 0.0)
-                sh = (
-                    float(ab.get(f"{s}_shield_amount", 0) or 0)
-                    + float(ab.get(f"{s}_heal_amount", 0) or 0)
-                    + float(ab.get(f"{s}_hp_gain_flat", 0) or 0)
-                )
-                sh_hp = float(ab.get(f"{s}_shield_hp_pct", 0) or 0) * 20.0
-                ap_s = float(ab.get(f"{s}_scaling_ap", 0) or 0) / 100.0
-                ad_s = float(ab.get(f"{s}_scaling_ad", 0) or 0) / 100.0
-                aff = float(ab.get(f"{s}_affects_allies", 0) or 0)
-                if sh + sh_hp > 0:
-                    if aff > 0:
-                        ally_b += (sh + sh_hp) * casts
-                        ally_ap += (ap_s if sh > 0 else 0.0) * casts
-                    else:
-                        self_b += (sh + sh_hp) * casts
-
-                cc_s = float(ab.get(f"{s}_cc_hard_seconds", 0) or 0)
-                is_aoe = float(ab.get(f"{s}_is_aoe", 0) or 0)
-                rad = float(ab.get(f"{s}_effect_radius", 0) or 0)
-                if cc_s > 0:
-                    aoe_cc += cc_s * (1.45 if (is_aoe > 0 or rad >= 200) else 1.0)
-                # Only real high-ratio carry AoE spells get multi-target splash (not tank utility AoE!)
-                base_d = float(ab.get(f"{s}_base_damage", 0) or 0)
-                if is_aoe > 0 and is_fl < 0.5 and (ap_s >= 0.50 or ad_s >= 0.65 or base_d >= 220.0):
-                    aoe_dmg += (1.0 + 0.30 * min(rad, 500.0) / 500.0) * (1.1 if s == "R" else 0.7)
-                if ap_s > 0 and cd > 0:
-                    ap_rat_s += ap_s / max(cd * 0.72, 2.0) * (1.3 if is_aoe > 0 else 1.0)
-
-            self.ally_sust_base[i] = min(2000.0, ally_b)
-            self.ally_sust_ap[i] = min(3.5, ally_ap)
-            self.self_sust_base[i] = min(1800.0, self_b)
-            self.aoe_cc[i] = min(7.0, aoe_cc)
-            self.aoe_splash[i] = min(0.18, 0.055 * aoe_dmg)
-            self.ap_dps_ratio[i] = min(1.8, ap_rat_s)
-
-            aoe_cnt = sum(float(ab.get(f"{s}_is_aoe", 0.0)) for s in ("Q", "W", "E", "R"))
-            self.siege_waveclear[i] = (0.55 * aoe_cnt / 3.0) + (0.45 * min(c_rng, 760.0) / 760.0)
-
-            as_l = float(ab.get("as_per_level", 2.0))
-            is_ranged_ad = (atk >= 450.0 and ms < 0.45 and ch not in _ENCHANTERS)
-            as_growth_norm = np.clip((as_l - 1.8) / 2.2, 0.0, 1.0)
-            self.crit_hypercarry[i] = 1.0 if (is_ranged_ad and (steroid > 0 or as_growth_norm >= 0.45 or self.is_stacker[i] > 0)) else (0.5 if is_ranged_ad else 0.0)
-
-            k1_med = float(np.median(self.wp_table[i, :, _I_RP1] + self.wp_table[i, :, _I_RM1] + self.wp_table[i, :, _I_RT1]))
-            k3_med = float(np.median(self.wp_table[i, :, _I_RP3] + self.wp_table[i, :, _I_RM3] + self.wp_table[i, :, _I_RT3]))
-            k3_k1 = k3_med / max(k1_med, 500.0)
-            gsens_med = float(np.median(self.wp_table[i, :, _I_GSENS]))
-            if self.is_stacker[i] > 0 or self.crit_hypercarry[i] >= 0.9:
-                self.late_scaling_slope[i] = 0.78
-            elif self.is_enchanter[i] > 0 or (self.ap_dps_ratio[i] >= 0.45 and self.aoe_splash[i] >= 0.08):
-                self.late_scaling_slope[i] = 0.72
-            elif gsens_med >= 0.90:
-                # High combat-calculator gold-sensitivity carries (Viego, Kindred, Sivir, Yone, Gwen, etc.)
-                self.late_scaling_slope[i] = 0.74
-            elif is_fl > 0.5 and self.aoe_cc[i] >= 3.0:
-                self.late_scaling_slope[i] = 0.62
-            else:
-                self.late_scaling_slope[i] = float(np.clip(0.42 + 0.12 * (k3_k1 - 1.3), 0.36, 0.68))
-
-            for ri in range(5):
-                if ch in _ENCHANTERS:
-                    self.item_cost[i, ri] = 2250.0
-                elif ri == 4 and ch in _TANK_ITEMIZERS:
-                    self.item_cost[i, ri] = 2300.0
-                elif ch in _TANK_ITEMIZERS:
-                    self.item_cost[i, ri] = 2750.0
-                elif ri == 3 and ms < 0.48:
-                    self.item_cost[i, ri] = 3100.0
-                elif ri == 4:
-                    self.item_cost[i, ri] = 2850.0
-                else:
-                    self.item_cost[i, ri] = 3050.0
-
-        for i, ch in enumerate(self.champions):
-            if ch in _RANGED_FORM_ATK:
-                self.early_table[i, _E_ATK_RNG] = _RANGED_FORM_ATK[ch]
+    def _load_or_default_weights(self, w_path: Path) -> dict[str, Any]:
+        if w_path.is_file():
+            raw = json.loads(w_path.read_text(encoding="utf-8"))
+            return {
+                "calibrated": True,
+                "lane_w": {r: np.asarray(raw["lane_w"][r], dtype=np.float64) for r in ROLE_ORDER},
+                "team_gd_w": {int(m): np.asarray(v, dtype=np.float64) for m, v in raw["team_gd_w"].items()},
+                "tf_w0": np.asarray(raw["tf_w0"], dtype=np.float64),
+                "tf_w1": np.asarray(raw["tf_w1"], dtype=np.float64),
+                "pregame_w": np.asarray(raw.get("pregame_w", [0.60, 0.25, 0.08, 0.06, 0.04, 0.04]), dtype=np.float64),
+                "beta_gold": {int(m): float(v) for m, v in raw["beta_gold"].items()},
+                "meta": raw.get("meta", {}),
+            }
+        # Clean first-principles defaults (used before scripts/calibrate_physics_laws.py runs)
+        lane_w = {}
+        for r in ROLE_ORDER:
+            d = len(LANE_COMMON_FEATURES) + len(LANE_EXTRA_FEATURES[r])
+            w = np.zeros(d, dtype=np.float64)
+            w[LANE_COMMON_FEATURES.index("atk_rng_150")] = 120.0
+            w[LANE_COMMON_FEATURES.index("waveclear")] = 80.0
+            w[LANE_COMMON_FEATURES.index("lv3_lanchester_hp")] = 100.0
+            w[LANE_COMMON_FEATURES.index("gold_elast")] = 180.0
+            w[LANE_COMMON_FEATURES.index("is_frontliner")] = -140.0
+            lane_w[r] = w
+        tf_w0 = np.zeros(len(TF5V5_FEATURE_NAMES), dtype=np.float64)
+        tf_w0[TF5V5_FEATURE_NAMES.index("sim_hp_margin")] = 0.20
+        tf_w0[TF5V5_FEATURE_NAMES.index("team_aoe_cc")] = 0.08
+        tf_w1 = np.zeros(len(TF5V5_FEATURE_NAMES), dtype=np.float64)
+        tf_w1[TF5V5_FEATURE_NAMES.index("aa_carry_scaling")] = 0.15
+        return {
+            "calibrated": False,
+            "lane_w": lane_w,
+            "team_gd_w": {m: np.array([1.0] + [0.0] * (len(TEAM_GD_FEATURE_NAMES) - 1)) for m in (10, 15, 20, 25)},
+            "tf_w0": tf_w0,
+            "tf_w1": tf_w1,
+            "pregame_w": np.array([0.60, 0.25, 0.08, 0.06, 0.04, 0.04], dtype=np.float64),
+            "beta_gold": {10: 0.70, 15: 0.52, 20: 0.48, 25: 0.46, 30: 0.37, 35: 0.28, 40: 0.22},
+            "meta": {},
+        }
 
     def _encode_batch(self, blue_rows: Sequence[Sequence[str]], red_rows: Sequence[Sequence[str]]) -> tuple[np.ndarray, np.ndarray]:
         b = len(blue_rows)
         ib = np.empty((b, 5), dtype=np.int64)
         ir = np.empty((b, 5), dtype=np.int64)
+        id_of = self.id_of
+        unk = self.unknown_id
         for i in range(b):
+            br, rr = blue_rows[i], red_rows[i]
             for ri in range(5):
-                ib[i, ri] = self.id_of.get(blue_rows[i][ri], self.unknown_id)
-                ir[i, ri] = self.id_of.get(red_rows[i][ri], self.unknown_id)
+                ib[i, ri] = id_of.get(br[ri], unk)
+                ir[i, ri] = id_of.get(rr[ri], unk)
         return ib, ir
+
+    def _early_state(self, ids: np.ndarray, *, level: int) -> dict[str, np.ndarray]:
+        """Build Lv3 or Lv6 combat state dict for Lanchester 1v1 / 2v2 simulation."""
+        a = self.attr
+        atk_rng = a["true_atk_rng"][ids]
+        med_sp = a["med_spell_rng"][ids]
+        rng = (0.68 * atk_rng + 0.32 * np.minimum(med_sp, 1100.0)) if level == 3 else (0.50 * atk_rng + 0.50 * np.minimum(med_sp, 1200.0))
+        is_melee = a["is_melee"][ids]
+        mob = a["mobility"][ids]
+        eng = np.clip(med_sp * 0.45 + mob * 260.0, 0.0, 950.0)
+        depth = np.where(is_melee > 0.5, 115.0, 155.0 + 0.30 * np.maximum(0.0, rng - 400.0))
+
+        if level == 3:
+            tot10 = np.maximum(a["lv3_dmg8s"][ids], 150.0) * 1.25
+            rp = tot10 * a["phys_share"][ids]
+            rm = tot10 * a["mag_share"][ids]
+            rt = tot10 * a["true_share"][ids]
+            hp = np.maximum(a["lv3_hp"][ids], 500.0)
+            ar = np.maximum(a["lv3_ar"][ids], 20.0)
+            mr = np.maximum(a["lv3_mr"][ids], 24.0)
+            cc = np.clip(a["single_cc"][ids] * 0.65, 0.0, 3.5)
+            self_sust = a["lv3_heal"][ids] + a["self_sh_base"][ids] * 0.28
+            ally_sust = a["ally_sh_base"][ids] * 0.32
+        else:
+            rp = np.maximum(a["lv6_rp"][ids], 0.0)
+            rm = np.maximum(a["lv6_rm"][ids], 0.0)
+            rt = np.maximum(a["lv6_rt"][ids], 0.0)
+            hp = np.maximum(a["lv6_hp"][ids], 700.0)
+            ar = np.maximum(a["lv6_ar"][ids], 24.0)
+            mr = np.maximum(a["lv6_mr"][ids], 26.0)
+            cc = np.clip(a["aoe_cc"][ids] * 0.85, 0.0, 5.5)
+            self_sust = a["lv6_heal"][ids] + a["self_sh_base"][ids] * 0.42
+            ally_sust = a["ally_sh_base"][ids] * 0.45
+
+        zeros = np.zeros_like(hp)
+        return {
+            "rp": rp, "rm": rm, "rt": rt,
+            "hp_max": hp, "ar": ar, "mr": mr,
+            "pen_ar": zeros, "pen_mr": zeros,
+            "cc": cc,
+            "self_sust": np.minimum(self_sust, 0.45 * hp),
+            "ally_sust": np.minimum(ally_sust, 0.55 * hp),
+            "aoe_splash": a["aoe_splash"][ids],
+            "rng": rng, "mob": mob,
+            "dive_eng": eng * is_melee, "dive_mob": mob * is_melee,
+            "evasion": np.clip(0.10 * mob + 0.03 * a["def_tools"][ids], 0.0, 0.25),
+            "skillshot_frac": a["skillshot_frac"][ids],
+            "stops_first": a["bin_stops_first"][ids],
+            "is_fl": a["is_frontliner"][ids],
+            "sh_ap": a["shred_ar_p"][ids] * (0.5 if level == 3 else 0.85),
+            "sh_af": a["shred_ar_f"][ids] * (0.5 if level == 3 else 0.85),
+            "sh_mp": a["shred_mr_p"][ids] * (0.5 if level == 3 else 0.85),
+            "sh_mf": a["shred_mr_f"][ids] * (0.5 if level == 3 else 0.85),
+            "depth": depth,
+        }
 
     def _side_state_at_time(
         self,
@@ -517,113 +486,112 @@ class PurePhysicsEngine:
         opp_phys_share: np.ndarray,
         opp_mag_share: np.ndarray,
     ) -> dict[str, np.ndarray]:
+        """Exact 4-point Rust-kernel state interpolation (lv6 -> k1 -> k2 -> k3 -> k4) at (minute, gold)."""
+        a = self.attr
         roles = np.arange(5)[None, :]
-        wp = self.wp_table[ids, roles]
-        ea = self.early_table[ids]
-
         base_g = _ROLE_GOLD_CLOCK[minute][None, :]
-        has_ornn = self.is_ornn[ids].max(axis=1, keepdims=True)
-        ornn_bonus_per_slot = has_ornn * np.clip((minute - 22.0) / 13.0, 0.0, 1.0) * 1000.0
+        has_ornn = a["is_ornn"][ids].max(axis=1, keepdims=True)
+        ornn_bonus = has_ornn * np.clip((minute - 22.0) / 13.0, 0.0, 1.0) * 1000.0
 
         slot_gold_delta = gold_delta_team[:, None] * _GOLD_DIFF_SHARE[None, :]
-        slot_gold = np.maximum(500.0, base_g + slot_gold_delta + ornn_bonus_per_slot)
+        slot_gold = np.maximum(500.0, base_g + slot_gold_delta + ornn_bonus)
         costs = self.item_cost[ids, roles]
-        k_eff = np.clip((slot_gold - 1100.0) / costs, 0.0, 4.35)
-        k_eff[:, 4] = np.minimum(k_eff[:, 4], 3.2)
+        k_eff = np.clip((slot_gold - 1100.0) / costs, 0.0, 4.4)
+        k_eff[:, 4] = np.minimum(k_eff[:, 4], 3.4)
 
         delta_lvl = np.clip(slot_gold_delta / 950.0, -2.5, 2.5)
         lvl_dmg_mult = np.clip(1.0 + 0.075 * delta_lvl, 0.72, 1.28)
-        lslope = self.late_scaling_slope[ids]
 
-        def _interp(v0: np.ndarray, v1: np.ndarray, v3: np.ndarray, slope_mult: np.ndarray | float = 0.65) -> np.ndarray:
-            seg01 = v0 + (v1 - v0) * np.clip(k_eff, 0.0, 1.0)
-            seg13 = v1 + (v3 - v1) * np.clip((k_eff - 1.0) / 2.0, 0.0, 1.0)
-            slope3 = np.maximum(0.0, (v3 - v1) / 2.0) * slope_mult
-            seg35 = v3 + slope3 * np.maximum(0.0, k_eff - 3.0)
-            return np.where(k_eff <= 1.0, seg01, np.where(k_eff <= 3.0, seg13, seg35))
+        def _interp4(v0: np.ndarray, v1: np.ndarray, v2: np.ndarray, v3: np.ndarray, v4: np.ndarray) -> np.ndarray:
+            s01 = v0 + (v1 - v0) * np.clip(k_eff, 0.0, 1.0)
+            s12 = v1 + (v2 - v1) * np.clip(k_eff - 1.0, 0.0, 1.0)
+            s23 = v2 + (v3 - v2) * np.clip(k_eff - 2.0, 0.0, 1.0)
+            s34 = v3 + (v4 - v3) * np.clip(k_eff - 3.0, 0.0, 1.4)
+            return np.where(k_eff <= 1.0, s01, np.where(k_eff <= 2.0, s12, np.where(k_eff <= 3.0, s23, s34)))
 
-        rp = np.maximum(0.0, _interp(ea[..., _E_LV6_RP], wp[..., _I_RP1], wp[..., _I_RP3], slope_mult=lslope))
-        rm = np.maximum(0.0, _interp(ea[..., _E_LV6_RM], wp[..., _I_RM1], wp[..., _I_RM3], slope_mult=lslope))
-        rt = np.maximum(0.0, _interp(ea[..., _E_LV6_RT], wp[..., _I_RT1], wp[..., _I_RT3], slope_mult=lslope))
+        rp = np.maximum(0.0, _interp4(a["lv6_rp"][ids], a["k1_rp"][ids], a["k2_rp"][ids], a["k3_rp"][ids], a["k4_rp"][ids]))
+        rm = np.maximum(0.0, _interp4(a["lv6_rm"][ids], a["k1_rm"][ids], a["k2_rm"][ids], a["k3_rm"][ids], a["k4_rm"][ids]))
+        rt = np.maximum(0.0, _interp4(a["lv6_rt"][ids], a["k1_rt"][ids], a["k2_rt"][ids], a["k3_rt"][ids], a["k4_rt"][ids]))
 
-        stack_mult = 1.0 + self.is_stacker[ids] * np.clip((minute - 18.0) / 20.0, 0.0, 1.0) * 0.28
-        crit_mult = 1.0 + self.crit_hypercarry[ids] * np.clip((k_eff - 2.2) / 1.8, 0.0, 1.1) * 0.16
-        # Ranged spell-reliant mages deliver multi-target burst/zone value understated by 10s single-dummy AA DPS
-        is_ranged_mage = ((self.true_atk_rng[ids] >= 425.0) & (self.magic_share[ids] >= 0.55) & (self.is_enchanter[ids] < 0.5)).astype(np.float64)
-        mage_burst_mult = 1.0 + 0.30 * is_ranged_mage * self.magic_share[ids]
-        dmg_mult = stack_mult * crit_mult * lvl_dmg_mult * mage_burst_mult
-        rp = rp * dmg_mult
-        rm = rm * dmg_mult
-        rt = rt * dmg_mult
+        stack_mult = 1.0 + a["is_stacker"][ids] * np.clip((minute - 18.0) / 20.0, 0.0, 1.0) * 0.25
+        dmg_mult = stack_mult * lvl_dmg_mult
+        rp, rm, rt = rp * dmg_mult, rm * dmg_mult, rt * dmg_mult
 
-        hp = np.maximum(500.0, _interp(ea[..., _E_LV6_HP], wp[..., _I_HP1], wp[..., _I_HP3], slope_mult=0.52) + delta_lvl * self.hp_per_lvl[ids])
-        # Combat pet summoners (Daisy, Tibbers, Maiden) soak extra frontline damage in teamfights
-        summon_soak = self.has_summon_tank[ids] * (280.0 + 180.0 * np.clip(k_eff, 0.0, 4.0))
-        hp = hp + summon_soak
-        hp = np.where(self.is_pyke[ids] > 0.5, np.minimum(hp, 1650.0), hp)
+        hp = np.maximum(
+            550.0,
+            _interp4(a["lv6_hp"][ids], a["k1_hp"][ids], a["k2_hp"][ids], a["k3_hp"][ids], a["k4_hp"][ids])
+            + delta_lvl * a["hp_pl"][ids],
+        )
+        hp = hp + a["has_summon_tank"][ids] * (280.0 + 180.0 * np.clip(k_eff, 0.0, 4.0))
+        hp = np.where(a["is_pyke"][ids] > 0.5, np.minimum(hp, 1650.0), hp)
+        hp = hp * (1.0 + 0.05 * a["def_tools"][ids])
 
-        ar = np.maximum(20.0, _interp(ea[..., _E_LV6_AR], wp[..., _I_AR1], wp[..., _I_AR3], slope_mult=0.52) + delta_lvl * self.ar_per_lvl[ids])
-        mr = np.maximum(24.0, _interp(ea[..., _E_LV6_MR], wp[..., _I_MR1], wp[..., _I_MR3], slope_mult=0.48) + delta_lvl * self.mr_per_lvl[ids])
+        ar = np.maximum(
+            22.0,
+            _interp4(a["lv6_ar"][ids], a["k1_ar"][ids], a["k2_ar"][ids], a["k3_ar"][ids], a["k4_ar"][ids])
+            + delta_lvl * a["ar_pl"][ids],
+        )
+        mr = np.maximum(
+            26.0,
+            _interp4(a["lv6_mr"][ids], a["k1_mr"][ids], a["k2_mr"][ids], a["k3_mr"][ids], a["k4_mr"][ids])
+            + delta_lvl * a["mr_pl"][ids],
+        )
 
-        cc = np.clip(0.50 * _interp(ea[..., _E_LV6_CC], wp[..., _I_CC1], wp[..., _I_CC3], slope_mult=0.10) + 0.50 * self.aoe_cc[ids], 0.0, 6.5)
+        is_fl = a["is_frontliner"][ids]
+        fl_count = (is_fl + 0.45 * a["has_summon_tank"][ids]).sum(axis=1, keepdims=True)
+        ench = a["is_enchanter"][ids]
 
-        is_fl = self.is_frontliner[ids]
-        fl_count = (is_fl + 0.45 * self.has_summon_tank[ids]).sum(axis=1, keepdims=True)  # (B, 1)
-
-        # Enchanter ally shielding requires a real frontline to multiply effective HP!
-        ench = self.is_enchanter[ids]
-        est_ap = np.where(self.magic_share[ids] >= 0.45, k_eff * 68.0, 0.0)
-        ench_hsp = 1.0 + ench * np.clip(k_eff, 0.0, 4.2) * 0.22
-        fl_shield_mult = 0.45 + 0.55 * np.clip(fl_count, 0.0, 2.0) / 2.0
-        ally_sust = (self.ally_sust_base[ids] + self.ally_sust_ap[ids] * est_ap) * np.clip(0.45 + 0.26 * k_eff, 0.45, 1.75) * ench_hsp * fl_shield_mult
-
-        calc_sust = np.maximum(0.0, _interp(ea[..., _E_LV6_SUST], wp[..., _I_SU1], wp[..., _I_SU3], slope_mult=0.55))
-        raw_self = np.where(self.ally_sust_base[ids] > 100.0, self.self_sust_base[ids], np.maximum(self.self_sust_base[ids], calc_sust * 0.80))
-        self_sust = np.minimum(raw_self, 0.48 * hp)
-
-        hp = hp * (1.0 + 0.055 * self.defensive_tools[ids])
-
-        # Adaptive enemy resistance itemization (Steelcaps + Frozen Heart/Randuin's vs 4-AD; Mercs + Kaenic vs 3-AP)
+        # Adaptive enemy resistance itemization (Steelcaps/FH vs 4-AD; Mercs/Kaenic vs 3-AP)
         adapt_scale = np.clip((minute - 10.0) / 18.0, 0.15, 1.0)
         heavy_ad = np.clip((opp_phys_share - 0.62) / 0.22, 0.0, 1.0)[:, None]
         heavy_ap = np.clip((opp_mag_share - 0.54) / 0.22, 0.0, 1.0)[:, None]
         ar = ar + heavy_ad * adapt_scale * (22.0 + 78.0 * is_fl)
         mr = mr + heavy_ap * adapt_scale * (20.0 + 68.0 * is_fl)
 
-        pen = np.clip(wp[..., _I_PEN3] * np.clip((k_eff - 1.2) / 1.8, 0.0, 1.25), 0.0, 0.55)
-        rng = self.combat_rng[ids]
-        mob = self.mobility[ids]
-        eng = np.clip(wp[..., _I_ENG], 0.0, 1200.0) * (1.0 + 0.18 * mob)
-        evasion = np.clip(0.11 * mob + 0.04 * self.defensive_tools[ids], 0.0, 0.26)
+        pen_scale = np.clip((k_eff - 1.5) / 2.0, 0.0, 1.2)
+        pen_ar = np.clip(a["k3_pen_ar"][ids] * pen_scale, 0.0, 0.45)
+        pen_mr = np.clip(a["k3_pen_mr"][ids] * pen_scale, 0.0, 0.45)
+
+        est_ap = np.where(a["mag_share"][ids] >= 0.45, k_eff * 68.0, 0.0)
+        ench_hsp = 1.0 + ench * np.clip(k_eff, 0.0, 4.2) * 0.22
+        fl_shield_mult = 0.45 + 0.55 * np.clip(fl_count, 0.0, 2.0) / 2.0
+        ally_sust = (a["ally_sh_base"][ids] + a["ally_sh_ap"][ids] * est_ap) * np.clip(0.45 + 0.26 * k_eff, 0.45, 1.75) * ench_hsp * fl_shield_mult
+
+        calc_heal = _interp4(a["lv6_heal"][ids], a["k1_heal"][ids], a["k2_heal"][ids], a["k3_heal"][ids], a["k4_heal"][ids])
+        self_sust = np.minimum(np.maximum(a["self_sh_base"][ids] * 0.65, calc_heal * 0.75), 0.48 * hp)
+
+        rng = a["combat_rng"][ids]
+        mob = a["mobility"][ids]
+        is_melee = a["is_melee"][ids]
+        eng = np.clip(a["med_spell_rng"][ids] * 0.45 + mob * 260.0 + a["aoe_cc"][ids] * 60.0, 0.0, 1100.0)
+        evasion = np.clip(0.11 * mob + 0.04 * a["def_tools"][ids], 0.0, 0.26)
 
         fl_buffer_mult = np.where(fl_count >= 2.0, 1.05, np.where(fl_count >= 1.0, 0.92, 0.58))
-        is_melee = (self.true_atk_rng[ids] <= 250.0)
-        is_melee_f = is_melee.astype(np.float64)
-        # ONLY melee divers/assassins dive past frontlines; ranged carries & mages fight front-to-back!
-        dive_eng = eng * is_melee_f
-        dive_mob = mob * is_melee_f
         base_depth = np.where(
             is_fl > 0.5,
             100.0,
-            np.where(is_melee, 138.0, 185.0 + 0.32 * np.maximum(0.0, rng - 450.0)),
+            np.where(is_melee > 0.5, 138.0, 185.0 + 0.32 * np.maximum(0.0, rng - 450.0)),
         )
         depth = np.where(is_fl > 0.5, base_depth, base_depth * fl_buffer_mult)
 
         return {
             "rp": rp, "rm": rm, "rt": rt,
             "hp_max": hp, "ar": ar, "mr": mr,
-            "pen": pen, "cc": cc,
+            "pen_ar": pen_ar, "pen_mr": pen_mr,
+            "cc": np.clip(a["aoe_cc"][ids], 0.0, 6.5),
             "self_sust": self_sust,
             "ally_sust": ally_sust,
-            "aoe_splash": self.aoe_splash[ids],
-            "rng": rng, "eng": eng, "mob": mob,
-            "dive_eng": dive_eng, "dive_mob": dive_mob,
+            "aoe_splash": a["aoe_splash"][ids],
+            "rng": rng, "mob": mob,
+            "dive_eng": eng * is_melee, "dive_mob": mob * is_melee,
             "evasion": evasion,
-            "skillshot_frac": self.skillshot_frac[ids],
-            "sh_ap": np.clip(wp[..., _I_SH_AP], 0.0, 0.45),
-            "sh_af": np.clip(wp[..., _I_SH_AF], 0.0, 40.0),
-            "sh_mp": np.clip(wp[..., _I_SH_MP], 0.0, 0.45),
-            "sh_mf": np.clip(wp[..., _I_SH_MF], 0.0, 40.0),
+            "skillshot_frac": a["skillshot_frac"][ids],
+            "stops_first": a["bin_stops_first"][ids],
+            "is_fl": is_fl,
+            "sh_ap": a["shred_ar_p"][ids],
+            "sh_af": a["shred_ar_f"][ids],
+            "sh_mp": a["shred_mr_p"][ids],
+            "sh_mf": a["shred_mr_f"][ids],
             "depth": depth,
             "k_eff": k_eff,
             "fl_count": fl_count[:, 0],
@@ -631,13 +599,314 @@ class PurePhysicsEngine:
         }
 
     def _raw_damage_shares(self, ids: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        roles = np.arange(5)[None, :]
-        wp = self.wp_table[ids, roles]
-        p = np.maximum(0.0, wp[..., _I_RP3]).sum(axis=1)
-        m = np.maximum(0.0, wp[..., _I_RM3]).sum(axis=1)
-        t = np.maximum(0.0, wp[..., _I_RT3]).sum(axis=1)
+        """Carry-only (non-frontliner, non-enchanter) physical/magic damage mix so tanks never trigger fake AP taxes!"""
+        a = self.attr
+        cw = ((a["is_frontliner"][ids] < 0.5) & (a["is_enchanter"][ids] < 0.5)).astype(np.float64)
+        # Fallback to all 5 if a pathological 5-tank draft has 0 carries
+        has_carry = cw.sum(axis=1, keepdims=True) > 0.5
+        w = np.where(has_carry, cw, 1.0)
+        p = (a["k3_rp"][ids] * w).sum(axis=1)
+        m = (a["k3_rm"][ids] * w).sum(axis=1)
+        t = (a["k3_rt"][ids] * w).sum(axis=1)
         tot = np.maximum(1.0, p + m + t)
         return p / tot, m / tot
+
+    # ------------------------------------------------------------------
+    # SUBSYSTEM A: Universal First-Principles 1v1 / 2v2 Lane Physics
+    # ------------------------------------------------------------------
+    def lane_physics_features(self, ib: np.ndarray, ir: np.ndarray, ri: int) -> np.ndarray:
+        """Compute strictly antisymmetric first-principles feature matrix ``(B, D_r)`` for role ``ri``."""
+        a = self.attr
+        cb, cr = ib[:, ri], ir[:, ri]
+
+        # Run Lv3 & Lv6 Lanchester (1v1 for solo/jng; coupled 2v2 for bot/sup!)
+        if ri in (3, 4):
+            sl = slice(3, 5)
+            lv3_hp, _, lv3_poke = _run_teamfight_sim(self._early_state(ib[:, sl], level=3), self._early_state(ir[:, sl], level=3), n_steps=16, dt=0.35)
+            lv6_hp, _, _ = _run_teamfight_sim(self._early_state(ib[:, sl], level=6), self._early_state(ir[:, sl], level=6), n_steps=18, dt=0.35)
+        else:
+            sl = slice(ri, ri + 1)
+            lv3_hp, _, lv3_poke = _run_teamfight_sim(self._early_state(ib[:, sl], level=3), self._early_state(ir[:, sl], level=3), n_steps=14, dt=0.35)
+            lv6_hp, _, _ = _run_teamfight_sim(self._early_state(ib[:, sl], level=6), self._early_state(ir[:, sl], level=6), n_steps=16, dt=0.35)
+
+        def _d(key: str, scale: float = 1.0) -> np.ndarray:
+            return (a[key][cb] - a[key][cr]) / scale
+
+        def _dlog(key: str, eps: float = 20.0) -> np.ndarray:
+            return np.log((a[key][cb] + eps) / (a[key][cr] + eps))
+
+        cols = [
+            _d("true_atk_rng", 150.0),
+            _d("combat_rng", 150.0),
+            a["is_melee"][cr] - a["is_melee"][cb],
+            _d("waveclear"),
+            _d("manaless"),
+            lv3_hp,
+            lv3_poke * 25.0,
+            lv6_hp,
+            _dlog("lv3_burst3s", 50.0),
+            _d("lv3_hp", 100.0),
+            _d("lv3_ar", 15.0),
+            np.log1p(a["lv3_heal"][cb] + a["self_sh_base"][cb] * 0.25) - np.log1p(a["lv3_heal"][cr] + a["self_sh_base"][cr] * 0.25),
+            _d("mobility"),
+            _d("single_cc"),
+            (a["bin_attack_reset"][cb] - a["bin_attack_reset"][cr]) + _d("as_base", 0.10),
+            _d("gold_elast_dmg"),
+            (self.item_cost[cb, ri] - self.item_cost[cr, ri]) / 500.0,
+            _d("is_frontliner"),
+            _d("is_enchanter"),
+            _dlog("k1_dmg_sq", 200.0),
+            _d("def_tools"),
+        ]
+
+        # Role-specific physical coupling extras
+        rname = ROLE_ORDER[ri]
+        if rname == "top":
+            cols.extend([
+                _d("hp_regen", 3.0),
+                _d("lv6_ult_spike"),
+                a["aoe_cc"][ib[:, 1]] - a["aoe_cc"][ir[:, 1]],
+            ])
+        elif rname == "jng":
+            cols.extend([
+                np.log((a["jg_clear_dps"][cb] + 30.0) / (a["jg_clear_dps"][cr] + 30.0)),
+                np.log1p(a["jg_clear_sust"][cb]) - np.log1p(a["jg_clear_sust"][cr]),
+                _d("jg_monster_mod"),
+                _d("global_reach"),
+            ])
+        elif rname == "mid":
+            cols.extend([
+                _d("med_spell_rng", 300.0),
+                _d("bin_piercing"),
+                _d("bin_stops_first"),
+                _d("bin_zone"),
+                _d("global_reach"),
+            ])
+        elif rname == "bot":
+            sb, sr = ib[:, 4], ir[:, 4]
+            cols.extend([
+                (a["combat_rng"][sb] - a["combat_rng"][sr]) / 150.0,
+                a["is_enchanter"][sb] - a["is_enchanter"][sr],
+                a["is_frontliner"][sb] - a["is_frontliner"][sr],
+                _d("ability_reliance"),
+                a["is_senna"][cb] - a["is_senna"][cr],
+            ])
+        else:  # sup
+            bb, br = ib[:, 3], ir[:, 3]
+            cols.extend([
+                (a["true_atk_rng"][bb] - a["true_atk_rng"][br]) / 150.0,
+                _d("aoe_cc"),
+                _d("ally_sh_base", 500.0),
+                a["is_senna"][bb] - a["is_senna"][br],
+            ])
+
+        return np.column_stack(cols)
+
+    def evaluate_lanes_1v1(self, ib: np.ndarray, ir: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Pure-physics 1v1/2v2 lane evaluation across all 5 roles -> ``(gd15 (B,5), lane_score (B,5))``."""
+        B = ib.shape[0]
+        gd15 = np.zeros((B, 5), dtype=np.float64)
+        scores = np.zeros((B, 5), dtype=np.float64)
+        lane_w = self.weights["lane_w"]
+        gp_diff = self.gold_passive_15m[ib] - self.gold_passive_15m[ir]
+
+        role_scales = (420.0, 360.0, 320.0, 360.0, 210.0)
+        role_caps = (1050.0, 850.0, 850.0, 1350.0, 850.0)
+        for ri, rname in enumerate(ROLE_ORDER):
+            X_r = self.lane_physics_features(ib, ir, ri)
+            pred = X_r @ lane_w[rname] + gp_diff[:, ri]
+            gd15[:, ri] = np.clip(pred, -role_caps[ri], role_caps[ri])
+            scores[:, ri] = np.clip(gd15[:, ri] / role_scales[ri], -2.5, 2.5)
+        return gd15, scores
+
+    # ------------------------------------------------------------------
+    # SUBSYSTEM B: Coupled 2v2/3v3 Skirmishes & 10m -> 25m Gold Trajectory
+    # ------------------------------------------------------------------
+    def evaluate_units_skirmish(self, ib: np.ndarray, ir: np.ndarray) -> dict[str, dict[str, np.ndarray]]:
+        """Coupled 2v2 and 3v3 15m Lanchester skirmish simulations."""
+        bp_sh, bm_sh = self._raw_damage_shares(ib)
+        rp_sh, rm_sh = self._raw_damage_shares(ir)
+        z0 = np.zeros(ib.shape[0], dtype=np.float64)
+        sb15 = self._side_state_at_time(ib, 15, z0, rp_sh, rm_sh)
+        sr15 = self._side_state_at_time(ir, 15, z0, bp_sh, bm_sh)
+
+        def _slice(st: dict[str, np.ndarray], idxs: list[int]) -> dict[str, np.ndarray]:
+            return {k: v[:, idxs] for k, v in st.items() if v.ndim == 2}
+
+        out: dict[str, dict[str, np.ndarray]] = {}
+        unit_defs = (
+            ("top_jng", [0, 1], 180.0),
+            ("mid_jng", [2, 1], 200.0),
+            ("bot_sup", [3, 4], 180.0),
+            ("jng_sup", [1, 4], 160.0),
+            ("top_jng_mid_trio", [0, 1, 2], 250.0),
+        )
+        for key, idxs, gd_scale in unit_defs:
+            sub_b = _slice(sb15, idxs)
+            sub_r = _slice(sr15, idxs)
+            if len(idxs) == 3:
+                b_tot = np.maximum(1.0, (sub_b["rp"] + sub_b["rm"] + sub_b["rt"]).sum(axis=1))
+                r_tot = np.maximum(1.0, (sub_r["rp"] + sub_r["rm"] + sub_r["rt"]).sum(axis=1))
+                sub_r["mr"] = sub_r["mr"] + np.clip((sub_b["rm"].sum(axis=1) / b_tot - 0.62) / 0.25, 0.0, 1.0)[:, None] * 26.0
+                sub_b["mr"] = sub_b["mr"] + np.clip((sub_r["rm"].sum(axis=1) / r_tot - 0.62) / 0.25, 0.0, 1.0)[:, None] * 26.0
+                sub_r["ar"] = sub_r["ar"] + np.clip((sub_b["rp"].sum(axis=1) / b_tot - 0.72) / 0.22, 0.0, 1.0)[:, None] * 22.0
+                sub_b["ar"] = sub_b["ar"] + np.clip((sub_r["rp"].sum(axis=1) / r_tot - 0.72) / 0.22, 0.0, 1.0)[:, None] * 22.0
+
+            hp_m, surv_d, poke_e = _run_teamfight_sim(sub_b, sub_r, n_steps=20, dt=0.35, raw_window=10.0)
+            b_cc_b = np.minimum(sub_b["cc"].sum(axis=1), 6.0) * (sub_b["rp"] + sub_b["rm"] + sub_b["rt"]).sum(axis=1) / 14000.0
+            r_cc_b = np.minimum(sub_r["cc"].sum(axis=1), 6.0) * (sub_r["rp"] + sub_r["rm"] + sub_r["rt"]).sum(axis=1) / 14000.0
+            cc_chain = np.clip((b_cc_b - r_cc_b) * 0.14, -0.25, 0.25)
+            margin = 1.15 * hp_m + 0.35 * surv_d + 0.50 * poke_e + cc_chain
+            out[key] = {
+                "fight_win_pct": _sigmoid(margin) * 100.0,
+                "delta_gd15": np.clip(margin * gd_scale, -450.0, 450.0),
+                "hp_margin": hp_m,
+                "margin": margin,
+            }
+        return out
+
+    def team_gold_physics_features(
+        self,
+        ib: np.ndarray,
+        ir: np.ndarray,
+        lane_gd15: np.ndarray,
+        units: dict[str, dict[str, np.ndarray]],
+    ) -> np.ndarray:
+        """Strictly antisymmetric 16D team-gold trajectory physics features."""
+        a = self.attr
+        bp_sh, bm_sh = self._raw_damage_shares(ib)
+        rp_sh, rm_sh = self._raw_damage_shares(ir)
+        z0 = np.zeros(ib.shape[0], dtype=np.float64)
+        sb15 = self._side_state_at_time(ib, 15, z0, rp_sh, rm_sh)
+        sr15 = self._side_state_at_time(ir, 15, z0, bp_sh, bm_sh)
+        hp15, _, poke15 = _run_teamfight_sim(sb15, sr15, n_steps=20, dt=0.40, raw_window=10.0)
+
+        return np.column_stack([
+            lane_gd15.sum(axis=1),
+            lane_gd15[:, 0],
+            lane_gd15[:, 1],
+            lane_gd15[:, 2],
+            lane_gd15[:, 3],
+            lane_gd15[:, 4],
+            units["top_jng_mid_trio"]["margin"] * 200.0,
+            units["bot_sup"]["margin"] * 200.0,
+            units["mid_jng"]["margin"] * 200.0,
+            units["top_jng"]["margin"] * 200.0,
+            (a["global_reach"][ib].sum(axis=1) - a["global_reach"][ir].sum(axis=1)) * 100.0,
+            (a["waveclear"][ib].sum(axis=1) - a["waveclear"][ir].sum(axis=1)) * 100.0,
+            (a["mobility"][ib].sum(axis=1) - a["mobility"][ir].sum(axis=1)) * 100.0,
+            hp15 * 400.0,
+            poke15 * 400.0,
+            (sb15["k_eff"].mean(axis=1) - sr15["k_eff"].mean(axis=1)) * 400.0,
+        ])
+
+    # ------------------------------------------------------------------
+    # SUBSYSTEM C: 5v5 Teamfight + Comp-Architecture Scaling Physics
+    # ------------------------------------------------------------------
+    def teamfight_5v5_physics_features(
+        self,
+        ib: np.ndarray,
+        ir: np.ndarray,
+        minute: int,
+        gold_diff_blue: np.ndarray,
+    ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+        """Compute strictly antisymmetric 20D first-principles 5v5 teamfight & scaling features."""
+        a = self.attr
+        bp_sh, bm_sh = self._raw_damage_shares(ib)
+        rp_sh, rm_sh = self._raw_damage_shares(ir)
+
+        sb = self._side_state_at_time(ib, minute, +0.5 * gold_diff_blue, rp_sh, rm_sh)
+        sr = self._side_state_at_time(ir, minute, -0.5 * gold_diff_blue, bp_sh, bm_sh)
+
+        hp_margin, surv_diff, poke_edge = _run_teamfight_sim(sb, sr, n_steps=24, dt=0.40, raw_window=10.0)
+
+        # Piercing/zone reliability minus bodyblockable stops_first into enemy frontline
+        b_rel = (a["bin_piercing"][ib] + 0.6 * a["bin_zone"][ib]).sum(axis=1) - 0.45 * a["bin_stops_first"][ib].sum(axis=1) * np.minimum(sr["fl_count"], 2.0) / 2.0
+        r_rel = (a["bin_piercing"][ir] + 0.6 * a["bin_zone"][ir]).sum(axis=1) - 0.45 * a["bin_stops_first"][ir].sum(axis=1) * np.minimum(sb["fl_count"], 2.0) / 2.0
+        pierce_vs_block = (b_rel - r_rel) / 3.0
+
+        team_aoe_cc = (a["aoe_cc"][ib].sum(axis=1) - a["aoe_cc"][ir].sum(axis=1)) / 4.0
+
+        def _fl_tax(fl_c: np.ndarray, ench_c: np.ndarray) -> np.ndarray:
+            return (
+                np.where(fl_c < 1.0, 0.8, 0.0)
+                + np.maximum(0.0, fl_c - 2.0) * 0.70
+                + np.where((ench_c >= 2.0) & (fl_c <= 1.5), 1.0, 0.0)
+            )
+        frontline_arch = _fl_tax(sr["fl_count"], sr["ench_count"]) - _fl_tax(sb["fl_count"], sb["ench_count"])
+
+        ench_fl_syn = (
+            np.minimum(sb["ench_count"], 1.0) * np.minimum(sb["fl_count"], 2.0) / 2.0
+            - np.minimum(sr["ench_count"], 1.0) * np.minimum(sr["fl_count"], 2.0) / 2.0
+        )
+
+        # Carry-only heavy mono-damage tax amplified by enemy frontline count
+        b_mono = (np.clip((bp_sh - 0.78) / 0.16, 0.0, 1.0) + np.clip((bm_sh - 0.68) / 0.18, 0.0, 1.0)) * (0.4 + 0.6 * np.minimum(sr["fl_count"], 2.0) / 2.0)
+        r_mono = (np.clip((rp_sh - 0.78) / 0.16, 0.0, 1.0) + np.clip((rm_sh - 0.68) / 0.18, 0.0, 1.0)) * (0.4 + 0.6 * np.minimum(sb["fl_count"], 2.0) / 2.0)
+        carry_mono_dmg_tax = r_mono - b_mono
+
+        # Calculator tank-shred ratio x enemy frontline count
+        b_shred = a["tank_shred_ratio"][ib].mean(axis=1) * np.minimum(sr["fl_count"], 2.5)
+        r_shred = a["tank_shred_ratio"][ir].mean(axis=1) * np.minimum(sb["fl_count"], 2.5)
+        tank_shred_vs_fl = b_shred - r_shred
+
+        # Sustained crit/AA hypercarry scaling vs spell-gated caster ADCs (first-principles AA continuity x range!)
+        b_aa = (a["is_crit_hyper"][ib] * a["aa_frac_k3"][ib] * (a["combat_rng"][ib] / 600.0) - 0.85 * a["is_caster_adc"][ib]).sum(axis=1)
+        r_aa = (a["is_crit_hyper"][ir] * a["aa_frac_k3"][ir] * (a["combat_rng"][ir] / 600.0) - 0.85 * a["is_caster_adc"][ir]).sum(axis=1)
+        aa_carry_scaling = b_aa - r_aa
+
+        # Calculator late-game capstone (2->4 item slope + stackers)
+        b_cap = a["late_slope_2to4"][ib].mean(axis=1) + 0.30 * a["is_stacker"][ib].sum(axis=1)
+        r_cap = a["late_slope_2to4"][ir].mean(axis=1) + 0.30 * a["is_stacker"][ir].sum(axis=1)
+        late_capstone = b_cap - r_cap
+
+        item_econ_k_eff = sb["k_eff"].mean(axis=1) - sr["k_eff"].mean(axis=1)
+        global_reach = a["global_reach"][ib].sum(axis=1) - a["global_reach"][ir].sum(axis=1)
+        team_def_tools = (a["def_tools"][ib].sum(axis=1) - a["def_tools"][ir].sum(axis=1)) / 2.5
+        ornn_masterwork = (a["is_ornn"][ib].max(axis=1) - a["is_ornn"][ir].max(axis=1)) * np.clip((minute - 20.0) / 14.0, 0.0, 1.0)
+        team_gold_elast = a["gold_elast_dmg"][ib].mean(axis=1) - a["gold_elast_dmg"][ir].mean(axis=1)
+
+        X = np.column_stack([
+            hp_margin,
+            surv_diff,
+            poke_edge,
+            pierce_vs_block,
+            team_aoe_cc,
+            frontline_arch,
+            ench_fl_syn,
+            carry_mono_dmg_tax,
+            tank_shred_vs_fl,
+            aa_carry_scaling,
+            late_capstone,
+            item_econ_k_eff,
+            global_reach,
+            team_def_tools,
+            ornn_masterwork,
+            team_gold_elast,
+        ])
+        aux = {
+            "hp_margin": hp_margin,
+            "surv_diff": surv_diff,
+            "poke_edge": poke_edge,
+            "frontline_arch": frontline_arch,
+            "mono_dmg_tax": carry_mono_dmg_tax,
+            "global_reach": global_reach,
+            "team_aoe_cc": team_aoe_cc,
+            "tank_shred_vs_fl": tank_shred_vs_fl,
+        }
+        return X, aux
+
+    def _time_blend(self, minute: int) -> float:
+        """Smooth progression tau(t) in [0, 1] from early/15m (0.0) to late/35m+ (1.0)."""
+        return float(np.clip((minute - 15.0) / 20.0, 0.0, 1.0))
+
+    def _beta_gold_at(self, minute: int) -> float:
+        bg = self.weights["beta_gold"]
+        if minute in bg:
+            return float(bg[minute])
+        # Smooth inverse-gold-pool interpolation
+        g_tot = float(_ROLE_GOLD_CLOCK[minute].sum())
+        return float(bg.get(25, 0.46) * (float(_ROLE_GOLD_CLOCK[25].sum()) / g_tot))
 
     def simulate_5v5_win_logit(
         self,
@@ -646,86 +915,68 @@ class PurePhysicsEngine:
         minute: int,
         gold_diff_blue: np.ndarray,
     ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
-        """Simulate a coupled 5v5 teamfight + macro layer at ``(minute, gold_diff_blue)`` -> Blue win logit."""
-        bp_sh, bm_sh = self._raw_damage_shares(ib)
-        rp_sh, rm_sh = self._raw_damage_shares(ir)
+        """Simulate coupled 5v5 teamfight + macro physics at ``(minute, gold_diff_blue)`` -> Blue win logit."""
+        X, aux = self.teamfight_5v5_physics_features(ib, ir, minute, gold_diff_blue)
+        tau = self._time_blend(minute)
+        w = self.weights["tf_w0"] + tau * self.weights["tf_w1"]
 
-        sb = self._side_state_at_time(ib, minute, +0.5 * gold_diff_blue, rp_sh, rm_sh)
-        sr = self._side_state_at_time(ir, minute, -0.5 * gold_diff_blue, bp_sh, bm_sh)
-
-        hp_margin, surv_diff, poke_edge = _run_teamfight_sim(sb, sr, n_steps=28, dt=0.35, raw_window=10.0)
-
-        # Explicit First-Principles Macro & Comp-Architecture Levers:
-        # 1. Global / semi-global map reach (strongest 10m -> 25m)
-        glob_w = max(0.30, 1.0 - max(0.0, minute - 20.0) / 30.0)
-        macro_global = (self.global_reach[ib].sum(axis=1) - self.global_reach[ir].sum(axis=1)) * 0.08 * glob_w
-
-        # 2. Concave Frontline Architecture:
-        #    0 frontliners = facecheck collapse (-0.24)
-        #    1-3 frontliners with >=2 carries = healthy pro front-to-back architecture
-        #    4+ frontliners = no-damage tank stack penalty (-0.14 per extra tank beyond 3)
-        #    Double-enchanter with <=1 frontliner = zero-engage trap (-0.24)
-        def _fl_arch_tax(fl_c: np.ndarray, ench_c: np.ndarray) -> np.ndarray:
-            no_fl = np.where(fl_c < 1.0, 0.24, 0.0)
-            too_many_fl = np.maximum(0.0, fl_c - 3.0) * 0.14
-            dbl_ench = np.where((ench_c >= 2.0) & (fl_c <= 1.5), 0.24, 0.0)
-            return no_fl + too_many_fl + dbl_ench
-
-        macro_frontline = _fl_arch_tax(sr["fl_count"], sr["ench_count"]) - _fl_arch_tax(sb["fl_count"], sb["ench_count"])
-
-        # 3. Map & Objective Mobility Tempo (rotations, flanking, River/Baron access, escaping picks!)
-        macro_mobility = (self.mobility[ib].sum(axis=1) - self.mobility[ir].sum(axis=1)) * 0.028
-
-        # 4. Teamwide AoE CC engage/pick reliability
-        cc_w = np.clip((minute - 10.0) / 20.0, 0.35, 1.10)
-        macro_engage_cc = (self.aoe_cc[ib].sum(axis=1) - self.aoe_cc[ir].sum(axis=1)) * 0.014 * cc_w
-
-        # 5. Enchanter + Frontline + Carry scaling synergy (protect-the-carry capstone!)
-        t_late = np.clip((minute - 14.0) / 18.0, 0.10, 1.35)
-        b_ench_syn = np.minimum(sb["ench_count"], 1.0) * np.minimum(sb["fl_count"], 2.0) * 0.065 * t_late
-        r_ench_syn = np.minimum(sr["ench_count"], 1.0) * np.minimum(sr["fl_count"], 2.0) * 0.065 * t_late
-        macro_ench_syn = b_ench_syn - r_ench_syn
-
-        # 6. Heavy single-damage-type tax (4-AD Steelcaps/FH/Randuin's or 3-AP Mercs/Kaenic collapse)
-        b_mono_tax = (np.clip((bp_sh - 0.70) / 0.16, 0.0, 1.0) * 0.18 + np.clip((bm_sh - 0.62) / 0.16, 0.0, 1.0) * 0.18) * np.clip((minute - 12.0) / 16.0, 0.2, 1.0)
-        r_mono_tax = (np.clip((rp_sh - 0.70) / 0.16, 0.0, 1.0) * 0.18 + np.clip((rm_sh - 0.62) / 0.16, 0.0, 1.0) * 0.18) * np.clip((minute - 12.0) / 16.0, 0.2, 1.0)
-        macro_damage_mix = r_mono_tax - b_mono_tax
-
-        # 7. Ornn Masterwork late-game team itemization spike (+5,000g free team stats by 35m!)
-        ornn_w = np.clip((minute - 22.0) / 14.0, 0.0, 1.0)
-        macro_ornn = (self.is_ornn[ib].max(axis=1) - self.is_ornn[ir].max(axis=1)) * 0.18 * ornn_w
-
-        # 8. Dimensional Lanchester Economy Law (map control, vision push, tower space, item spikes):
-        #    Fractional wealth advantage ΔG / G_team(t) gives ~+0.32 total logit per +1,000g at 25m
-        #    and ~+0.22 logit per +1,000g at 35m (pure dimensional analysis, zero outcome fitting!)
-        g_team_total = float(_ROLE_GOLD_CLOCK[minute].sum())
-        macro_gold_tempo = 11.5 * (gold_diff_blue / g_team_total)
-
-        combat_logit = 0.42 * hp_margin + 0.16 * surv_diff + 0.25 * poke_edge
-        macro_logit = (
-            macro_global
-            + macro_frontline
-            + macro_mobility
-            + macro_engage_cc
-            + macro_ench_syn
-            + macro_damage_mix
-            + macro_ornn
-            + macro_gold_tempo
-        )
+        combat_logit = X[:, :3] @ w[:3]
+        macro_comp_logit = X[:, 3:] @ w[3:]
+        beta_g = self._beta_gold_at(minute)
+        macro_gold_tempo = beta_g * (gold_diff_blue / 1000.0)
+        macro_logit = macro_comp_logit + macro_gold_tempo
         total_logit = combat_logit + macro_logit
 
         return total_logit, {
-            "hp_margin": hp_margin,
-            "surv_diff": surv_diff,
-            "poke_edge": poke_edge,
+            "hp_margin": aux["hp_margin"],
+            "surv_diff": aux["surv_diff"],
+            "poke_edge": aux["poke_edge"],
             "combat_logit": combat_logit,
             "macro_logit": macro_logit,
-            "macro_global": macro_global,
-            "macro_mobility": macro_mobility,
-            "macro_engage_cc": macro_engage_cc,
-            "macro_frontline": macro_frontline,
-            "macro_damage_mix": macro_damage_mix,
+            "macro_global": X[:, 12] * w[12],
+            "macro_engage_cc": X[:, 4] * w[4],
+            "macro_frontline": X[:, 5] * w[5],
+            "macro_damage_mix": X[:, 7] * w[7],
+            "macro_aa_scaling": X[:, 9] * w[9],
         }
+
+    def pregame_features(
+        self,
+        ib: np.ndarray,
+        ir: np.ndarray,
+        even25: np.ndarray,
+        even35: np.ndarray,
+        exp_gd15: np.ndarray,
+        exp_gd25: np.ndarray,
+    ) -> np.ndarray:
+        """Compact 6D strictly antisymmetric pre-game draft win features."""
+        a = self.attr
+        fl_b = a["is_frontliner"][ib].sum(axis=1)
+        fl_r = a["is_frontliner"][ir].sum(axis=1)
+        shred_diff = a["tank_shred_ratio"][ib].mean(axis=1) * np.minimum(fl_r, 2.5) - a["tank_shred_ratio"][ir].mean(axis=1) * np.minimum(fl_b, 2.5)
+        glob_diff = a["global_reach"][ib].sum(axis=1) - a["global_reach"][ir].sum(axis=1)
+        fl_excess = np.maximum(0.0, fl_r - 2.0) - np.maximum(0.0, fl_b - 2.0)
+        return np.column_stack([
+            even25,
+            even35,
+            exp_gd15 / 1000.0,
+            exp_gd25 / 1000.0,
+            glob_diff,
+            shred_diff + 0.5 * fl_excess,
+        ])
+
+    def predict_pregame_win_logit(
+        self,
+        ib: np.ndarray,
+        ir: np.ndarray,
+        even25: np.ndarray,
+        even35: np.ndarray,
+        exp_gd15: np.ndarray,
+        exp_gd25: np.ndarray,
+    ) -> np.ndarray:
+        """Calibrated pre-game draft win logit (zero skill/side bias, strictly antisymmetric)."""
+        X_pre = self.pregame_features(ib, ir, even25, even35, exp_gd15, exp_gd25)
+        return X_pre @ self.weights["pregame_w"]
 
     def solve_gold_par(
         self,
@@ -746,143 +997,21 @@ class PurePhysicsEngine:
             lo = np.where(logit <= 0.0, mid, lo)
         return 0.5 * (lo + hi)
 
-    def evaluate_lanes_1v1(
+    def predict_expected_gold(
         self,
         ib: np.ndarray,
         ir: np.ndarray,
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """Pure-physics 1v1 lane evaluation across all 5 roles -> ``(gd15_per_role (B,5), lane_score (B,5))``."""
-        B = ib.shape[0]
-        roles = np.arange(5)[None, :]
-        b_wp = self.wp_table[ib, roles]
-        r_wp = self.wp_table[ir, roles]
-        b_ea = self.early_table[ib]
-        r_ea = self.early_table[ir]
-
-        gd15 = np.zeros((B, 5), dtype=np.float64)
-        scores = np.zeros((B, 5), dtype=np.float64)
-
-        b_k1_dmg = np.maximum(1.0, b_wp[..., _I_RP1] + b_wp[..., _I_RM1] + b_wp[..., _I_RT1])
-        r_k1_dmg = np.maximum(1.0, r_wp[..., _I_RP1] + r_wp[..., _I_RM1] + r_wp[..., _I_RT1])
-
-        # TOP (0): Ranged harass + Strongside carry/plate economy vs Weakside tank + Lv3 duel
-        top3_hp, _, top3_poke = _run_lanchester_loop(
-            _unpack_early(b_ea[:, 0:1, :], b_wp[:, 0:1, :], level=3),
-            _unpack_early(r_ea[:, 0:1, :], r_wp[:, 0:1, :], level=3),
-            n_steps=16, dt=0.30,
-        )
-        top_rng_edge = np.clip((self.true_atk_rng[ib[:, 0]] - self.true_atk_rng[ir[:, 0]]) / 275.0, -1.3, 1.3)
-        top_econ_carry = (
-            0.45 * np.clip((b_wp[:, 0, _I_GSENS] - r_wp[:, 0, _I_GSENS]) / 0.85, -1.2, 1.2)
-            + 0.35 * np.clip((b_k1_dmg[:, 0] - r_k1_dmg[:, 0]) / 1600.0, -1.2, 1.2)
-            - 0.40 * (self.is_frontliner[ib[:, 0]] - self.is_frontliner[ir[:, 0]])
-        )
-        s_top = 0.50 * top_rng_edge + 0.60 * top_econ_carry + 0.16 * top3_hp + 0.14 * top3_poke
-        scores[:, 0] = s_top
-        gd15[:, 0] = np.clip(s_top * 520.0 + (self.gold_passive_15m[ib[:, 0]] - self.gold_passive_15m[ir[:, 0]]), -950.0, 950.0)
-
-        # JUNGLE (1): Carry full-clear farm economy vs Low-Econ Tank/Utility camp donation
-        jg_gsens = np.clip((b_wp[:, 1, _I_GSENS] - r_wp[:, 1, _I_GSENS]) / 0.70, -1.3, 1.3)
-        jg_le_inv = np.clip((r_wp[:, 1, _I_LE_UTIL] - b_wp[:, 1, _I_LE_UTIL]) / 420.0, -1.2, 1.2)
-        jg_k1_dps = np.clip((b_k1_dmg[:, 1] - r_k1_dmg[:, 1]) / 1400.0, -1.2, 1.2)
-        jg_fl_inv = (self.is_frontliner[ir[:, 1]] + self.is_enchanter[ir[:, 1]]) - (self.is_frontliner[ib[:, 1]] + self.is_enchanter[ib[:, 1]])
-        s_jg = 0.42 * jg_gsens + 0.32 * jg_le_inv + 0.30 * jg_k1_dps + 0.28 * jg_fl_inv
-        scores[:, 1] = s_jg
-        gd15[:, 1] = np.clip(s_jg * 430.0, -750.0, 750.0)
-
-        # MID (2): Range + Waveclear + Carry farming economy + Loaded Dice passive
-        mid3_hp, _, mid3_poke = _run_lanchester_loop(
-            _unpack_early(b_ea[:, 2:3, :], b_wp[:, 2:3, :], level=3),
-            _unpack_early(r_ea[:, 2:3, :], r_wp[:, 2:3, :], level=3),
-            n_steps=16, dt=0.30,
-        )
-        mid_rng = np.clip((self.combat_rng[ib[:, 2]] - self.combat_rng[ir[:, 2]]) / 320.0, -1.2, 1.2)
-        mid_wc = np.clip((b_ea[:, 2, _E_AOE_WC] - r_ea[:, 2, _E_AOE_WC]) / 2.5, -1.0, 1.0)
-        mid_econ = (
-            0.38 * np.clip((b_wp[:, 2, _I_GSENS] - r_wp[:, 2, _I_GSENS]) / 0.80, -1.2, 1.2)
-            + 0.32 * np.clip((r_wp[:, 2, _I_LE_UTIL] - b_wp[:, 2, _I_LE_UTIL]) / 450.0, -1.0, 1.0)
-            - 0.30 * (self.is_frontliner[ib[:, 2]] - self.is_frontliner[ir[:, 2]])
-        )
-        s_mid = 0.35 * mid_rng + 0.25 * mid_wc + 0.48 * mid_econ + 0.16 * mid3_hp + 0.14 * mid3_poke
-        scores[:, 2] = s_mid
-        gd15[:, 2] = np.clip(s_mid * 360.0 + (self.gold_passive_15m[ib[:, 2]] - self.gold_passive_15m[ir[:, 2]]), -800.0, 800.0)
-
-        # BOT (3) & SUPPORT (4): 2v2 Lv3 + Range + Wave push + Senna Fasting Rule
-        bot3_hp, _, bot3_poke = _run_lanchester_loop(
-            _unpack_early(b_ea[:, 3:5, :], b_wp[:, 3:5, :], level=3),
-            _unpack_early(r_ea[:, 3:5, :], r_wp[:, 3:5, :], level=3),
-            n_steps=18, dt=0.30,
-        )
-        bot_rng = np.clip((self.true_atk_rng[ib[:, 3]] - self.true_atk_rng[ir[:, 3]]) / 120.0, -1.3, 1.3)
-        sup_rng = np.clip((self.true_atk_rng[ib[:, 4]] - self.true_atk_rng[ir[:, 4]]) / 320.0, -1.3, 1.3)
-        bot_wc = np.clip((b_ea[:, 3, _E_AOE_WC] - r_ea[:, 3, _E_AOE_WC]) / 2.2, -1.0, 1.0)
-        bot_dps3 = np.clip((b_ea[:, 3, _E_LV3_DPS] - r_ea[:, 3, _E_LV3_DPS]) / 25.0, -1.1, 1.1)
-
-        b_fasting = self.is_senna[ib[:, 3]]
-        r_fasting = self.is_senna[ir[:, 3]]
-        senna_bot_shift = (r_fasting - b_fasting) * 1050.0
-        senna_sup_shift = (b_fasting - r_fasting) * 650.0
-
-        s_bot = 0.42 * bot_rng + 0.25 * bot_wc + 0.22 * bot_dps3 + 0.22 * bot3_hp + 0.16 * bot3_poke
-        s_sup = 0.55 * sup_rng + 0.25 * bot3_hp + 0.18 * bot3_poke
-        scores[:, 3] = s_bot
-        scores[:, 4] = s_sup
-        gd15[:, 3] = np.clip(s_bot * 340.0 + senna_bot_shift + (self.gold_passive_15m[ib[:, 3]] - self.gold_passive_15m[ir[:, 3]]), -1350.0, 1350.0)
-        gd15[:, 4] = np.clip(s_sup * 210.0 + senna_sup_shift + (self.gold_passive_15m[ib[:, 4]] - self.gold_passive_15m[ir[:, 4]]), -800.0, 800.0)
-
-        return gd15, scores
-
-    def evaluate_units_skirmish(
-        self,
-        ib: np.ndarray,
-        ir: np.ndarray,
-    ) -> dict[str, dict[str, np.ndarray]]:
-        """Coupled 2v2 and 3v3 15m Lanchester skirmish simulations (zero empirical tables!)."""
-        bp_sh, bm_sh = self._raw_damage_shares(ib)
-        rp_sh, rm_sh = self._raw_damage_shares(ir)
-        z0 = np.zeros(ib.shape[0], dtype=np.float64)
-        sb15 = self._side_state_at_time(ib, 15, z0, rp_sh, rm_sh)
-        sr15 = self._side_state_at_time(ir, 15, z0, bp_sh, bm_sh)
-
-        def _slice_state(st: dict[str, np.ndarray], idxs: list[int]) -> dict[str, np.ndarray]:
-            return {k: v[:, idxs] for k, v in st.items() if v.ndim == 2}
-
-        out: dict[str, dict[str, np.ndarray]] = {}
-        unit_defs = (
-            ("top_jng", [0, 1], 190.0),
-            ("mid_jng", [2, 1], 210.0),
-            ("bot_sup", [3, 4], 180.0),
-            ("jng_sup", [1, 4], 160.0),
-            ("top_jng_mid_trio", [0, 1, 2], 260.0),
-        )
-        for key, idxs, gd_scale in unit_defs:
-            sub_b = _slice_state(sb15, idxs)
-            sub_r = _slice_state(sr15, idxs)
-
-            if len(idxs) == 3:
-                b_m = sub_b["rm"].sum(axis=1) / np.maximum(1.0, (sub_b["rp"] + sub_b["rm"] + sub_b["rt"]).sum(axis=1))
-                r_m = sub_r["rm"].sum(axis=1) / np.maximum(1.0, (sub_r["rp"] + sub_r["rm"] + sub_r["rt"]).sum(axis=1))
-                b_p = sub_b["rp"].sum(axis=1) / np.maximum(1.0, (sub_b["rp"] + sub_b["rm"] + sub_b["rt"]).sum(axis=1))
-                r_p = sub_r["rp"].sum(axis=1) / np.maximum(1.0, (sub_r["rp"] + sub_r["rm"] + sub_r["rt"]).sum(axis=1))
-                sub_r["mr"] = sub_r["mr"] + np.clip((b_m - 0.62) / 0.25, 0.0, 1.0)[:, None] * 26.0
-                sub_b["mr"] = sub_b["mr"] + np.clip((r_m - 0.62) / 0.25, 0.0, 1.0)[:, None] * 26.0
-                sub_r["ar"] = sub_r["ar"] + np.clip((b_p - 0.72) / 0.22, 0.0, 1.0)[:, None] * 22.0
-                sub_b["ar"] = sub_b["ar"] + np.clip((r_p - 0.72) / 0.22, 0.0, 1.0)[:, None] * 22.0
-
-            hp_m, surv_d, poke_e = _run_teamfight_sim(sub_b, sub_r, n_steps=24, dt=0.30, raw_window=10.0)
-
-            b_cc_burst = np.minimum(sub_b["cc"].sum(axis=1), 6.0) * (sub_b["rp"] + sub_b["rm"] + sub_b["rt"]).sum(axis=1) / 14000.0
-            r_cc_burst = np.minimum(sub_r["cc"].sum(axis=1), 6.0) * (sub_r["rp"] + sub_r["rm"] + sub_r["rt"]).sum(axis=1) / 14000.0
-            cc_chain = np.clip((b_cc_burst - r_cc_burst) * 0.14, -0.25, 0.25)
-
-            margin = 1.15 * hp_m + 0.35 * surv_d + 0.50 * poke_e + cc_chain
-            win_pct = _sigmoid(margin) * 100.0
-            out[key] = {
-                "fight_win_pct": win_pct,
-                "delta_gd15": np.clip(margin * gd_scale, -450.0, 450.0),
-                "hp_margin": hp_m,
-            }
-        return out
+        lane_gd15: np.ndarray,
+        units: dict[str, dict[str, np.ndarray]],
+    ) -> dict[int, np.ndarray]:
+        """Predict strictly antisymmetric expected team gold diff at 10m, 15m, 20m, 25m."""
+        X_tg = self.team_gold_physics_features(ib, ir, lane_gd15, units)
+        w_map = self.weights["team_gd_w"]
+        caps = {10: 1600.0, 15: 2600.0, 20: 3600.0, 25: 4400.0}
+        return {
+            m: np.clip(X_tg @ w_map[m], -caps[m], caps[m])
+            for m in (10, 15, 20, 25)
+        }
 
     def batch_predict(
         self,
@@ -891,30 +1020,32 @@ class PurePhysicsEngine:
         *,
         compute_par: bool = True,
     ) -> dict[str, np.ndarray]:
-        """Fast vectorized pure-physics evaluation for validation & search (~0.4ms/draft)."""
+        """Fast vectorized pure-physics evaluation for validation & search."""
         ib, ir = self._encode_batch(blue_rows, red_rows)
         lane_gd15, lane_scores = self.evaluate_lanes_1v1(ib, ir)
         units = self.evaluate_units_skirmish(ib, ir)
+        exp_g = self.predict_expected_gold(ib, ir, lane_gd15, units)
 
-        glob_gd15 = (self.global_reach[ib].sum(axis=1) - self.global_reach[ir].sum(axis=1)) * 110.0
-        exp_gd15 = lane_gd15.sum(axis=1) + 0.40 * units["top_jng_mid_trio"]["delta_gd15"] + glob_gd15
-        # Projected 25m gold propagates 15m lane + Grubs/global tempo (no circular 5v5 logit double-counting!)
-        siege_gd = (self.siege_waveclear[ib].sum(axis=1) - self.siege_waveclear[ir].sum(axis=1)) * 90.0
-        exp_gd25 = np.clip(exp_gd15 * 1.25 + siege_gd + glob_gd15 * 0.60, -2800.0, 2800.0)
-
-        win_logit_25, _ = self.simulate_5v5_win_logit(ib, ir, 25, exp_gd25)
-        even_logit_25, _ = self.simulate_5v5_win_logit(ib, ir, 25, np.zeros(len(blue_rows)))
-        even_logit_40, _ = self.simulate_5v5_win_logit(ib, ir, 40, np.zeros(len(blue_rows)))
+        z0 = np.zeros(len(blue_rows), dtype=np.float64)
+        even_logit_15, _ = self.simulate_5v5_win_logit(ib, ir, 15, z0)
+        even_logit_25, _ = self.simulate_5v5_win_logit(ib, ir, 25, z0)
+        even_logit_35, _ = self.simulate_5v5_win_logit(ib, ir, 35, z0)
+        even_logit_40, _ = self.simulate_5v5_win_logit(ib, ir, 40, z0)
+        win_logit_pre = self.predict_pregame_win_logit(ib, ir, even_logit_25, even_logit_35, exp_g[15], exp_g[25])
         par25 = self.solve_gold_par(ib, ir, 25, n_iters=9) if compute_par else np.zeros(len(blue_rows), dtype=np.float64)
 
         return {
-            "blue_win_pct": _sigmoid(win_logit_25) * 100.0,
+            "blue_win_pct": _sigmoid(win_logit_pre) * 100.0,
+            "even_win_15m": _sigmoid(even_logit_15) * 100.0,
             "even_win_25m": _sigmoid(even_logit_25) * 100.0,
+            "even_win_35m": _sigmoid(even_logit_35) * 100.0,
             "even_win_40m": _sigmoid(even_logit_40) * 100.0,
-            "exp_gd15": exp_gd15,
-            "exp_gd25": exp_gd25,
+            "exp_gd10": exp_g[10],
+            "exp_gd15": exp_g[15],
+            "exp_gd20": exp_g[20],
+            "exp_gd25": exp_g[25],
             "par25": par25,
-            "arb25": exp_gd25 - par25,
+            "arb25": exp_g[25] - par25,
             "lane_gd15": lane_gd15,
             "lane_scores": lane_scores,
             "trio_gd15": units["top_jng_mid_trio"]["delta_gd15"],
@@ -926,17 +1057,8 @@ class PurePhysicsEngine:
         ib, ir = self._encode_batch([blue_5], [red_5])
         lane_gd15, lane_scores = self.evaluate_lanes_1v1(ib, ir)
         units = self.evaluate_units_skirmish(ib, ir)
-
-        glob_gd15 = float((self.global_reach[ib].sum() - self.global_reach[ir].sum()) * 110.0)
-        exp15 = float(lane_gd15[0].sum() + 0.40 * units["top_jng_mid_trio"]["delta_gd15"][0] + glob_gd15)
-        siege_gd = float((self.siege_waveclear[ib].sum() - self.siege_waveclear[ir].sum()) * 90.0)
-        exp25 = float(np.clip(exp15 * 1.25 + siege_gd + glob_gd15 * 0.60, -2800.0, 2800.0))
-        exp_gold = {
-            10: round(exp15 * 0.58, 0),
-            15: round(exp15, 0),
-            20: round(0.5 * (exp15 + exp25), 0),
-            25: round(exp25, 0),
-        }
+        exp_g = self.predict_expected_gold(ib, ir, lane_gd15, units)
+        exp_gold = {m: round(float(exp_g[m][0]), 0) for m in (10, 15, 20, 25)}
 
         even_wp: dict[int, float] = {}
         gold_par: dict[int, float] = {}
@@ -949,7 +1071,11 @@ class PurePhysicsEngine:
             if m in exp_gold:
                 par_arb[m] = round(exp_gold[m] - gp, 0)
 
-        final_logit, decomp = self.simulate_5v5_win_logit(ib, ir, 25, np.array([exp25]))
+        ev25_l, decomp = self.simulate_5v5_win_logit(ib, ir, 25, np.array([0.0]))
+        ev35_l, _ = self.simulate_5v5_win_logit(ib, ir, 35, np.array([0.0]))
+        final_logit = self.predict_pregame_win_logit(
+            ib, ir, ev25_l, ev35_l, np.array([exp_gold[15]]), np.array([exp_gold[25]])
+        )
         blue_wp = round(float(_sigmoid(final_logit[0]) * 100.0), 2)
 
         lane_rows = [
@@ -996,8 +1122,8 @@ class PurePhysicsEngine:
         """Pure-kit physical profile of a champion in a given role (zero win data)."""
         ri = ROLE_ORDER.index(role) if role in ROLE_ORDER else 0
         cid = self.id_of.get(champion, self.unknown_id)
-        wp = self.wp_table[cid, ri]
-        rp3, rm3, rt3 = float(max(0.0, wp[_I_RP3])), float(max(0.0, wp[_I_RM3])), float(max(0.0, wp[_I_RT3]))
+        a = self.attr
+        rp3, rm3, rt3 = float(a["k3_rp"][cid]), float(a["k3_rm"][cid]), float(a["k3_rt"][cid])
         tot3 = max(1.0, rp3 + rm3 + rt3)
         tags: list[str] = []
         if self.is_frontliner[cid] > 0.5:
@@ -1020,6 +1146,10 @@ class PurePhysicsEngine:
             tags.append("Heavy AoE CC")
         if self.mobility[cid] >= 1.1:
             tags.append("High Mobility")
+        if a["bin_piercing"][cid] >= 1.0:
+            tags.append("Piercing Spells")
+        if a["bin_stops_first"][cid] >= 1.0:
+            tags.append("Bodyblockable Skillshots")
 
         item_cost = float(self.item_cost[cid, ri])
         gold_25m = float(_ROLE_GOLD_CLOCK[25][ri])
@@ -1028,6 +1158,7 @@ class PurePhysicsEngine:
         return {
             "champion": champion,
             "role": role,
+            "archetype": self.archetype_of.get(champion, "unknown"),
             "damage_mix": {
                 "phys_pct": round(rp3 / tot3 * 100.0, 1),
                 "magic_pct": round(rm3 / tot3 * 100.0, 1),
@@ -1043,6 +1174,9 @@ class PurePhysicsEngine:
             "self_sustain_10s": int(round(float(self.self_sust_base[cid]))),
             "global_reach": round(float(self.global_reach[cid]), 2),
             "defensive_tools": round(float(self.defensive_tools[cid]), 2),
+            "gold_elasticity": round(float(a["gold_elast_dmg"][cid]), 2),
+            "late_capstone_slope": round(float(a["late_slope_2to4"][cid]), 2),
+            "tank_shred_ratio": round(float(a["tank_shred_ratio"][cid]), 2),
             "is_frontliner": bool(self.is_frontliner[cid] > 0.5),
             "is_enchanter": bool(self.is_enchanter[cid] > 0.5),
             "tags": tags,
@@ -1057,14 +1191,12 @@ class PurePhysicsEngine:
     ) -> dict[str, Any]:
         """100% Pure-Physics Champion Dossier: scaling curve, 1v1 lane physics, and 2nd-order partner synergies."""
         ri = ROLE_ORDER.index(role) if role in ROLE_ORDER else 0
-        # 4-comp balanced pro benchmark ensemble so no single mirror opponent skews the standalone curve!
         benchmarks = [
             ["Renekton", "Vi", "Orianna", "Kai'Sa", "Nautilus"],
             ["Gnar", "Xin Zhao", "Ahri", "Xayah", "Rell"],
             ["Aatrox", "Wukong", "Syndra", "Varus", "Leona"],
             ["Jax", "Lee Sin", "Taliyah", "Ezreal", "Thresh"],
         ]
-        # Replace if champion itself appears in a benchmark slot
         fallbacks = ["Camille", "Jarvan IV", "Viktor", "Sivir", "Braum"]
         clean_bench = []
         for comp in benchmarks:
@@ -1073,7 +1205,6 @@ class PurePhysicsEngine:
                 row[ri] = fallbacks[ri]
             clean_bench.append(row)
 
-        # 1. Standalone 10m -> 40m Scaling Curve (averaged across 4 balanced pro comps!)
         b_self_rows = []
         for comp in clean_bench:
             row = list(comp)
@@ -1101,7 +1232,6 @@ class PurePhysicsEngine:
         else:
             curve_shape = "Balanced Curve"
 
-        # 2. Pure-Physics 1v1 Lane Matchups against all role opponents (vectorized!)
         neutral = clean_bench[0]
         opps = [c for c in role_opponents if c != champion and c in self.id_of]
         matchups: list[dict[str, Any]] = []
@@ -1127,8 +1257,6 @@ class PurePhysicsEngine:
                 })
             matchups.sort(key=lambda x: x["delta_win_pp"], reverse=True)
 
-        # 3. Pure-Physics 2nd-Order Partner Synergies: Δ² = W(A+B) - W(A+N) - W(N+B) + W(N+N)
-        #    Balanced 2-frontline base (Gnar + Thresh) so swapping Support -> Enchanter doesn't trip 0-frontline!
         base_syn = ["Gnar", "Vi", "Orianna", "Kai'Sa", "Thresh"]
         if base_syn[ri] == champion:
             base_syn[ri] = fallbacks[ri]

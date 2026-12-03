@@ -199,7 +199,7 @@ def _eval_member_vs_enemies(
         eff_mr = max(0.0, ep["mr"] * (1.0 - mr_shred_frac))
         fp = FightParams.from_request(
             {
-                "fight_duration_seconds": fight_duration,
+                "fight_duration": fight_duration,
                 "fight_mode": "timed",
                 "role": role_norm,
                 "include_auto_attacks": True,
@@ -207,7 +207,7 @@ def _eval_member_vs_enemies(
                 "target_health": ep["health"],
                 "target_bonus_health": ep["bonus_health"],
                 "target_armor": eff_armor,
-                "target_magic_resistance": eff_mr,
+                "target_mr": eff_mr,
             },
             deterministic=True,
         )
