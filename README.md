@@ -4,6 +4,8 @@ Interactive first-principles analytical explorer for pro drafting, scaling gold-
 
 ## Quickstart
 
+Double-click `start.sh` (or run it): it rebuilds the UI if needed, starts the server, and opens the browser.
+
 ```bash
 # Backend + API (serves built UI from web/dist on http://127.0.0.1:8765)
 uv sync
