@@ -419,12 +419,30 @@ class PurePhysicsEngine:
             self.attr[f"{stage}_rm"] = rm * ratio
             self.attr[f"{stage}_rt"] = rt * ratio
 
-        # Role-adjusted item cost table (n+1, 5): support tanks buy 2,250g support items!
+        # Role-adjusted item cost table (n+1, 5): item economy follows the role actually played!
+        # - Frontliners flexing into Support buy 2,300g support-tank items.
+        # - Tank supports flexing into solo lanes buy 2,817g solo tank items (~2,600g hybrid in Jungle).
+        # - Enchanters flexing into farming lanes (Top/Mid/Bot) buy 2,800g AP/hybrid items
+        #   (or 3,050g carry items for physical/AD marksman-enchanters like Senna Bot),
+        #   while Support and Jungle enchanters (Ivern) keep their 2,217g support-enchanter core.
         self.item_cost = np.repeat(self.attr["avg_item_cost"][:, None], 5, axis=1)
         is_fl = self.attr["is_frontliner"] > 0.5
         is_en = self.attr["is_enchanter"] > 0.5
+        is_tank_sup = np.array(
+            [self.archetype_of.get(nm) == "tank_sup" for nm in self.champions] + [False],
+            dtype=bool,
+        )
+        is_ad_en = is_en & (self.attr["phys_share"] > 0.5)
         self.item_cost[is_fl, 4] = np.minimum(self.item_cost[is_fl, 4], 2300.0)
-        self.item_cost[is_en, :] = np.minimum(self.item_cost[is_en, :], 2250.0)
+        self.item_cost[is_tank_sup, 0] = np.maximum(self.item_cost[is_tank_sup, 0], 2817.0)
+        self.item_cost[is_tank_sup, 1] = np.maximum(self.item_cost[is_tank_sup, 1], 2600.0)
+        self.item_cost[is_tank_sup, 2] = np.maximum(self.item_cost[is_tank_sup, 2], 2817.0)
+        self.item_cost[is_tank_sup, 3] = np.maximum(self.item_cost[is_tank_sup, 3], 2817.0)
+        self.item_cost[is_en, 1] = np.minimum(self.item_cost[is_en, 1], 2250.0)
+        self.item_cost[is_en, 4] = np.minimum(self.item_cost[is_en, 4], 2250.0)
+        for ri_farm in (0, 2, 3):
+            self.item_cost[is_en & ~is_ad_en, ri_farm] = np.maximum(self.item_cost[is_en & ~is_ad_en, ri_farm], 2800.0)
+            self.item_cost[is_ad_en, ri_farm] = np.maximum(self.item_cost[is_ad_en, ri_farm], 3050.0)
 
         # Convenience aliases for downstream callers & kit profile
         self.true_atk_rng = self.attr["true_atk_rng"]

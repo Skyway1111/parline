@@ -240,14 +240,20 @@ def _parse_bin_tags(calc_key: str) -> dict[str, float]:
         return out
 
     tag_counts: dict[str, int] = {}
+    combat_pet_spells = 0
     minion_mods: list[float] = []
     monster_mods: list[float] = []
     for v in raw.values():
         if not isinstance(v, dict) or "mSpell" not in v or not isinstance(v["mSpell"], dict):
             continue
         sp = v["mSpell"]
-        for t in sp.get("mSpellTags") or []:
+        sp_tags = sp.get("mSpellTags") or []
+        for t in sp_tags:
             tag_counts[t] = tag_counts.get(t, 0) + 1
+        # Traps (e.g. Maokai E Saplings) and ammo-turret/soldier extensions (Azir W, Heimer Q)
+        # are zone/trap mechanics, not persistent combat summon bodies.
+        if "Trait_Pet" in sp_tags and "Trait_Trap" not in sp_tags and "Trait_Ammo" not in sp_tags:
+            combat_pet_spells += 1
         for dv in sp.get("mDataValues") or []:
             nm = str(dv.get("mName") or "").lower()
             vals = dv.get("mValues") or []
@@ -281,7 +287,7 @@ def _parse_bin_tags(calc_key: str) -> dict[str, float]:
     out["bin_immune"] = float(min(2, tag_counts.get("Trait_Immune", 0) + tag_counts.get("Trait_Parry", 0)))
     out["bin_cc_immune"] = float(min(2, tag_counts.get("Trait_CCImmune", 0)))
     out["bin_stealth"] = float(min(2, tag_counts.get("Trait_Invisibility", 0)))
-    out["bin_pet"] = float(min(2, tag_counts.get("Trait_Pet", 0)))
+    out["bin_pet"] = float(min(1, combat_pet_spells))
     out["bin_terrain"] = float(min(2, tag_counts.get("Trait_CreateTerrain", 0)))
     out["bin_dot"] = float(min(3, tag_counts.get("Trait_DoT", 0)))
     out["bin_ammo"] = float(min(2, tag_counts.get("Trait_Ammo", 0)))
@@ -597,7 +603,10 @@ def main() -> None:
         is_enchanter = 1.0 if arch == "enchanter" else 0.0
         is_crit_hyper = 1.0 if (arch == "ad_marksman_crit") else (0.90 if (arch == "ap_dps" and aa_frac_k3 >= 0.50) else (0.25 if arch == "ad_marksman_caster" else 0.0))
         is_caster_adc = 1.0 if (arch == "ad_marksman_caster") else 0.0
-        has_summon_tank = 1.0 if (btags["bin_pet"] > 0 and cname in {"Ivern", "Annie", "Yorick", "Malzahar"}) else 0.0
+        # Yorick's Maiden of the Mist is a persistent combat summon body missing Riot's Trait_Pet tag
+        if cname == "Yorick":
+            btags["bin_pet"] = 1.0
+        has_summon_tank = 1.0 if cname in {"Ivern", "Annie", "Yorick"} else 0.0
         resource_is_manaless = 1.0 if str(cd.get("resource") or "MANA").upper() not in ("MANA",) else 0.0
 
         out_champs[cname] = {
