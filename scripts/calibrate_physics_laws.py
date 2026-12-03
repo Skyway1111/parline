@@ -312,8 +312,10 @@ def main() -> None:
         for _nm, tau, Xm, etam, wgt in slices_def:
             m = mask_base & (~np.isnan(etam))
             Xm_s = Xm[m]
-            # [X, tau * X] -> dot with [w0, w1]
-            Xs.append(np.hstack([Xm_s, tau * Xm_s]))
+            # Parameterize directly in [w_early (tau=0), w_late (tau=1)]:
+            #   w(tau) = (1 - tau) * w_early + tau * w_late
+            # so physical non-negativity bounds apply cleanly at BOTH early and late horizons!
+            Xs.append(np.hstack([(1.0 - tau) * Xm_s, tau * Xm_s]))
             ys.append(y_win[m])
             offs.append(etam[m])
             sws.append(np.full(int(m.sum()), wgt, dtype=np.float64))
@@ -323,22 +325,33 @@ def main() -> None:
     X_jte, y_jte, off_jte, sw_jte = _build_joint(is_test)
 
     # Standardize columns for isotropic L2 regularization, then unscale back to physical units!
-    col_sd = np.maximum(X_jtr[:, :D].std(axis=0), 1e-4)
+    col_sd = np.maximum(X_tf25[is_train].std(axis=0), 1e-4)
     scale_2d = np.concatenate([col_sd, col_sd])
     X_jtr_s = X_jtr / scale_2d[None, :]
     X_jte_s = X_jte / scale_2d[None, :]
 
-    def _fit_joint_w(X_tr_s: np.ndarray, y_tr: np.ndarray, off_tr: np.ndarray, sw_tr: np.ndarray, lam0: float, lam1: float) -> np.ndarray:
-        pen = np.concatenate([np.full(D, lam0), np.full(D, lam1)])
+    # Strict physical sign constraints: every positive-causal mechanism must have w >= 0
+    # (prevents collinear ridge sign inversions like rewarding mono-damage or dual-enchanter!).
+    # Only genuinely two-sided tradeoffs (global_reach, team_gold_elast) are unconstrained.
+    _FREE_SIGN = {"global_reach", "team_gold_elast"}
+    bounds_single = [(None, None) if nm in _FREE_SIGN else (0.0, None) for nm in TF5V5_FEATURE_NAMES]
+    bounds_2d = bounds_single + bounds_single
 
+    def _fit_joint_w(X_tr_s: np.ndarray, y_tr: np.ndarray, off_tr: np.ndarray, sw_tr: np.ndarray, lam0: float, lam1: float) -> np.ndarray:
+        # Penalize both overall magnitude (lam0) and early->late slope smoothness (lam1 * ||w_late - w_early||^2)
         def obj(theta: np.ndarray) -> tuple[float, np.ndarray]:
             z = off_tr + X_tr_s @ theta
             nll = float(np.sum(sw_tr * (np.logaddexp(0.0, z) - y_tr * z)))
             p = 1.0 / (1.0 + np.exp(-np.clip(z, -35.0, 35.0)))
-            grad = X_tr_s.T @ (sw_tr * (p - y_tr)) + pen * theta
-            return nll + 0.5 * float(np.dot(pen * theta, theta)), grad
+            grad = X_tr_s.T @ (sw_tr * (p - y_tr))
+            we, wl = theta[:D], theta[D:]
+            diff = wl - we
+            reg_val = 0.5 * lam0 * float(np.dot(we, we) + np.dot(wl, wl)) + 0.5 * lam1 * float(np.dot(diff, diff))
+            grad[:D] += lam0 * we - lam1 * diff
+            grad[D:] += lam0 * wl + lam1 * diff
+            return nll + reg_val, grad
 
-        res = minimize(obj, np.zeros(2 * D), jac=True, method="L-BFGS-B", options={"maxiter": 400})
+        res = minimize(obj, np.zeros(2 * D), jac=True, method="L-BFGS-B", bounds=bounds_2d, options={"maxiter": 400})
         return res.x / scale_2d
 
     # Select regularization strictly via internal 2024 vs 2025 split (NEVER peeks at 2026!)
@@ -362,8 +375,11 @@ def main() -> None:
                 best_lams = (l0, l1)
 
     w_joint = _fit_joint_w(X_jtr_s, y_jtr, off_jtr, sw_jtr, best_lams[0], best_lams[1])
-    tf_w0 = w_joint[:D]
-    tf_w1 = w_joint[D:]
+    w_early = w_joint[:D]
+    w_late = w_joint[D:]
+    # Convert (w_early, w_late) back into engine's w(tau) = tf_w0 + tau * tf_w1 format
+    tf_w0 = w_early
+    tf_w1 = w_late - w_early
     print(f"  Selected L2=(lam0={best_lams[0]:.0f}, lam1={best_lams[1]:.0f}) on 2024->2025 split")
 
     # Report strict 2026 OOS log-loss delta over Champion-Blind Skill+Gold Offsets!

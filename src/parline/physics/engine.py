@@ -829,15 +829,20 @@ class PurePhysicsEngine:
 
         def _fl_tax(fl_c: np.ndarray, ench_c: np.ndarray) -> np.ndarray:
             return (
-                np.where(fl_c < 1.0, 0.8, 0.0)
-                + np.maximum(0.0, fl_c - 2.0) * 0.70
-                + np.where((ench_c >= 2.0) & (fl_c <= 1.5), 1.0, 0.0)
+                np.where(fl_c < 1.0, 0.90, 0.0)
+                + np.maximum(0.0, fl_c - 2.5) * 0.55
+                + np.maximum(0.0, ench_c - 1.0) * np.where(fl_c <= 1.5, 1.50, 0.75)
             )
         frontline_arch = _fl_tax(sr["fl_count"], sr["ench_count"]) - _fl_tax(sb["fl_count"], sb["ench_count"])
 
+        # Enchanter x (Real Frontliner + Hypercarry) synergy (Daisy does NOT substitute for a real engage tank!)
+        b_real_fl = a["is_frontliner"][ib].sum(axis=1)
+        r_real_fl = a["is_frontliner"][ir].sum(axis=1)
+        b_hyper = a["is_crit_hyper"][ib].sum(axis=1)
+        r_hyper = a["is_crit_hyper"][ir].sum(axis=1)
         ench_fl_syn = (
-            np.minimum(sb["ench_count"], 1.0) * np.minimum(sb["fl_count"], 2.0) / 2.0
-            - np.minimum(sr["ench_count"], 1.0) * np.minimum(sr["fl_count"], 2.0) / 2.0
+            np.minimum(sb["ench_count"], 1.0) * (0.65 * np.minimum(b_real_fl, 2.0) / 2.0 + 0.35 * np.minimum(b_hyper, 1.5) / 1.5)
+            - np.minimum(sr["ench_count"], 1.0) * (0.65 * np.minimum(r_real_fl, 2.0) / 2.0 + 0.35 * np.minimum(r_hyper, 1.5) / 1.5)
         )
 
         # Carry-only heavy mono-damage tax amplified by enemy frontline count
@@ -1257,21 +1262,38 @@ class PurePhysicsEngine:
                 })
             matchups.sort(key=lambda x: x["delta_win_pp"], reverse=True)
 
-        base_syn = ["Gnar", "Vi", "Orianna", "Kai'Sa", "Thresh"]
-        if base_syn[ri] == champion:
-            base_syn[ri] = fallbacks[ri]
-        z0_1 = np.array([0.0], dtype=np.float64)
-        ib_nn, ir_nn = self._encode_batch([base_syn], [neutral])
-        l_nn25, _ = self.simulate_5v5_win_logit(ib_nn, ir_nn, 25, z0_1)
-        l_nn35, _ = self.simulate_5v5_win_logit(ib_nn, ir_nn, 35, z0_1)
-        w_nn = float(0.5 * (_sigmoid(l_nn25[0]) + _sigmoid(l_nn35[0])) * 100.0)
+        # Average 2nd-order partner synergy across 3 diverse balanced contexts (mix of tank/playmaker sup & crit/caster ADC)
+        syn_contexts = [
+            ["Gnar", "Vi", "Orianna", "Jinx", "Nautilus"],
+            ["Renekton", "Xin Zhao", "Ahri", "Ezreal", "Bard"],
+            ["Jax", "Lee Sin", "Syndra", "Corki", "Rell"],
+        ]
+        clean_ctx: list[list[str]] = []
+        for ctx in syn_contexts:
+            row = list(ctx)
+            if row[ri] == champion:
+                row[ri] = fallbacks[ri]
+            clean_ctx.append(row)
 
-        b_an = list(base_syn)
-        b_an[ri] = champion
-        ib_an, ir_an = self._encode_batch([b_an], [neutral])
-        l_an25, _ = self.simulate_5v5_win_logit(ib_an, ir_an, 25, z0_1)
-        l_an35, _ = self.simulate_5v5_win_logit(ib_an, ir_an, 35, z0_1)
-        w_an = float(0.5 * (_sigmoid(l_an25[0]) + _sigmoid(l_an35[0])) * 100.0)
+        k_ctx = len(clean_ctx)
+        ref_ctx = [neutral] * k_ctx
+        z0_ctx = np.zeros(k_ctx, dtype=np.float64)
+        ib_nn, ir_nn = self._encode_batch(clean_ctx, ref_ctx)
+        w_nn_ctx = 0.5 * (
+            _sigmoid(self.simulate_5v5_win_logit(ib_nn, ir_nn, 25, z0_ctx)[0])
+            + _sigmoid(self.simulate_5v5_win_logit(ib_nn, ir_nn, 35, z0_ctx)[0])
+        ) * 100.0
+
+        an_rows = []
+        for ctx in clean_ctx:
+            r_an = list(ctx)
+            r_an[ri] = champion
+            an_rows.append(r_an)
+        ib_an, ir_an = self._encode_batch(an_rows, ref_ctx)
+        w_an_ctx = 0.5 * (
+            _sigmoid(self.simulate_5v5_win_logit(ib_an, ir_an, 25, z0_ctx)[0])
+            + _sigmoid(self.simulate_5v5_win_logit(ib_an, ir_an, 35, z0_ctx)[0])
+        ) * 100.0
 
         syn_pairs: list[tuple[str, str, int]] = []
         ab_rows, nb_rows, ref_rows = [], [], []
@@ -1282,28 +1304,34 @@ class PurePhysicsEngine:
             for partner in p_list:
                 if partner == champion or partner not in self.id_of:
                     continue
-                row_ab = list(base_syn)
-                row_ab[ri] = champion
-                row_ab[pri] = partner
-                row_nb = list(base_syn)
-                row_nb[pri] = partner
-                ab_rows.append(row_ab)
-                nb_rows.append(row_nb)
-                ref_rows.append(neutral)
+                for ctx in clean_ctx:
+                    row_ab = list(ctx)
+                    row_ab[ri] = champion
+                    row_ab[pri] = partner
+                    row_nb = list(ctx)
+                    row_nb[pri] = partner
+                    ab_rows.append(row_ab)
+                    nb_rows.append(row_nb)
+                    ref_rows.append(neutral)
                 syn_pairs.append((partner, p_role, pri))
 
         synergies: list[dict[str, Any]] = []
         if syn_pairs:
             ib_ab, ir_ref = self._encode_batch(ab_rows, ref_rows)
             ib_nb, _ = self._encode_batch(nb_rows, ref_rows)
-            z_all = np.zeros(len(syn_pairs), dtype=np.float64)
-            l_ab25, _ = self.simulate_5v5_win_logit(ib_ab, ir_ref, 25, z_all)
-            l_ab35, _ = self.simulate_5v5_win_logit(ib_ab, ir_ref, 35, z_all)
-            l_nb25, _ = self.simulate_5v5_win_logit(ib_nb, ir_ref, 25, z_all)
-            l_nb35, _ = self.simulate_5v5_win_logit(ib_nb, ir_ref, 35, z_all)
-            w_ab = 0.5 * (_sigmoid(l_ab25) + _sigmoid(l_ab35)) * 100.0
-            w_nb = 0.5 * (_sigmoid(l_nb25) + _sigmoid(l_nb35)) * 100.0
-            syn_delta = w_ab - w_an - w_nb + w_nn
+            z_all = np.zeros(len(ab_rows), dtype=np.float64)
+            w_ab_all = 0.5 * (
+                _sigmoid(self.simulate_5v5_win_logit(ib_ab, ir_ref, 25, z_all)[0])
+                + _sigmoid(self.simulate_5v5_win_logit(ib_ab, ir_ref, 35, z_all)[0])
+            ) * 100.0
+            w_nb_all = 0.5 * (
+                _sigmoid(self.simulate_5v5_win_logit(ib_nb, ir_ref, 25, z_all)[0])
+                + _sigmoid(self.simulate_5v5_win_logit(ib_nb, ir_ref, 35, z_all)[0])
+            ) * 100.0
+            w_ab_mat = w_ab_all.reshape(len(syn_pairs), k_ctx)
+            w_nb_mat = w_nb_all.reshape(len(syn_pairs), k_ctx)
+            syn_delta = (w_ab_mat - w_an_ctx[None, :] - w_nb_mat + w_nn_ctx[None, :]).mean(axis=1)
+            w_ab = w_ab_mat.mean(axis=1)
 
             unit_key_map = {
                 frozenset(("top", "jng")): "Top + Jungle",
