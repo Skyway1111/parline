@@ -304,6 +304,66 @@ export function ScalingCurve({
   );
 }
 
+/** Dual Gold-Par curve from 10 to 40 minutes: Individual Role Gold-Par (4v4 equal) vs Team Gold-Par (5v5). */
+export function GoldParCurve({
+  points,
+  roleLabel,
+}: {
+  points: Array<{ minute: number; teamPar: number; rolePar: number }>;
+  roleLabel: string;
+}) {
+  if (points.length < 2) return null;
+  const allG = points.flatMap((p) => [p.teamPar, p.rolePar]);
+  const maxAbs = Math.max(400, Math.ceil((Math.max(...allG.map(Math.abs)) + 80) / 200) * 200);
+  const x = (m: number) => 62 + ((m - 10) / 30) * 448;
+  // Positive gold needed goes UP; negative (deficit tolerated) goes DOWN
+  const y = (g: number) => 80 - (g / maxAbs) * 52;
+  const y0 = 80;
+  const split = useSplit(y0, 540, 194);
+  const roleLine = `M${points.map((p) => `${x(p.minute)},${y(p.rolePar)}`).join("L")}`;
+  const teamLine = `M${points.map((p) => `${x(p.minute)},${y(p.teamPar)}`).join("L")}`;
+  const roleArea = `${roleLine}L${x(points[points.length - 1].minute)},${y0}L${x(points[0].minute)},${y0}Z`;
+
+  return (
+    <svg className="chart" viewBox="0 0 540 194" role="img" aria-label="Team gold par versus individual role gold par by game minute">
+      {split.defs}
+      <line className="grid" x1="44" x2="528" y1="28" y2="28" />
+      <line className="grid" x1="44" x2="528" y1="132" y2="132" />
+      <line className="base" x1="44" x2="528" y1={y0} y2={y0} />
+      <g textAnchor="end">
+        <text x="38" y="32">{fmtGoldK(maxAbs)}</text>
+        <text x="38" y={y0 + 4}>0g</text>
+        <text x="38" y="136">{fmtGoldK(-maxAbs)}</text>
+        <text x="38" y="170" style={{ fill: "var(--text)", fontWeight: 600 }}>{roleLabel}</text>
+        <text className="fill-gold" x="38" y="186">Team</text>
+      </g>
+      <g className="plot" textAnchor="middle">
+        <path className="fill-neg wash" clipPath={split.above} d={roleArea} />
+        <path className="fill-pos wash" clipPath={split.below} d={roleArea} />
+        <path className="par-line" d={teamLine} />
+        <path className="line" d={roleLine} />
+        {points.map((p) => (
+          <g key={p.minute}>
+            <g className="move" style={{ transform: `translate(${x(p.minute)}px, ${y(p.teamPar)}px)` }}>
+              <circle className="dot fill-gold" r="3.2" />
+            </g>
+            <g className="move" style={{ transform: `translate(${x(p.minute)}px, ${y(p.rolePar)}px)` }}>
+              <circle className={`dot fill-${p.rolePar <= 0 ? "pos" : "neg"}`} r="4.2" />
+            </g>
+            <text x={x(p.minute)} y="152">{p.minute}m</text>
+            <text className={`fill-${p.rolePar <= 0 ? "pos" : "neg"}`} x={x(p.minute)} y="170" style={{ fontWeight: 600 }}>
+              {fmtGoldK(p.rolePar)}
+            </text>
+            <text className={`fill-${p.teamPar <= 0 ? "pos" : "neg"}`} x={x(p.minute)} y="186" opacity="0.82">
+              {fmtGoldK(p.teamPar)}
+            </text>
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
 /** Row-sized gold story: Blue's lead from 0 to 15 to 25 minutes, and the gold dash it had to clear at 25. */
 export function ParSpark({ gd15, gd25, par25 }: { gd15: number; gd25: number | null; par25: number }) {
   const max = Math.max(2500, Math.abs(gd15), Math.abs(gd25 ?? 0), Math.abs(par25));

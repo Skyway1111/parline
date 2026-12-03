@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ChampionDirRow, MetaPayload } from "../api";
-import { ChampChip, ChampIcon, fmtDate, fmtGold, fmtPP, InfoTip, labelRole, ScalingCurve, sentence, Stat, useChampSplash } from "../ui";
+import { ChampChip, ChampIcon, fmtDate, fmtGold, fmtPP, GoldParCurve, InfoTip, labelRole, ScalingCurve, sentence, Stat, useChampSplash } from "../ui";
 
 const ROLES = ["ALL", "top", "jng", "mid", "bot", "sup"];
 const META_TAGS = ["ALL", "Late King", "Sleeper", "Meta Trap", "Late Scaler", "Early Tempo"];
@@ -212,7 +212,7 @@ export function ChampionView({
 
   // === Champion dossier ===
   const filtered = query.trim() ? meta.champions.filter((c) => c.toLowerCase().includes(query.toLowerCase())).slice(0, 12) : [];
-  const curve: Array<{ minute: number; even_win_pct: number; par_gold: number }> = dossier?.scaling_curve ?? [];
+  const curve: Array<{ minute: number; even_win_pct: number; par_gold: number; role_par_gold?: number }> = dossier?.scaling_curve ?? [];
   const kit = dossier?.kit_profile ?? null;
   const calc = dossier?.calc_specs ?? null;
   const v2pro = dossier?.v2_pro_stats ?? null;
@@ -298,7 +298,11 @@ export function ChampionView({
             </div>
 
             <div className="stats">
-              <Stat label="Power curve" value={sentence(dossier.curve_shape)} sub={`Par at 25m ${fmtGold(dossier.par_25m)}`} />
+              <Stat
+                label="Power curve"
+                value={sentence(dossier.curve_shape)}
+                sub={`Team ${fmtGold(dossier.par_25m)} · ${labelRole(dossier.role)} ${fmtGold(dossier.role_par_25m ?? dossier.par_25m)} at 25m`}
+              />
               <Stat label="2026 picks" value={(p26?.n ?? 0).toLocaleString()} sub={`${v2pro?.bans_2026_t1 ?? 0} Tier-1 bans`} />
               <Stat
                 label="Lane gold at 15m"
@@ -320,7 +324,7 @@ export function ChampionView({
               <div className="panel-title">
                 <span>
                   Scaling at even gold
-                  <InfoTip text="5v5 win rate at equal gold, and the gold par, computed by the combat calculator against four balanced pro team shapes. Nothing here comes from match results." />
+                  <InfoTip text="5v5 win rate at equal gold, and the team gold par, computed by the combat calculator against four balanced pro team shapes. Nothing here comes from match results." />
                 </span>
                 <span className="badge">{sentence(dossier.curve_shape)}</span>
               </div>
@@ -329,6 +333,30 @@ export function ChampionView({
             </div>
 
             <div className="panel">
+              <div className="panel-title">
+                <span>
+                  Gold par: {labelRole(dossier.role)} 1v1 vs. Team
+                  <InfoTip text="Solid line = individual role gold par assuming the other 4v4 lanes are dead even (0g). Dashed gold line = 5v5 team gold par. Below 0g means you can trail by that much and stay 50/50." />
+                </span>
+                <span className="sm muted" style={{ fontWeight: 400 }}>
+                  Solid = {labelRole(dossier.role)} only · Dashed = Team
+                </span>
+              </div>
+              <div className="panel-sub">
+                How far behind (negative) or ahead (positive) {dossier.champion} alone can be vs. their {labelRole(dossier.role).toLowerCase()} opponent with the other 4v4 equal.
+              </div>
+              <GoldParCurve
+                roleLabel={labelRole(dossier.role)}
+                points={curve.map((c) => ({
+                  minute: c.minute,
+                  teamPar: c.par_gold,
+                  rolePar: c.role_par_gold ?? c.par_gold,
+                }))}
+              />
+            </div>
+          </div>
+
+          <div className="panel">
               <div className="panel-title">
                 <span>
                   What pros did with it
@@ -378,7 +406,6 @@ export function ChampionView({
                 <Stat label="Jungle DPS" value={calc.scaling_ratios.jg_clear_dps} />
                 <Stat label="Defensive tools" value={kit.defensive_tools.toFixed(2)} />
               </div>
-            </div>
           </div>
 
           <div className="panel">

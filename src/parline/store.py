@@ -188,6 +188,7 @@ class ParlineStore:
                 "minute": t,
                 "even_win_pct": phys["even_win_curve"][f"{t}m"],
                 "par_gold": phys["gold_par_curve"][f"{t}m"],
+                "role_par_gold": phys["role_par_curve"][f"{t}m"],
             }
             for t in (10, 15, 20, 25, 30, 35, 40)
         ]
@@ -348,6 +349,7 @@ class ParlineStore:
             "engine_mode": "pure_physics_v2",
             "curve_shape": phys["curve_shape"],
             "par_25m": phys["par_25m"],
+            "role_par_25m": phys["role_par_25m"],
             "kit_profile": phys["kit_profile"],
             "calc_specs": calc_specs,
             "scaling_curve": curve,

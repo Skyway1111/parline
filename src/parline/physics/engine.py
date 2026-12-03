@@ -501,6 +501,8 @@ class PurePhysicsEngine:
         gold_delta_team: np.ndarray,
         opp_phys_share: np.ndarray,
         opp_mag_share: np.ndarray,
+        *,
+        slot_gold_override: np.ndarray | None = None,
     ) -> dict[str, np.ndarray]:
         """Exact 4-point Rust-kernel state interpolation (lv6 -> k1 -> k2 -> k3 -> k4) at (minute, gold)."""
         a = self.attr
@@ -509,11 +511,15 @@ class PurePhysicsEngine:
         has_ornn = a["is_ornn"][ids].max(axis=1, keepdims=True)
         ornn_bonus = has_ornn * np.clip((minute - 22.0) / 13.0, 0.0, 1.0) * 1000.0
 
-        slot_gold_delta = gold_delta_team[:, None] * _GOLD_DIFF_SHARE[None, :]
+        slot_gold_delta = slot_gold_override if slot_gold_override is not None else (gold_delta_team[:, None] * _GOLD_DIFF_SHARE[None, :])
         slot_gold = np.maximum(500.0, base_g + slot_gold_delta + ornn_bonus)
         costs = self.item_cost[ids, roles]
-        k_eff = np.clip((slot_gold - 1100.0) / costs, 0.0, 4.4)
-        k_eff[:, 4] = np.minimum(k_eff[:, 4], 3.4)
+        k_lin = np.clip((slot_gold - 1100.0) / costs, 0.0, 4.4)
+        k_lin[:, 4] = np.minimum(k_lin[:, 4], 3.4)
+        # Sawtooth item-completion physics: ~45% of legendary value unlocks on completion;
+        # enchanter components (e.g. Forbidden Idol +8% HSP) retain higher partial value (~0.68 vs ~0.55)
+        comp_eff = np.where(a["is_enchanter"][ids] > 0.5, 0.68, 0.55)
+        k_eff = np.floor(k_lin) + comp_eff * (k_lin - np.floor(k_lin))
 
         delta_lvl = np.clip(slot_gold_delta / 950.0, -2.5, 2.5)
         lvl_dmg_mult = np.clip(1.0 + 0.075 * delta_lvl, 0.72, 1.28)
@@ -828,14 +834,24 @@ class PurePhysicsEngine:
         ir: np.ndarray,
         minute: int,
         gold_diff_blue: np.ndarray,
+        *,
+        role_gold_idx: int | None = None,
     ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
-        """Compute strictly antisymmetric 20D first-principles 5v5 teamfight & scaling features."""
+        """Compute strictly antisymmetric 19D first-principles 5v5 teamfight & scaling features."""
         a = self.attr
         bp_sh, bm_sh = self._raw_damage_shares(ib)
         rp_sh, rm_sh = self._raw_damage_shares(ir)
 
-        sb = self._side_state_at_time(ib, minute, +0.5 * gold_diff_blue, rp_sh, rm_sh)
-        sr = self._side_state_at_time(ir, minute, -0.5 * gold_diff_blue, bp_sh, bm_sh)
+        if role_gold_idx is not None:
+            b_ovr = np.zeros((ib.shape[0], 5), dtype=np.float64)
+            r_ovr = np.zeros((ir.shape[0], 5), dtype=np.float64)
+            b_ovr[:, role_gold_idx] = +0.5 * gold_diff_blue
+            r_ovr[:, role_gold_idx] = -0.5 * gold_diff_blue
+            sb = self._side_state_at_time(ib, minute, +0.5 * gold_diff_blue, rp_sh, rm_sh, slot_gold_override=b_ovr)
+            sr = self._side_state_at_time(ir, minute, -0.5 * gold_diff_blue, bp_sh, bm_sh, slot_gold_override=r_ovr)
+        else:
+            sb = self._side_state_at_time(ib, minute, +0.5 * gold_diff_blue, rp_sh, rm_sh)
+            sr = self._side_state_at_time(ir, minute, -0.5 * gold_diff_blue, bp_sh, bm_sh)
 
         hp_margin, surv_diff, poke_edge = _run_teamfight_sim(sb, sr, n_steps=24, dt=0.40, raw_window=10.0)
 
@@ -1037,13 +1053,49 @@ class PurePhysicsEngine:
         *,
         n_iters: int = 10,
     ) -> np.ndarray:
-        """Solve exact Gold-Par G*(t) where P_5v5(Blue, Red, t, G*) == 50% via vectorized bisection."""
+        """Solve exact Team Gold-Par G*(t) where P_5v5(Blue, Red, t, G*) == 50% via vectorized bisection."""
         B = ib.shape[0]
         lo = np.full(B, -9000.0, dtype=np.float64)
         hi = np.full(B, +9000.0, dtype=np.float64)
         for _ in range(n_iters):
             mid = 0.5 * (lo + hi)
             logit, _ = self.simulate_5v5_win_logit(ib, ir, minute, mid)
+            hi = np.where(logit > 0.0, mid, hi)
+            lo = np.where(logit <= 0.0, mid, lo)
+        return 0.5 * (lo + hi)
+
+    def solve_role_gold_par(
+        self,
+        ib: np.ndarray,
+        ir: np.ndarray,
+        role_idx: int,
+        minute: int,
+        *,
+        n_iters: int = 10,
+    ) -> np.ndarray:
+        """Solve Individual Role Gold-Par G_role*(t) holding the other 4v4 lanes at 0g diff.
+
+        Answers: 'Assuming all other 4v4 lanes are even, how far behind/ahead can this champion
+        alone be against their direct role opponent and still keep the 5v5 at 50/50?'
+        """
+        # Empirical per-role gold leverage ratio relative to team average (28k pro games: Top 0.82, Jng 1.05, Mid 1.01, Bot 1.20, Sup 0.84)
+        _ROLE_BETA_RATIO = (0.82, 1.05, 1.01, 1.20, 0.84)
+        a = self.attr
+        B = ib.shape[0]
+        tau = self._time_blend(minute)
+        w = self.weights["tf_w0"] + tau * self.weights["tf_w1"]
+        # Champion-specific gold sensitivity in role_idx (low-econ enchanters/tanks lose less power per 1k deficit than hypercarries)
+        ge_b = np.where(a["is_enchanter"][ib[:, role_idx]] > 0.5, 0.28, a["gold_elast_dmg"][ib[:, role_idx]])
+        ge_r = np.where(a["is_enchanter"][ir[:, role_idx]] > 0.5, 0.28, a["gold_elast_dmg"][ir[:, role_idx]])
+        ge_mult = np.clip(0.5 * (ge_b + ge_r) / 0.45, 0.72, 1.25)
+        beta_role = self._beta_gold_at(minute) * _ROLE_BETA_RATIO[role_idx] * ge_mult
+
+        lo = np.full(B, -9000.0, dtype=np.float64)
+        hi = np.full(B, +9000.0, dtype=np.float64)
+        for _ in range(n_iters):
+            mid = 0.5 * (lo + hi)
+            X, _ = self.teamfight_5v5_physics_features(ib, ir, minute, mid, role_gold_idx=role_idx)
+            logit = X @ w + beta_role * (mid / 1000.0)
             hi = np.where(logit > 0.0, mid, hi)
             lo = np.where(logit <= 0.0, mid, lo)
         return 0.5 * (lo + hi)
@@ -1265,10 +1317,12 @@ class PurePhysicsEngine:
         z0_4 = np.zeros(len(clean_bench), dtype=np.float64)
         even_curve: dict[str, float] = {}
         par_curve: dict[str, float] = {}
+        role_par_curve: dict[str, float] = {}
         for m in MILESTONES:
             l_m, _ = self.simulate_5v5_win_logit(ib_s, ir_s, m, z0_4)
             even_curve[f"{m}m"] = round(float(_sigmoid(l_m).mean() * 100.0), 1)
             par_curve[f"{m}m"] = round(float(self.solve_gold_par(ib_s, ir_s, m, n_iters=10).mean()), 0)
+            role_par_curve[f"{m}m"] = round(float(self.solve_role_gold_par(ib_s, ir_s, ri, m, n_iters=10).mean()), 0)
 
         e15, e25, e35, e40 = even_curve["15m"], even_curve["25m"], even_curve["35m"], even_curve["40m"]
         slope = e35 - e15
@@ -1406,7 +1460,9 @@ class PurePhysicsEngine:
             "curve_shape": curve_shape,
             "even_win_curve": even_curve,
             "gold_par_curve": par_curve,
+            "role_par_curve": role_par_curve,
             "par_25m": par_curve["25m"],
+            "role_par_25m": role_par_curve["25m"],
             "best_matchups": matchups[:8],
             "worst_matchups": list(reversed(matchups[-8:])) if len(matchups) >= 8 else list(reversed(matchups)),
             "best_synergies": synergies[:8],
