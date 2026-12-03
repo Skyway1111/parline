@@ -63,7 +63,10 @@ LANE_COMMON_FEATURES: tuple[str, ...] = (
     "gold_elast",          # Calculator gold->DPS elasticity (carry vs low-econ)
     "item_cost_500",       # +500g average item cost (carry vs cheap utility)
     "is_frontliner",       # Tank/frontliner weakside farm profile
+    "is_tank",             # Pure tank/warden/vanguard archetype (bleeds farm vs lane-bully juggernauts!)
     "is_enchanter",        # Enchanter low-econ farm profile
+    "is_stacker",          # Infinite stacker early-lane farm concession (Smolder, ASol, Kayle, Nasus)
+    "is_assassin",         # High-tempo early skirmish/jungle-clear assassin profile (Qiyana, Zed, LeBlanc)
     "k1_dmg_log",          # log(1-item DPS vs squishy) — 1st-item spike
     "def_tools",           # Untargetable / invuln / spellshield / DR
 )
@@ -101,6 +104,7 @@ TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "combat_dur_sust",      # Combat resist/DR steroids (Gwen W, Jax R, Leona W) + in-combat self-healing (omnivamp/drain)
     "team_true_dmg",        # True damage share bypassing late Armor/MR stacking (Gwen, Camille, Vayne, Fiora, Smolder)
     "assassin_burst_tax",   # Single-target assassin / pick burst collapse in organized 5v5 fights at equal gold
+    "team_aoe_ap_dps",      # Sustained multi-target AoE AP teamfight damage (Orianna, Rumble, Cassio, ASol, Viktor, Hwei)
 )
 
 TEAM_GD_FEATURE_NAMES: tuple[str, ...] = (
@@ -340,10 +344,15 @@ class PurePhysicsEngine:
         self.attr["af_def_zone"] = np.zeros(n + 1, dtype=np.float64)
         self.attr["af_res_buff"] = np.zeros(n + 1, dtype=np.float64)
         self.attr["af_r_aoe_cc"] = np.zeros(n + 1, dtype=np.float64)
+        self.attr["af_r_is_aoe"] = np.zeros(n + 1, dtype=np.float64)
         self.attr["is_assassin"] = np.zeros(n + 1, dtype=np.float64)
+        self.attr["is_tank"] = np.zeros(n + 1, dtype=np.float64)
         for i, ch in enumerate(self.champions):
-            if self.archetype_of.get(ch) in ("ap_assassin", "ad_assassin"):
+            arch_c = self.archetype_of.get(ch)
+            if arch_c in ("ap_assassin", "ad_assassin"):
                 self.attr["is_assassin"][i] = 1.0
+            if arch_c in ("tank", "tank_sup"):
+                self.attr["is_tank"][i] = 1.0
         af_path = self.data_dir / "ability_features.json"
         if af_path.exists():
             af_champs = json.loads(af_path.read_text(encoding="utf-8")).get("champions", {})
@@ -356,6 +365,7 @@ class PurePhysicsEngine:
                 r_aoe = float(afd.get("R_is_aoe", 0.0) or 0.0)
                 r_rad = float(afd.get("R_effect_radius", 0.0) or 0.0)
                 r_cc = float(afd.get("R_cc_hard_seconds", 0.0) or 0.0)
+                self.attr["af_r_is_aoe"][i] = 1.0 if r_aoe > 0.5 else 0.0
                 self.attr["af_r_aoe_cc"][i] = r_cc * (1.0 if (r_aoe > 0.5 or r_rad >= 250.0) else 0.0)
                 dz = 0.0
                 rb = 0.0
@@ -713,7 +723,10 @@ class PurePhysicsEngine:
             _d("gold_elast_dmg"),
             (self.item_cost[cb, ri] - self.item_cost[cr, ri]) / 500.0,
             _d("is_frontliner"),
+            _d("is_tank"),
             _d("is_enchanter"),
+            _d("is_stacker"),
+            _d("is_assassin"),
             _dlog("k1_dmg_sq", 200.0),
             _d("def_tools"),
         ]
@@ -987,9 +1000,25 @@ class PurePhysicsEngine:
         team_true_dmg = a["true_share"][ib].sum(axis=1) - a["true_share"][ir].sum(axis=1)
 
         # Assassin / single-target pick burst collapse in organized 5v5 fights at equal gold (positive = Red has more tax -> good for Blue!)
-        b_stb = b_cw * a["burst_ratio_k3"][ib] * np.clip(1.0 - a["aoe_splash"][ib] / 0.14, 0.0, 1.0) * (1.0 - a["is_crit_hyper"][ib])
-        r_stb = r_cw * a["burst_ratio_k3"][ir] * np.clip(1.0 - a["aoe_splash"][ir] / 0.14, 0.0, 1.0) * (1.0 - a["is_crit_hyper"][ir])
+        # Attenuate single-target burst penalty for wide-AoE/persistent-AoE teamfighters (Rumble, Anivia, etc.)
+        b_aoe_ult = np.maximum(a["af_r_is_aoe"][ib], a["af_persistent_aoe"][ib])
+        r_aoe_ult = np.maximum(a["af_r_is_aoe"][ir], a["af_persistent_aoe"][ir])
+        b_stb = b_cw * a["burst_ratio_k3"][ib] * np.clip(1.0 - a["aoe_splash"][ib] / 0.14, 0.0, 1.0) * (1.0 - a["is_crit_hyper"][ib]) * (1.0 - 0.70 * b_aoe_ult)
+        r_stb = r_cw * a["burst_ratio_k3"][ir] * np.clip(1.0 - a["aoe_splash"][ir] / 0.14, 0.0, 1.0) * (1.0 - a["is_crit_hyper"][ir]) * (1.0 - 0.70 * r_aoe_ult)
         assassin_burst_tax = (a["is_assassin"][ir] + 0.5 * r_stb).sum(axis=1) - (a["is_assassin"][ib] + 0.5 * b_stb).sum(axis=1)
+
+        # Sustained multi-target AoE AP teamfight damage (Orianna, Rumble, Cassiopeia, Aurelion Sol, Viktor, Hwei, Brand)
+        b_ap_aoe = (
+            b_cw * (1.0 - a["is_assassin"][ib])
+            * np.clip((a["mag_share"][ib] - 0.45) / 0.45, 0.0, 1.0)
+            * (0.60 * a["af_persistent_aoe"][ib] + np.minimum(a["aoe_splash"][ib] / 0.14, 1.2) + 0.35 * a["af_r_is_aoe"][ib])
+        ).sum(axis=1)
+        r_ap_aoe = (
+            r_cw * (1.0 - a["is_assassin"][ir])
+            * np.clip((a["mag_share"][ir] - 0.45) / 0.45, 0.0, 1.0)
+            * (0.60 * a["af_persistent_aoe"][ir] + np.minimum(a["aoe_splash"][ir] / 0.14, 1.2) + 0.35 * a["af_r_is_aoe"][ir])
+        ).sum(axis=1)
+        team_aoe_ap_dps = b_ap_aoe - r_ap_aoe
 
         X = np.column_stack([
             hp_margin,
@@ -1014,6 +1043,7 @@ class PurePhysicsEngine:
             combat_dur_sust,
             team_true_dmg,
             assassin_burst_tax,
+            team_aoe_ap_dps,
         ])
         aux = {
             "hp_margin": hp_margin,

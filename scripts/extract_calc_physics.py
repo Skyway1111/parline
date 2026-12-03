@@ -169,6 +169,10 @@ def _classify_kit_archetype(cd: dict[str, Any], ab: dict[str, Any]) -> str:
         if ("BATTLEMAGE" in roles or ("MAGE" in roles and tough <= 2)) and "VANGUARD" not in roles and "WARDEN" not in roles:
             return "ap_bruiser"
         if ("JUGGERNAUT" in roles or "DIVER" in roles or "SKIRMISHER" in roles) and "VANGUARD" not in roles and "WARDEN" not in roles:
+            ad_sc = sum(float(ab.get(f"{s}_scaling_ad", 0) or 0) for s in ("P", "Q", "W", "E", "R"))
+            ap_sc = sum(float(ab.get(f"{s}_scaling_ap", 0) or 0) for s in ("P", "Q", "W", "E", "R"))
+            if "TANK" in roles and ad_sc <= 1e-6 and ap_sc <= 1e-6:
+                return "tank"  # Pure HP-scaling juggernaut-tank (Dr. Mundo builds HP tank items, not Trinity Force!)
             return "ap_bruiser" if (adaptive == "MAGIC_DAMAGE" or (ms >= 0.60 and adaptive != "PHYSICAL_DAMAGE")) else "ad_bruiser"
         return "tank"
 
@@ -571,10 +575,19 @@ def main() -> None:
         # Waveclear score: combines AoE DPS vs minions + piercing bonus + base AA/range
         waveclear_score = float(math.log1p(max(0.0, aoe_wc_dps) / 25.0) + 0.30 * btags["bin_piercing"] + 0.20 * btags["bin_aoe"] - 0.15 * btags["bin_stops_first"])
 
-        # Unique kit rule: Yuumi is permanently attached & untargetable on an ally carry (personal HP irrelevant)
+        # Unique kit rules for mechanics a stationary dummy cannot trigger:
+        #   - Yuumi: permanently attached/untargetable on ally carry (personal HP irrelevant)
+        #   - Fiora: Duelist's Dance / Grand Challenge directional Vitals (% max-HP true damage + vital heal)
+        #   - Dr. Mundo: Goes Where He Pleases passive CC-immunity canister
         if cname == "Yuumi":
             btags["bin_untargetable"] = max(btags["bin_untargetable"], 1.0)
             def_tools = min(2.5, def_tools + 1.5)
+        elif cname == "Fiora":
+            true_share = max(true_share, 0.30)
+            phys_share = max(0.0, 1.0 - true_share - mag_share)
+            k4_sq["self_heal"] = max(k4_sq["self_heal"], 650.0)
+        elif cname == "Dr. Mundo":
+            def_tools = min(2.5, def_tools + 0.75)
 
         # Frontline classification purely from Riot kit archetype + role tags (stops Zhonya's AP assassins/skirmishers from flipping fl=1!)
         is_frontliner = 1.0 if (

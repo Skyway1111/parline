@@ -63,21 +63,27 @@ No downstream physical law can compensate for simulating champions on the wrong 
 - **Real bugs that cost massive OOS accuracy:**
   - Python `ar.get("abilityReliance", 50) or 50` silently converted `0%` ability-reliance pure auto-attackers (`Twitch`, `Vayne`, `Samira`) into `50%` `Trinity + Muramana` casters.
   - Using post-item Armor (`k3_ar >= 110`) to infer `is_frontliner` leaked `Zhonya's` AP carries (`Sylas`, `Diana`, `Gwen`, `Kassadin`) into tanks — which then masked them out of carry damage shares and triggered fake mono-AD penalties.
+  - Pure HP-scaling tank-juggernauts with zero AD and zero AP ratios (`Dr. Mundo`) must be classified as `tank` (`Sunfire/Jak'Sho`), not `Trinity Force` bruisers.
   - Misclassifying `Kai'Sa` as an AP mage (`83%` magic), `Gnar` as a Sunfire tank, `Rakan` as a Nashor's skirmisher, `Azir`/`Kayle` without AA-hypercarry credit, and ranged mages (`Karthus`, `Viktor`, `Taliyah`, `Anivia`) into omnivamp `Riftmaker` bruisers.
   - Fixing these universal rules alone — without adding a single parameter — cut 2024→2025 validation log-loss by `-0.00118` and drove +60–70% OOS gains.
-- **Rare unique-kit exceptions:** Keep almost all rules universal; reserve individual kit rules strictly for mechanics no other champion shares (e.g., `Yuumi` being permanently attached and untargetable so her personal HP bar is irrelevant in 5v5 targeting).
+- **Rare unique-kit exceptions:** Keep almost all rules universal; reserve individual kit rules strictly for literal game mechanics a stationary combat dummy cannot trigger (`Yuumi` permanently untargetable/attached so her personal HP bar is irrelevant; `Fiora` directional Vital procs for `% max-HP` true damage & healing; `Dr. Mundo` passive CC-immunity canister).
 
-## 12. Single-Target Burst / Assassins Collapse at Equal Gold in Pro 5v5
-Assassins and low-AoE single-target burst kits (`LeBlanc`, `Akali`, `Ahri`, `Pyke`, `Nocturne`) are **snowball tempo champions**, not equal-gold 5v5 teamfighters.
-- **Rule:** Explicitly model `assassin_burst_tax` (assassin archetype + low-`aoe_splash` single-target burst ratio on non-hypercarries) and wide-area immobilizing CC (`bin_cc_immob` + AoE CC ultimates like `Maokai`, `Orianna`, `Wukong`, `Malphite`).
-- **Effect:** At equal gold (`15m–35m+`), single-target pick kits show a `-5σ` to `-6σ` deficit against organized peel, shields, and AoE CC — adding this single universal law was the largest standalone OOS and Zero-Shot LCO improvement (`LCO25: -0.00107 → -0.00189`).
+## 12. Separate Single-Target Burst Collapse From Multi-Target AoE AP Carries
+Not all high-burst magic/ability carries age the same in 5v5:
+- **Assassins & single-target pick kits collapse at equal gold (`-5σ` to `-6σ`):** `LeBlanc`, `Akali`, `Ahri`, `Pyke`, and `Nocturne` are snowball tempo champions that get bricked by organized 5v5 peel, shields, and AoE CC (`assassin_burst_tax`).
+- **Sustained multi-target AoE AP carries scale in 5v5 (`team_aoe_ap_dps`):** Non-assassin AP carries with persistent AoE zones, wide-area ultimates, and multi-target splash (`Orianna`, `Rumble`, `Cassiopeia`, `Aurelion Sol`, `Viktor`, `Hwei`, `Brand`) melt front-to-back formations — modeling this continuously (rather than binary) AND exempting AoE-ult/persistent-AoE mages from the single-target burst penalty improved every 2026 OOS horizon (`15m -0.00277`, `25m -0.00324`, `30m+ -0.00816`, `34m+ -0.00872`) and Zero-Shot LCO (`LCO25 -0.00246`, `LCO34 -0.00722`).
 
-## 13. Teamfight Auto-Attack Scaling Follows 2D Threat Geometry ($R^2$)
+## 13. Separate Pure Tanks, Stackers, and Lane-Bully Frontliners in 1v1 Lane Physics
+A 5v5 `is_frontliner` tag rightly groups melee juggernauts (`Renekton`, `Darius`, `Olaf`, `Aatrox`) with tanks (`Ornn`, `Shen`, `Malphite`, `Dr. Mundo`, `Maokai`) — **but in 1v1 laning they behave oppositely**:
+- Pure tanks (`is_tank`: `r = -0.20` Top, `-0.26` Jng) and infinite stackers (`is_stacker`: `r = -0.18` Bot) systematically concede early farm (`-200g` to `-500g`), while juggernauts and high-tempo jungle assassins (`is_assassin`: `Qiyana`, `Zed`) generate early leads.
+- Separating `is_tank`, `is_stacker`, and `is_assassin` in `LANE_COMMON_FEATURES` lifted 2026 OOS Team GD R² by **+15–20%** across 10m–25m and pushed large-n 1v1 matchup accuracy to **`r = +0.793` (`92.1%` sign acc, Jng `r = +0.904`)**.
+
+## 14. Teamfight Auto-Attack Scaling Follows 2D Threat Geometry ($R^2$)
 In 5v5 teamfights, an auto-attack hypercarry's safe DPS uptime and reachable threat zone scale with the **area** of their attack range ($\propto R^2$), not linearly with $R$.
 - **Rule:** Weight sustained AA hypercarry scaling (including magic-damage AA carries like `Azir` and `Kayle`) by `(combat_rng / 600)^2`, cleanly separating 650+ range carries (`Caitlyn`, `Jinx`, `Tristana`, `Kog'Maw`, `Azir`) from 500-range skirmishers (`Lucian`, `Samira`).
 
-## 14. Pro Pregame Drafts Approximate a Nash Equilibrium; Conditioning on Gold Breaks It Open
+## 15. Pro Pregame Drafts Approximate a Nash Equilibrium; Conditioning on Gold Breaks It Open
 Pro teams do not draft randomly: they actively trade early gold generation (`exp_gd15/25`) against late even-gold teamfight scaling (`even25/35`).
 - **Rule:** Never feed season-meta biases (like raw team AP share, which swung between 2024–2025 and 2026) or double-counted comp tags into a pregame combiner. Use a lean, heavily LCO-regularized combiner over pure physics (`even25`, `even35`, `exp_gd15`, `exp_gd25`).
-- **Consequence:** Pregame draft log-loss gain over team skill is naturally tiny (`~-0.00005`), whereas conditioning on actual game gold at `15m–34m+` breaks the early-vs-late equilibrium open and amplifies the same physics signal by **>150×** (`-0.00220` at 15m → `-0.00817` at 34m+).
+- **Consequence:** Pregame draft log-loss gain over team skill is naturally small (`-0.00018`), whereas conditioning on actual game gold at `15m–34m+` breaks the early-vs-late equilibrium open and amplifies the same physics signal by **~50×** (`-0.00277` at 15m → `-0.00872` at 34m+).
 - **Tune regularization with LCO:** Selecting L2 regularization via internal **5-fold Leave-Champions-Out** (blended with temporal val) prevents overfitting to small champion subclasses and simultaneously improves both strict 2026 OOS and unseen-champion LCO.
