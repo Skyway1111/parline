@@ -23,102 +23,198 @@ export interface MetaPayload {
   presets: PresetMatchup[];
   assets: AssetsManifest;
   calculator_available: boolean;
-  counts: { champions: number; teams: number; players: number };
+  engine_mode?: string;
+  tier1_leagues?: string[];
+  tier1_patches?: string[];
+  counts: { champions: number; teams: number; players: number; tier1_games_2026?: number };
 }
 
-export interface PickGrade {
-  side: "blue" | "red";
-  role: string;
-  champion: string;
-  grade: "S" | "A" | "B" | "C" | "D";
-  verdict: string;
-  delta_vs_avg_pp: number;
-  best_alt: string | null;
-  best_alt_gain_pp: number;
+export interface ProGameCard {
+  game_id: string;
+  series_id: string;
+  game_no: number;
+  best_of: number;
+  date: string;
+  league: string;
+  patch: string;
+  duration_s: number;
+  blue_team: string;
+  red_team: string;
+  blue_won: boolean;
+  blue_champs: string[];
+  red_champs: string[];
+  team_gd15: number;
+  team_gd25: number;
+  pregame_blue_wp: number;
+  phys_blue_wp: number;
+  even35: number;
+  par25: number;
+  par35: number;
+  tags: string[];
 }
 
-export interface DraftAnalysis {
-  blue: string[];
-  red: string[];
-  summary: {
+export interface ProGameDetail {
+  game: ProGameCard & {
+    blue_players: string[];
+    red_players: string[];
+    blue_kda: number[][];
+    red_kda: number[][];
+    blue_dpm: number[];
+    red_dpm: number[];
+    team_gd10: number;
+    team_gd20: number;
+    deconf_team_gd15: number;
+    deconf_team_gd25: number;
+    sf_blue_wp: number;
+    even15: number;
+    even25: number;
+    even40: number;
+    par15: number;
+    par40: number;
+    exp_gd15: number;
+    exp_gd25: number;
+    blue_obj: Record<string, number>;
+    red_obj: Record<string, number>;
+    draft_actions: Array<[number, "blue" | "red", "ban" | "pick", string, string]>;
+  };
+  series_games: Array<{
+    game_id: string;
+    game_no: number;
+    blue_team: string;
+    red_team: string;
+    blue_won: boolean;
+    duration_s: number;
+    phys_blue_wp: number;
+  }>;
+  blue_bans: string[];
+  red_bans: string[];
+  draft_audit: Array<{
+    ply: number;
+    seq: number;
+    label: string;
+    side: "blue" | "red";
+    champion: string;
+    role: string;
     blue_win_pct: number;
-    closed_loop_blue_win_pct: number;
-    par_25m_gold: number;
-    par_arbitrage_25m: number;
-    par_tax_g_per_min: number;
-    blue_deficit_tolerance_25m: number;
-    even_gold_win_15m: number;
-    even_gold_win_40m: number;
-    expected_gd_15m: number;
-    expected_gd_25m: number;
-  };
-  story: {
-    headline: string;
-    plain_summary?: string;
-    favored_side: "Blue" | "Red";
-    favored_win_pct: number;
-    par_short: string;
-    par_plain: string;
-    scaler_label: string;
-    scaler_detail: string;
-    best_pick: PickGrade;
-    worst_pick: PickGrade;
-    odds_drivers: {
-      teamfight_pp: number;
-      comp_macro_pp: number;
-      gold_tempo_pp: number;
-      items_pp: number;
-    };
-  };
-  pick_grades: PickGrade[];
-  scaling_curve: {
+    swing_pp: number;
+    regret_pp: number;
+    symbol: "!!" | "!" | "✓" | "?!" | "?" | "??";
+    verdict: string;
+    best_alt: string | null;
+    best_alt_blue_wp: number | null;
+  }>;
+  lanes: Array<{
+    role: string;
+    blue_champ: string;
+    red_champ: string;
+    blue_player: string;
+    red_player: string;
+    blue_kda: number[];
+    red_kda: number[];
+    blue_dpm: number;
+    red_dpm: number;
+    phys_gd15: number;
+    actual_gd15: number;
+    deconf_gd15: number;
+    blue_vs_physics: number;
+    csd15: number;
+    xpd15: number;
+    lane_win_pct: number;
+  }>;
+  physics: {
+    blue_win_pct: number;
     even_gold_win_pct: Record<string, number>;
     gold_par: Record<string, number>;
     expected_gold: Record<string, number>;
     par_arbitrage: Record<string, number>;
-  };
-  lane_counters: Array<{
-    role: string;
-    blue: string;
-    red: string;
-    delta_gd15: number;
-    lane_win_pct: number;
-    delta_win_pp: number;
-  }>;
-  synergy_rows?: Array<{
-    unit: string;
-    kind: "duo" | "trio";
-    blue_champs: string[];
-    red_champs: string[];
-    fight_win_pct: number;
-    delta_gd15: number;
-    delta_win_pp: number;
-  }>;
-  default_loadouts?: {
-    blue: Array<{ champion: string; level: number; role: string; items: string[]; boots: string }>;
-    red: Array<{ champion: string; level: number; role: string; items: string[]; boots: string }>;
-  };
-  synergy: {
-    blue_damage_profile: {
-      phys_pct: number;
-      magic_pct: number;
+    unit_skirmishes: Array<{
+      unit: string;
+      fight_win_pct: number;
+      delta_gd15: number;
+    }>;
+    damage_profiles: {
+      blue_phys_pct: number;
+      blue_magic_pct: number;
+      red_phys_pct: number;
+      red_magic_pct: number;
     };
-    red_damage_profile: {
-      phys_pct: number;
-      magic_pct: number;
+    teamfight_decomp: Record<string, number>;
+  };
+}
+
+export interface ChampionDirRow {
+  champion: string;
+  role: string;
+  is_primary: boolean;
+  archetype: string;
+  attack_range: number;
+  combat_range: number;
+  even15: number;
+  even25: number;
+  even35: number;
+  par35: number;
+  meta_tag: string | null;
+  n_2026: number;
+  bans_2026_t1: number;
+  deconf_gd15_26: number | null;
+  late_wr_pp_26: number | null;
+  late_n_26: number;
+  n_all: number;
+}
+
+export interface BoardLineMove {
+  side: "blue" | "red";
+  kind: "pick" | "ban";
+  champion: string;
+  role: string;
+}
+
+export interface BoardEngineLine {
+  kind: "pick" | "ban";
+  side: "blue" | "red";
+  champion: string;
+  role: string;
+  blue_win_pct: number;
+  delta_pp: number;
+  par25: number;
+  par35: number;
+  exp_gd15: number;
+  lane_gd15?: number | null;
+  pv: BoardLineMove[];
+  tags: string[];
+}
+
+export interface BoardAnalysis {
+  is_complete: boolean;
+  side_to_move: "blue" | "red";
+  action_kind: "pick" | "ban";
+  eval: {
+    blue_win_pct: number;
+    even25: number;
+    even35: number;
+    par25: number;
+    par35: number;
+    exp_gd15: number;
+    exp_gd25: number;
+  };
+  lines: BoardEngineLine[];
+  projection: {
+    blue: string[];
+    red: string[];
+    is_projected: boolean;
+    even_gold_win_pct: Record<string, number>;
+    gold_par: Record<string, number>;
+    expected_gold: Record<string, number>;
+    par_arbitrage: Record<string, number>;
+    lane_1v1: Array<{ role: string; blue: string; red: string; delta_gd15: number; lane_win_pct: number }>;
+    unit_skirmishes: Array<{ unit: string; fight_win_pct: number; delta_gd15: number }>;
+    damage_profiles: {
+      blue_phys_pct: number;
+      blue_magic_pct: number;
+      red_phys_pct: number;
+      red_magic_pct: number;
     };
-    teamfight_decomp?: Record<string, number>;
-  };
-  item_synergy: null | {
-    net_item_unlock_pp?: number;
-    blue?: Record<string, any>;
-    red?: Record<string, any>;
-    error?: string;
-  };
-  item_spike_clocks: null | {
-    even_item_curve?: Record<string, { blue_fight_win_pct: number; blue_dps_ratio_pct: number }>;
-    asymmetric_spike_windows?: Record<string, { blue_fight_win_pct: number; blue_dps_ratio_pct: number }>;
-    error?: string;
+    teamfight_decomp: Record<string, number>;
   };
 }
 
@@ -137,37 +233,55 @@ async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
 export const api = {
   meta: () => reqJson<MetaPayload>("/api/meta"),
   validationSummary: () => reqJson<any>("/api/validation/summary"),
-  analyzeDraft: (blue: string[], red: string[]) =>
-    reqJson<DraftAnalysis>("/api/draft/analyze", {
-      method: "POST",
-      body: JSON.stringify({ blue, red, include_item_clocks: true, include_item_synergy: true }),
-    }),
-  copilotPick: (body: Record<string, unknown>) =>
-    reqJson<{ recommendations: any[]; deep_bag_active: boolean }>("/api/copilot/pick", {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  copilotBans: (body: Record<string, unknown>) =>
-    reqJson<{ bans: any[] }>("/api/copilot/bans", {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  fearlessAttrition: () => reqJson<any>("/api/fearless/attrition"),
-  fearlessSolve: (body: { team_a_name: string; team_b_name: string; team_a_elo_logit: number; n_rollouts: number }) =>
-    reqJson<any>("/api/fearless/solve", { method: "POST", body: JSON.stringify(body) }),
+  listGames: (params: {
+    league?: string;
+    patch?: string;
+    tag?: string;
+    q?: string;
+    sort?: string;
+    offset?: number;
+    limit?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params.league && params.league !== "ALL") qs.set("league", params.league);
+    if (params.patch && params.patch !== "ALL") qs.set("patch", params.patch);
+    if (params.tag && params.tag !== "ALL") qs.set("tag", params.tag);
+    if (params.q) qs.set("q", params.q);
+    if (params.sort) qs.set("sort", params.sort);
+    if (params.offset) qs.set("offset", String(params.offset));
+    if (params.limit) qs.set("limit", String(params.limit));
+    return reqJson<{
+      total: number;
+      offset: number;
+      limit: number;
+      games: ProGameCard[];
+      tag_counts: Record<string, number>;
+    }>(`/api/games?${qs.toString()}`);
+  },
+  gameDetail: (gameId: string) => reqJson<ProGameDetail>(`/api/games/${encodeURIComponent(gameId)}`),
+  championsDirectory: (params: { role?: string; tag?: string; q?: string; sort?: string }) => {
+    const qs = new URLSearchParams();
+    if (params.role && params.role !== "ALL") qs.set("role", params.role);
+    if (params.tag && params.tag !== "ALL") qs.set("tag", params.tag);
+    if (params.q) qs.set("q", params.q);
+    if (params.sort) qs.set("sort", params.sort);
+    return reqJson<{ total: number; champions: ChampionDirRow[] }>(`/api/champions?${qs.toString()}`);
+  },
   championDossier: (champion: string, role?: string) =>
     reqJson<any>(`/api/champions/${encodeURIComponent(champion)}${role ? `?role=${role}` : ""}`),
-  itemOracle: (body: Record<string, unknown>) =>
-    reqJson<{ subject: any; ranked_items: any[] }>("/api/items/oracle", {
+  analyzeBoard: (body: {
+    blue: Record<string, string>;
+    red: Record<string, string>;
+    bans: string[];
+    fearless_locked?: string[];
+    side_to_move?: "blue" | "red";
+    action_kind?: "pick" | "ban";
+    role_filter?: string | null;
+    top_k?: number;
+    depth?: number;
+  }) =>
+    reqJson<BoardAnalysis>("/api/board/analyze", {
       method: "POST",
       body: JSON.stringify(body),
     }),
-  teamsDna: (league = "TIER1", minGames = 15) =>
-    reqJson<{ leagues: string[]; teams: any[]; total: number }>(
-      `/api/teams/dna?league=${encodeURIComponent(league)}&min_games=${minGames}`
-    ),
-  playersPoe: (role = "ALL", league = "TIER1", sortBy = "poe_gd15", order = "desc", minGames = 20) =>
-    reqJson<{ players: any[]; total: number }>(
-      `/api/players/poe?role=${encodeURIComponent(role)}&league=${encodeURIComponent(league)}&sort_by=${encodeURIComponent(sortBy)}&order=${encodeURIComponent(order)}&min_games=${minGames}`
-    ),
 };

@@ -125,6 +125,18 @@ class ItemOracleRequest(BaseModel):
     candidates: list[str] = Field(..., min_length=2)
 
 
+class BoardAnalyzeRequest(BaseModel):
+    blue: dict[str, str] = Field(default_factory=dict)
+    red: dict[str, str] = Field(default_factory=dict)
+    bans: list[str] = Field(default_factory=list)
+    fearless_locked: list[str] = Field(default_factory=list)
+    side_to_move: str | None = None
+    action_kind: str = "pick"
+    role_filter: str | None = None
+    top_k: int = 5
+    depth: int = 3
+
+
 @app.get("/api/meta")
 async def api_meta() -> dict[str, Any]:
     st = get_store()
@@ -136,13 +148,245 @@ async def api_meta() -> dict[str, Any]:
         "presets": PRESET_MATCHUPS,
         "assets": st.assets_manifest,
         "calculator_available": st.calc_ready,
-        "engine_mode": "pure_physics",
+        "engine_mode": "pure_physics_v2",
+        "tier1_leagues": st.tier1_leagues,
+        "tier1_patches": st.tier1_patches,
         "counts": {
             "champions": len(st.champions),
             "teams": len(st.team_dna_raw.get("teams", [])),
             "players": len(st.player_poe_raw.get("players", {})),
+            "tier1_games_2026": len(st.tier1_games),
         },
     }
+
+
+@app.get("/api/games")
+async def api_games_list(
+    league: str | None = Query(default=None),
+    patch: str | None = Query(default=None),
+    tag: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    sort: str = Query(default="date"),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=40, ge=1, le=200),
+) -> dict[str, Any]:
+    """Filterable 2026 Tier-1 Pro Games & Drafts explorer."""
+    st = get_store()
+    ql = (q or "").strip().lower()
+    rows = st.tier1_games
+    out = []
+    for g in rows:
+        if league and league != "ALL" and g["league"] != league:
+            continue
+        if patch and patch != "ALL" and g["patch"] != patch:
+            continue
+        if tag and tag != "ALL" and tag not in g.get("tags", []):
+            continue
+        if ql:
+            hay = " ".join(
+                [g["blue_team"], g["red_team"], g["league"]]
+                + g["blue_champs"]
+                + g["red_champs"]
+                + g["blue_players"]
+                + g["red_players"]
+            ).lower()
+            if ql not in hay:
+                continue
+        out.append(g)
+
+    if sort == "draft_diff":
+        out.sort(key=lambda x: abs(x["phys_blue_wp"] - 50.0), reverse=True)
+    elif sort == "fake_lead":
+        out.sort(
+            key=lambda x: (
+                "fake_lead" in x.get("tags", []),
+                abs(x["team_gd25"]) if ((x["team_gd25"] > 0 and not x["blue_won"]) or (x["team_gd25"] < 0 and x["blue_won"])) else 0.0,
+            ),
+            reverse=True,
+        )
+    elif sort == "duration":
+        out.sort(key=lambda x: x["duration_s"], reverse=True)
+    elif sort == "par35":
+        out.sort(key=lambda x: abs(x["par35"]), reverse=True)
+    # default sort="date" preserves chronological descending order
+
+    # Return slim cards for fast list rendering
+    page = [
+        {
+            "game_id": g["game_id"],
+            "series_id": g["series_id"],
+            "game_no": g["game_no"],
+            "best_of": g["best_of"],
+            "date": g["date"],
+            "league": g["league"],
+            "patch": g["patch"],
+            "duration_s": g["duration_s"],
+            "blue_team": g["blue_team"],
+            "red_team": g["red_team"],
+            "blue_won": g["blue_won"],
+            "blue_champs": g["blue_champs"],
+            "red_champs": g["red_champs"],
+            "team_gd15": g["team_gd15"],
+            "team_gd25": g["team_gd25"],
+            "pregame_blue_wp": g["pregame_blue_wp"],
+            "phys_blue_wp": g["phys_blue_wp"],
+            "even35": g["even35"],
+            "par25": g["par25"],
+            "par35": g["par35"],
+            "tags": g["tags"],
+        }
+        for g in out[offset : offset + limit]
+    ]
+    return {
+        "total": len(out),
+        "offset": offset,
+        "limit": limit,
+        "games": page,
+        "tag_counts": {
+            "all": len(st.tier1_games),
+            "fake_lead": sum(1 for g in st.tier1_games if "fake_lead" in g.get("tags", [])),
+            "draft_diff": sum(1 for g in st.tier1_games if "draft_diff" in g.get("tags", [])),
+            "draft_upset": sum(1 for g in st.tier1_games if "draft_upset" in g.get("tags", [])),
+            "late_game": sum(1 for g in st.tier1_games if "late_game" in g.get("tags", [])),
+        },
+    }
+
+
+@app.get("/api/games/{game_id}")
+async def api_game_detail(game_id: str) -> dict[str, Any]:
+    """Full v2 deep-dive for any 2026 Tier-1 pro game: draft eval graph, lanes vs physics, Par vs actual gold."""
+    st = get_store()
+    g = st.tier1_games_by_id.get(game_id)
+    if g is None:
+        raise HTTPException(status_code=404, detail=f"Game not found: {game_id}")
+
+    with _COMPUTE_LOCK:
+        phys = st.physics.evaluate_draft(g["blue_champs"], g["red_champs"])
+        draft_audit = st.board.audit_pro_draft(g["draft_actions"], g["blue_champs"], g["red_champs"])
+
+    # Sibling games in the same series (Bo3/Bo5)
+    series_games = sorted(
+        [
+            {
+                "game_id": sg["game_id"],
+                "game_no": sg["game_no"],
+                "blue_team": sg["blue_team"],
+                "red_team": sg["red_team"],
+                "blue_won": sg["blue_won"],
+                "duration_s": sg["duration_s"],
+                "phys_blue_wp": sg["phys_blue_wp"],
+            }
+            for sg in st.tier1_games
+            if sg["series_id"] == g["series_id"]
+        ],
+        key=lambda x: x["game_no"],
+    )
+
+    # Lane-by-lane Physics vs Actual vs Deconfounded + Player Overperformance
+    lanes = []
+    for ri, r in enumerate(ROLE_ORDER):
+        phys_gd15 = float(g["lane_phys_gd15"][ri])
+        act_gd15 = float(g["lane_gd15"][ri])
+        deconf_gd15 = float(g["deconf_lane_gd15"][ri])
+        lanes.append({
+            "role": r,
+            "blue_champ": g["blue_champs"][ri],
+            "red_champ": g["red_champs"][ri],
+            "blue_player": g["blue_players"][ri],
+            "red_player": g["red_players"][ri],
+            "blue_kda": g["blue_kda"][ri],
+            "red_kda": g["red_kda"][ri],
+            "blue_dpm": g["blue_dpm"][ri],
+            "red_dpm": g["red_dpm"][ri],
+            "phys_gd15": round(phys_gd15, 0),
+            "actual_gd15": round(act_gd15, 0),
+            "deconf_gd15": round(deconf_gd15, 0),
+            "blue_vs_physics": round(act_gd15 - phys_gd15, 0),
+            "csd15": g["lane_csd15"][ri],
+            "xpd15": g["lane_xpd15"][ri],
+            "lane_win_pct": phys.lane_1v1[ri]["lane_win_pct"],
+        })
+
+    # Bans separated by side
+    blue_bans = [a[3] for a in g["draft_actions"] if a[2] == "ban" and a[1] == "blue" and a[3]]
+    red_bans = [a[3] for a in g["draft_actions"] if a[2] == "ban" and a[1] == "red" and a[3]]
+
+    return {
+        "game": g,
+        "series_games": series_games,
+        "blue_bans": blue_bans,
+        "red_bans": red_bans,
+        "draft_audit": draft_audit,
+        "lanes": lanes,
+        "physics": {
+            "blue_win_pct": round(float(phys.blue_win_pct), 1),
+            "even_gold_win_pct": phys.even_gold_win_pct,
+            "gold_par": phys.gold_par,
+            "expected_gold": phys.expected_gold,
+            "par_arbitrage": phys.par_arbitrage,
+            "unit_skirmishes": phys.unit_skirmishes,
+            "damage_profiles": phys.damage_profiles,
+            "teamfight_decomp": phys.teamfight_decomp,
+        },
+    }
+
+
+@app.get("/api/champions")
+async def api_champions_directory(
+    role: str | None = Query(default=None),
+    tag: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    sort: str = Query(default="n_2026"),
+) -> dict[str, Any]:
+    """Full v2 champion directory with physics scaling, 2026 pro picks, late residuals & trap/sleeper tags."""
+    st = get_store()
+    ql = (q or "").strip().lower()
+    rows = []
+    for row in st.champ_v2_directory:
+        if role and role != "ALL" and row["role"] != role:
+            continue
+        if not role or role == "ALL":
+            # In ALL mode, show primary role unless searching/filtering by tag
+            if not ql and not tag and not row.get("is_primary", True):
+                continue
+        if tag and tag != "ALL" and row.get("meta_tag") != tag:
+            continue
+        if ql and ql not in row["champion"].lower() and ql not in row["archetype"].lower():
+            continue
+        rows.append(row)
+
+    if sort == "even35":
+        rows.sort(key=lambda x: x["even35"], reverse=True)
+    elif sort == "par35":
+        rows.sort(key=lambda x: x["par35"])
+    elif sort == "late_wr":
+        rows.sort(key=lambda x: (x["late_wr_pp_26"] is not None and x["late_n_26"] >= 10, x["late_wr_pp_26"] or -999.0), reverse=True)
+    elif sort == "gd15":
+        rows.sort(key=lambda x: (x["deconf_gd15_26"] is not None, x["deconf_gd15_26"] or -9999.0), reverse=True)
+    elif sort == "name":
+        rows.sort(key=lambda x: x["champion"])
+    else:
+        rows.sort(key=lambda x: (-x["n_2026"], -x["even35"]))
+
+    return {"total": len(rows), "champions": rows}
+
+
+@app.post("/api/board/analyze")
+async def api_board_analyze(req: BoardAnalyzeRequest) -> dict[str, Any]:
+    """Chess-style Multi-PV Draft Analysis Board for any partial or complete 20-ply pro draft."""
+    st = get_store()
+    with _COMPUTE_LOCK:
+        return st.board.analyze_position(
+            blue=req.blue,
+            red=req.red,
+            bans=req.bans,
+            fearless_locked=req.fearless_locked,
+            side_to_move=req.side_to_move,
+            action_kind=req.action_kind,
+            role_filter=req.role_filter,
+            top_k=max(1, min(8, req.top_k)),
+            depth=max(1, min(4, req.depth)),
+        )
 
 
 @app.get("/api/validation/summary")
