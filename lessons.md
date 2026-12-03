@@ -85,5 +85,20 @@ In 5v5 teamfights, an auto-attack hypercarry's safe DPS uptime and reachable thr
 ## 15. Pro Pregame Drafts Approximate a Nash Equilibrium; Conditioning on Gold Breaks It Open
 Pro teams do not draft randomly: they actively trade early gold generation (`exp_gd15/25`) against late even-gold teamfight scaling (`even25/35`).
 - **Rule:** Never feed season-meta biases (like raw team AP share, which swung between 2024–2025 and 2026) or double-counted comp tags into a pregame combiner. Use a lean, heavily LCO-regularized combiner over pure physics (`even25`, `even35`, `exp_gd15`, `exp_gd25`).
-- **Consequence:** Pregame draft log-loss gain over team skill is naturally small (`-0.00018`), whereas conditioning on actual game gold at `15m–34m+` breaks the early-vs-late equilibrium open and amplifies the same physics signal by **~50×** (`-0.00277` at 15m → `-0.00872` at 34m+).
+- **Consequence:** Pregame draft log-loss gain over team skill is naturally small (`-0.00026`), whereas conditioning on actual game gold at `15m–34m+` breaks the early-vs-late equilibrium open and amplifies the same physics signal by **~40×** (`-0.00548` at 15m → `-0.01031` at 34m+).
 - **Tune regularization with LCO:** Selecting L2 regularization via internal **5-fold Leave-Champions-Out** (blended with temporal val) prevents overfitting to small champion subclasses and simultaneously improves both strict 2026 OOS and unseen-champion LCO.
+
+## 16. Role-Slot Structural Geometry Matters Independently of Team Totals
+Drafting an archetype in the wrong lane slot creates structural deficits at equal gold that 5-slot averages hide:
+- **Ranged Top (`ranged_top_tax`):** Picking a ranged champion Top (`Gnar`, `Jayce`, `Kennen`, `Twisted Fate`, `Aurora`) sacrifices melee sidelane/frontline presence — strong `-3.0σ` to `-3.6σ` deficit at equal gold (`w = +0.094 → +0.159` from 15m → 35m).
+- **AP Mage Bot (`bot_ap_carry_tax`):** Picking an AP mage Bot (`Ziggs`, `Seraphine`, `Karthus`, `Hwei`) sacrifices sustained physical Baron/tower DPS (`w = +0.126 → +0.234` late).
+- **Dedicated Tank Support (`sup_is_tank_sup`) & Zero-Hypercarry Tax (`zero_crit_hyper_tax`):** A frontline engage/peel tank in the low-income Support slot and having at least one sustained AA/crit hypercarry on the 5-man roster are both concave structural requirements that generalize strongly in Zero-Shot LCO.
+
+## 17. Pro Objective Cadence Unlocks Riot's High-CD Ultimate & Power-Budget Laws
+Riot balances champion kits around a fixed total power budget across mobility, pure damage, utility, and cooldowns — and organized pro play exploits specific axes of that budget:
+- **High-CD Ultimate Arbitrage (`high_cd_ult_budget`):** Pro Dragon/Baron fights occur every ~2–3 minutes, so `120s–160s` teamfight ultimates (`Ornn`, `Maokai`, `Galio`, `Shen`, `Kindred`, `Orianna`, `Rumble`, `Sivir`, `Milio`) are up for every decisive objective fight, delivering Riot's full long-CD power budget without paying the skirmish downtime tax (`LCO34` jumped `+18%` from `R_cooldown` alone).
+- **Target-Acquisition Resets & Pet Bodies:** Untargetability/invulnerability (`af_untargetable`), invisibility (`bin_stealth`), movement-speed kiting (`af_ms_boost`), and Riot `Trait_Pet` summons/clones/turrets (`bin_pet`) disrupt enemy focus-fire and skillshot targeting in 5v5.
+- **Dash & Pure-Damage Over-Investment Taxes:** Kits spending heavy power budget on dashes (`bin_dash`) or teams stacking pure damage ratings (`attr_dmg`) at the expense of utility (`attr_util`) and lockdown (`max_lockdown_cc`) consistently underperform at equal gold in organized 5v5s.
+
+## 18. Stop Hillclimbing When the Majority of Principled Hypotheses Turn Null/Negative
+Systematic multi-round residual auditing (Rounds 1–5) drove strict 2026 OOS log-loss from `-0.00137 / -0.00172 / -0.00590 / -0.00728` to **`-0.00548 / -0.00454 / -0.01007 / -0.01031`** (and 20-fold Zero-Shot LCO to **`-0.00354 / -0.00953`**). By Round 6, `0/8` remaining hypotheses passed both validation and LCO (`6/8` literally null or negative) — a clear signal that the universal kit-physics frontier has been reached and further feature additions risk overfitting rather than uncovering new League fundamentals.

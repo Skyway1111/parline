@@ -99,12 +99,24 @@ TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "ornn_masterwork",      # Ornn Masterwork late-game team stats
     "team_gold_elast",      # Carry-only gold-greed / economy-saturation balance
     "team_ally_ehp_sust",   # Enchanter/support 10s ally shielding/healing EHP (scales with k_eff -> HSP x AH x AP!)
-    "team_summon_body",     # Level & AP-scaling persistent frontline summon body (5.5v5: Daisy, Tibbers, etc.)
+    "team_summon_body",     # Riot Trait_Pet summons/clones/turrets soaking skillshots & adding 5.5v5 bodies (bin_pet)
     "team_zone_control",    # Objective zone denial, brush/wall terrain & defensive no-cross zones (Gwen W, Ivern W, Xin R)
     "combat_dur_sust",      # Combat resist/DR steroids (Gwen W, Jax R, Leona W) + in-combat self-healing (omnivamp/drain)
     "team_true_dmg",        # True damage share bypassing late Armor/MR stacking (Gwen, Camille, Vayne, Fiora, Smolder)
     "assassin_burst_tax",   # Single-target assassin / pick burst collapse in organized 5v5 fights at equal gold
     "team_aoe_ap_dps",      # Sustained multi-target AoE AP teamfight damage (Orianna, Rumble, Cassio, ASol, Viktor, Hwei)
+    "ranged_top_tax",       # Ranged top laner sacrifices solo-lane frontline/sidelane body at equal gold
+    "bot_ap_carry_tax",     # AP mage in Bot slot sacrifices sustained physical Baron/tower DPS at equal gold
+    "team_untargetable",    # True untargetable/invulnerable target-acquisition resets in 5v5 (Gwen, Xayah, Maokai, Kindred, Yuumi)
+    "team_ms_kite",         # Movement-speed repositioning & kiting buffs in teamfights
+    "dash_budget_tax",      # High-dash power-budget kits trade raw 5v5 scaling for mobility
+    "high_cd_ult_budget",   # Riot high-CD objective-fight ultimate power budget (up for every 2-3m Dragon/Baron fight!)
+    "team_utility_budget",  # Team utility/peel/buff power budget (Riot official utility rating)
+    "team_stealth",         # Riot Trait_Invisibility target-acquisition drops in 5v5
+    "max_lockdown_cc",      # Strongest single-target lockdown/peel threat on the team
+    "dmg_overinvest_tax",   # Drafting too many glass-cannon pure-damage kits (Riot attr_dmg over-investment tax)
+    "zero_crit_hyper_tax",  # Concave penalty for drafting zero sustained AA/crit hypercarries on the 5-man team
+    "sup_is_tank_sup",      # Dedicated engage/peel tank-support body in the Support slot
 )
 
 TEAM_GD_FEATURE_NAMES: tuple[str, ...] = (
@@ -315,7 +327,7 @@ class PurePhysicsEngine:
             "shred_ar_p", "shred_ar_f", "shred_mr_p", "shred_mr_f",
             "bin_aoe", "bin_piercing", "bin_stops_first", "bin_zone", "bin_dash", "bin_teleport",
             "bin_cc_immob", "bin_knockback", "bin_attack_reset", "bin_attack_buff",
-            "bin_shield", "bin_heal", "bin_pet", "bin_terrain",
+            "bin_shield", "bin_heal", "bin_pet", "bin_terrain", "bin_stealth", "attr_util", "attr_dmg",
             "lv3_burst3s", "lv3_dmg8s", "lv3_hp", "lv3_ar", "lv3_mr", "lv3_heal", "lv3_mana_rem",
             "lv6_burst35s", "lv6_dmg10s", "lv6_rp", "lv6_rm", "lv6_rt", "lv6_hp", "lv6_ar", "lv6_mr", "lv6_heal",
             "k1_dmg_sq", "k1_dmg_tk", "k1_rp", "k1_rm", "k1_rt", "k1_hp", "k1_ar", "k1_mr", "k1_heal",
@@ -345,14 +357,20 @@ class PurePhysicsEngine:
         self.attr["af_res_buff"] = np.zeros(n + 1, dtype=np.float64)
         self.attr["af_r_aoe_cc"] = np.zeros(n + 1, dtype=np.float64)
         self.attr["af_r_is_aoe"] = np.zeros(n + 1, dtype=np.float64)
+        self.attr["af_untargetable"] = np.zeros(n + 1, dtype=np.float64)
+        self.attr["af_ms_boost"] = np.zeros(n + 1, dtype=np.float64)
+        self.attr["af_r_cd"] = np.full(n + 1, 100.0, dtype=np.float64)
         self.attr["is_assassin"] = np.zeros(n + 1, dtype=np.float64)
         self.attr["is_tank"] = np.zeros(n + 1, dtype=np.float64)
+        self.attr["is_tank_sup"] = np.zeros(n + 1, dtype=np.float64)
         for i, ch in enumerate(self.champions):
             arch_c = self.archetype_of.get(ch)
             if arch_c in ("ap_assassin", "ad_assassin"):
                 self.attr["is_assassin"][i] = 1.0
             if arch_c in ("tank", "tank_sup"):
                 self.attr["is_tank"][i] = 1.0
+            if arch_c == "tank_sup":
+                self.attr["is_tank_sup"][i] = 1.0
         af_path = self.data_dir / "ability_features.json"
         if af_path.exists():
             af_champs = json.loads(af_path.read_text(encoding="utf-8")).get("champions", {})
@@ -362,6 +380,12 @@ class PurePhysicsEngine:
                     continue
                 self.attr["af_terrain"][i] = 1.0 if any(float(afd.get(f"{s}_has_terrain", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
                 self.attr["af_persistent_aoe"][i] = 1.0 if any(float(afd.get(f"{s}_has_persistent_aoe", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
+                u_cnt = sum(float(afd.get(f"{s}_has_untargetable", 0.0) or 0.0) + float(afd.get(f"{s}_has_invulnerable", 0.0) or 0.0) for s in ("P", "Q", "W", "E", "R"))
+                if ch == "Yuumi":
+                    u_cnt = max(u_cnt, 1.0)
+                self.attr["af_untargetable"][i] = min(u_cnt, 2.0)
+                self.attr["af_ms_boost"][i] = min(2.0, sum(float(afd.get(f"{s}_has_ms_boost", 0.0) or 0.0) for s in ("P", "Q", "W", "E", "R")))
+                self.attr["af_r_cd"][i] = min(float(afd.get("R_cooldown", 100.0) or 100.0), 180.0)
                 r_aoe = float(afd.get("R_is_aoe", 0.0) or 0.0)
                 r_rad = float(afd.get("R_effect_radius", 0.0) or 0.0)
                 r_cc = float(afd.get("R_cc_hard_seconds", 0.0) or 0.0)
@@ -980,11 +1004,8 @@ class PurePhysicsEngine:
         r_ally_ehp = np.minimum((sr["ally_sust"] * a["is_enchanter"][ir]).sum(axis=1), 3200.0) / 1500.0
         team_ally_ehp_sust = b_ally_ehp - r_ally_ehp
 
-        # Persistent frontline combat summon body (5.5v5: Daisy 1000->4400 HP + 30->90 AR/MR, Tibbers, scaling with level & AP!)
-        lv_frac = float(np.clip((minute - 10.0) / 25.0, 0.0, 1.0))
-        b_summon = (a["has_summon_tank"][ib] * (0.15 + 0.85 * lv_frac) * (1.0 + 0.14 * np.clip(sb["k_eff"], 0.0, 4.5))).sum(axis=1)
-        r_summon = (a["has_summon_tank"][ir] * (0.15 + 0.85 * lv_frac) * (1.0 + 0.14 * np.clip(sr["k_eff"], 0.0, 4.5))).sum(axis=1)
-        team_summon_body = b_summon - r_summon
+        # Pure Riot Trait_Pet summons/clones/turrets soaking skillshots & adding 5.5v5 combat bodies
+        team_summon_body = a["bin_pet"][ib].sum(axis=1) - a["bin_pet"][ir].sum(axis=1)
 
         # Objective zone denial, vision/terrain & defensive no-cross zones (Gwen W, Ivern W, Xin R, Akali W, Kindred R, Anivia)
         b_zone = (a["bin_zone"][ib] + 0.45 * a["af_terrain"][ib] + 0.45 * a["af_persistent_aoe"][ib] + 0.60 * a["af_def_zone"][ib]).sum(axis=1) / 3.0
@@ -1020,6 +1041,21 @@ class PurePhysicsEngine:
         ).sum(axis=1)
         team_aoe_ap_dps = b_ap_aoe - r_ap_aoe
 
+        # Role-slot structural laws: ranged top sacrifices melee frontline/sidelane; AP bot sacrifices physical objective DPS
+        ranged_top_tax = (1.0 - a["is_melee"][ir[:, 0]]) - (1.0 - a["is_melee"][ib[:, 0]])
+        bot_ap_carry_tax = (a["mag_share"][ir[:, 3]] > 0.65).astype(np.float64) - (a["mag_share"][ib[:, 3]] > 0.65).astype(np.float64)
+        # True untargetable/invulnerable focus-fire resets, team MS kiting, and dash power-budget tax
+        team_untargetable = a["af_untargetable"][ib].sum(axis=1) - a["af_untargetable"][ir].sum(axis=1)
+        team_ms_kite = (a["af_ms_boost"][ib].sum(axis=1) - a["af_ms_boost"][ir].sum(axis=1)) / 3.0
+        dash_budget_tax = (a["bin_dash"][ir].sum(axis=1) - a["bin_dash"][ib].sum(axis=1)) / 3.0
+        high_cd_ult_budget = (a["af_r_cd"][ib].sum(axis=1) - a["af_r_cd"][ir].sum(axis=1)) / 120.0
+        team_utility_budget = (a["attr_util"][ib].sum(axis=1) - a["attr_util"][ir].sum(axis=1)) / 3.0
+        team_stealth = a["bin_stealth"][ib].sum(axis=1) - a["bin_stealth"][ir].sum(axis=1)
+        max_lockdown_cc = (a["single_cc"][ib].max(axis=1) - a["single_cc"][ir].max(axis=1)) / 2.0
+        dmg_overinvest_tax = (a["attr_dmg"][ir].sum(axis=1) - a["attr_dmg"][ib].sum(axis=1)) / 3.0
+        zero_crit_hyper_tax = (r_hyper < 0.5).astype(np.float64) - (b_hyper < 0.5).astype(np.float64)
+        sup_is_tank_sup = a["is_tank_sup"][ib[:, 4]] - a["is_tank_sup"][ir[:, 4]]
+
         X = np.column_stack([
             hp_margin,
             surv_diff,
@@ -1044,6 +1080,18 @@ class PurePhysicsEngine:
             team_true_dmg,
             assassin_burst_tax,
             team_aoe_ap_dps,
+            ranged_top_tax,
+            bot_ap_carry_tax,
+            team_untargetable,
+            team_ms_kite,
+            dash_budget_tax,
+            high_cd_ult_budget,
+            team_utility_budget,
+            team_stealth,
+            max_lockdown_cc,
+            dmg_overinvest_tax,
+            zero_crit_hyper_tax,
+            sup_is_tank_sup,
         ])
         aux = {
             "hp_margin": hp_margin,

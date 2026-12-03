@@ -339,8 +339,8 @@ def main() -> None:
         if nm in _FREE_SIGN:
             bounds_single.append((None, None))
         elif nm == "team_summon_body":
-            # Rare 2-champion frontline summon body: bound raw w <= 0.075 (max ~2.5pp at 35m) to prevent LCO overfit
-            bounds_single.append((0.0, 0.075 * float(col_sd[j])))
+            # 7-champion Riot Trait_Pet body signal: keep modest cap to preserve LCO stability
+            bounds_single.append((0.0, 0.14 * float(col_sd[j])))
         else:
             bounds_single.append((0.0, None))
     bounds_2d = bounds_single + bounds_single
@@ -455,8 +455,8 @@ def main() -> None:
             return nll + 0.5 * lam_pre * float(np.dot(w_s, w_s)), grad
         return minimize(_obj, np.zeros(Xs.shape[1]), jac=True, method="L-BFGS-B", bounds=pre_bounds).x / pre_sd
 
-    best_lam_pre, best_pre_va = 6000.0, float("inf")
-    for lp in (4000.0, 6000.0, 10000.0, 16000.0, 24000.0):
+    best_lam_pre, best_pre_va = 8000.0, float("inf")
+    for lp in (6000.0, 10000.0, 16000.0, 24000.0, 40000.0):
         # Select via 5-fold internal LCO on 2024->2025 so pregame weights respect pro-draft Nash equilibrium
         lco_ll, lco_n = 0.0, 0
         for fk in range(5):
