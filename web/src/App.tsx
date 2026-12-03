@@ -4,14 +4,16 @@ import { AssetsContext, labelRole, Stat, withTransition } from "./ui";
 import { BoardHandoff, ProGamesView } from "./views/ProGamesView";
 import { ChampionView } from "./views/ChampionView";
 import { DraftBoardView } from "./views/DraftBoardView";
+import { GameSimView, SimHandoff } from "./views/GameSimView";
 import { VisualizerView } from "./views/VisualizerView";
 
-type TabId = "games" | "champions" | "board" | "visualizer";
+type TabId = "games" | "champions" | "board" | "simulator" | "visualizer";
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: "games", label: "Pro games" },
   { id: "champions", label: "Champions" },
   { id: "board", label: "Draft board" },
+  { id: "simulator", label: "Game simulator" },
   { id: "visualizer", label: "Data visualizer" },
 ];
 
@@ -25,6 +27,7 @@ export function App() {
   const [focusedGameId, setFocusedGameId] = useState<string | null>(null);
   const [focusedChamp, setFocusedChamp] = useState<{ champion: string | null; role?: string }>({ champion: null });
   const [boardHandoff, setBoardHandoff] = useState<BoardHandoff | null>(null);
+  const [simHandoff, setSimHandoff] = useState<SimHandoff | null>(null);
 
   const [showVal, setShowVal] = useState(false);
   const navRef = useRef<HTMLElement>(null);
@@ -67,6 +70,11 @@ export function App() {
   const openInBoard = (handoff: BoardHandoff) => {
     setBoardHandoff(handoff);
     switchTab("board");
+  };
+
+  const openInSimulator = (handoff: SimHandoff) => {
+    setSimHandoff(handoff);
+    switchTab("simulator");
   };
 
   return (
@@ -124,6 +132,7 @@ export function App() {
                 onClearInitialGame={() => setFocusedGameId(null)}
                 onInspectChampion={openChampion}
                 onOpenInBoard={openInBoard}
+                onOpenInSimulator={openInSimulator}
               />
             </div>
           )}
@@ -147,6 +156,17 @@ export function App() {
                 active={tab === "board"}
                 handoff={boardHandoff}
                 onClearHandoff={() => setBoardHandoff(null)}
+                onInspectChampion={openChampion}
+              />
+            </div>
+          )}
+
+          {meta && visited.has("simulator") && (
+            <div style={{ display: tab === "simulator" ? "contents" : "none" }}>
+              <GameSimView
+                meta={meta}
+                handoff={simHandoff}
+                onClearHandoff={() => setSimHandoff(null)}
                 onInspectChampion={openChampion}
               />
             </div>

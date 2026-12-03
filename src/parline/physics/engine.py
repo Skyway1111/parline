@@ -42,6 +42,25 @@ _ROLE_GOLD_CLOCK: dict[int, np.ndarray] = {
     40: np.array([17000.0, 15200.0, 17100.0, 17800.0, 9500.0], dtype=np.float64),
 }
 _GOLD_DIFF_SHARE = np.array([0.22, 0.20, 0.23, 0.26, 0.09], dtype=np.float64)
+# Empirical per-role gold leverage ratio relative to team average (2024-25 train: Top 0.87, Jng 1.01, Mid 1.00, Bot 1.22, Sup 0.90)
+_ROLE_BETA_RATIO = np.array([0.87, 1.01, 1.00, 1.22, 0.90], dtype=np.float64)
+_ROLE_BETA_NORM = float(np.dot(_GOLD_DIFF_SHARE, _ROLE_BETA_RATIO))
+
+
+def role_gold_clock_at(minute: float) -> np.ndarray:
+    """Smooth per-role gold pool at any game minute (exact at MILESTONES)."""
+    m = float(minute)
+    if m in _ROLE_GOLD_CLOCK:
+        return _ROLE_GOLD_CLOCK[int(m)]
+    if m <= 10.0:
+        return _ROLE_GOLD_CLOCK[10] * max(0.15, m / 10.0)
+    if m >= 40.0:
+        slope = (_ROLE_GOLD_CLOCK[40] - _ROLE_GOLD_CLOCK[35]) / 5.0
+        return _ROLE_GOLD_CLOCK[40] + slope * min(m - 40.0, 10.0) * 0.65
+    lo = int(m // 5) * 5
+    hi = lo + 5
+    a = (m - lo) / 5.0
+    return (1.0 - a) * _ROLE_GOLD_CLOCK[lo] + a * _ROLE_GOLD_CLOCK[hi]
 
 # Universal lane feature names (lean, orthogonal, strictly antisymmetric: Blue - Red)
 LANE_COMMON_FEATURES: tuple[str, ...] = (
@@ -588,7 +607,7 @@ class PurePhysicsEngine:
         """Exact 4-point Rust-kernel state interpolation (lv6 -> k1 -> k2 -> k3 -> k4) at (minute, gold)."""
         a = self.attr
         roles = np.arange(5)[None, :]
-        base_g = _ROLE_GOLD_CLOCK[minute][None, :]
+        base_g = role_gold_clock_at(minute)[None, :]
         has_ornn = a["is_ornn"][ids].max(axis=1, keepdims=True)
         ornn_bonus = has_ornn * np.clip((minute - 20.0) / 14.0, 0.0, 1.0) * 1000.0
 
@@ -921,17 +940,21 @@ class PurePhysicsEngine:
         self,
         ib: np.ndarray,
         ir: np.ndarray,
-        minute: int,
+        minute: int | float,
         gold_diff_blue: np.ndarray,
         *,
         role_gold_idx: int | None = None,
+        slot_gold_diffs: np.ndarray | None = None,
     ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
         """Compute strictly antisymmetric 19D first-principles 5v5 teamfight & scaling features."""
         a = self.attr
         bp_sh, bm_sh = self._raw_damage_shares(ib)
         rp_sh, rm_sh = self._raw_damage_shares(ir)
 
-        if role_gold_idx is not None:
+        if slot_gold_diffs is not None:
+            sb = self._side_state_at_time(ib, minute, +0.5 * gold_diff_blue, rp_sh, rm_sh, slot_gold_override=+0.5 * slot_gold_diffs)
+            sr = self._side_state_at_time(ir, minute, -0.5 * gold_diff_blue, bp_sh, bm_sh, slot_gold_override=-0.5 * slot_gold_diffs)
+        elif role_gold_idx is not None:
             b_ovr = np.zeros((ib.shape[0], 5), dtype=np.float64)
             r_ovr = np.zeros((ir.shape[0], 5), dtype=np.float64)
             b_ovr[:, role_gold_idx] = +0.5 * gold_diff_blue
@@ -1000,7 +1023,7 @@ class PurePhysicsEngine:
         # Ornn's Masterwork passive grants literal free item-stat upgrades (+1,000g/ally ramping Lv13->17 = 20m->34m)
         # that ALSO break the standard item-slot cap late!
         roles_idx = np.arange(5)[None, :]
-        bg_m = _ROLE_GOLD_CLOCK[minute][None, :]
+        bg_m = role_gold_clock_at(minute)[None, :]
         ornn_ramp = float(np.clip((minute - 20.0) / 14.0, 0.0, 1.0))
         ornn_g_b = a["is_ornn"][ib].max(axis=1, keepdims=True) * ornn_ramp * 1000.0
         ornn_g_r = a["is_ornn"][ir].max(axis=1, keepdims=True) * ornn_ramp * 1000.0
@@ -1125,30 +1148,50 @@ class PurePhysicsEngine:
         """Smooth progression tau(t) in [0, 1] from early/15m (0.0) to late/35m+ (1.0)."""
         return float(np.clip((minute - 15.0) / 20.0, 0.0, 1.0))
 
-    def _beta_gold_at(self, minute: int) -> float:
+    def _beta_gold_at(self, minute: int | float) -> float:
         bg = self.weights["beta_gold"]
-        if minute in bg:
-            return float(bg[minute])
-        # Smooth inverse-gold-pool interpolation
-        g_tot = float(_ROLE_GOLD_CLOCK[minute].sum())
-        return float(bg.get(25, 0.46) * (float(_ROLE_GOLD_CLOCK[25].sum()) / g_tot))
+        m = float(minute)
+        if m in bg:
+            return float(bg[int(m)])
+        keys = sorted(int(k) for k in bg)
+        if m <= keys[0]:
+            g_tot = float(role_gold_clock_at(m).sum())
+            return float(bg[keys[0]] * (float(_ROLE_GOLD_CLOCK[keys[0]].sum()) / max(g_tot, 1000.0)))
+        if m >= keys[-1]:
+            g_tot = float(role_gold_clock_at(m).sum())
+            return float(bg[keys[-1]] * (float(_ROLE_GOLD_CLOCK[keys[-1]].sum()) / g_tot))
+        for k0, k1 in zip(keys[:-1], keys[1:]):
+            if k0 <= m <= k1:
+                a = (m - k0) / (k1 - k0)
+                return float((1.0 - a) * bg[k0] + a * bg[k1])
+        return float(bg.get(25, 0.46))
 
     def simulate_5v5_win_logit(
         self,
         ib: np.ndarray,
         ir: np.ndarray,
-        minute: int,
+        minute: int | float,
         gold_diff_blue: np.ndarray,
+        *,
+        slot_gold_diffs: np.ndarray | None = None,
     ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
         """Simulate coupled 5v5 teamfight + macro physics at ``(minute, gold_diff_blue)`` -> Blue win logit."""
-        X, aux = self.teamfight_5v5_physics_features(ib, ir, minute, gold_diff_blue)
+        if slot_gold_diffs is not None:
+            gold_diff_blue = slot_gold_diffs.sum(axis=1)
+        X, aux = self.teamfight_5v5_physics_features(
+            ib, ir, minute, gold_diff_blue, slot_gold_diffs=slot_gold_diffs
+        )
         tau = self._time_blend(minute)
         w = self.weights["tf_w0"] + tau * self.weights["tf_w1"]
 
         combat_logit = X[:, :3] @ w[:3]
         macro_comp_logit = X[:, 3:] @ w[3:]
         beta_g = self._beta_gold_at(minute)
-        macro_gold_tempo = beta_g * (gold_diff_blue / 1000.0)
+        if slot_gold_diffs is not None:
+            eff_gold_k = (slot_gold_diffs @ _ROLE_BETA_RATIO) / (_ROLE_BETA_NORM * 1000.0)
+            macro_gold_tempo = beta_g * eff_gold_k
+        else:
+            macro_gold_tempo = beta_g * (gold_diff_blue / 1000.0)
         macro_logit = macro_comp_logit + macro_gold_tempo
         total_logit = combat_logit + macro_logit
 
@@ -1228,12 +1271,10 @@ class PurePhysicsEngine:
         Answers: 'Assuming all other 4v4 lanes are even, how far behind/ahead can this champion
         alone be against their direct role opponent and still keep the 5v5 at 50/50?'
         """
-        # Empirical per-role gold leverage ratio relative to team average (2024-25 train: Top 0.87, Jng 1.01, Mid 1.00, Bot 1.22, Sup 0.90)
-        _ROLE_BETA_RATIO = (0.87, 1.01, 1.00, 1.22, 0.90)
         B = ib.shape[0]
         tau = self._time_blend(minute)
         w = self.weights["tf_w0"] + tau * self.weights["tf_w1"]
-        beta_role = self._beta_gold_at(minute) * _ROLE_BETA_RATIO[role_idx]
+        beta_role = self._beta_gold_at(minute) * float(_ROLE_BETA_RATIO[role_idx])
 
         lo = np.full(B, -9000.0, dtype=np.float64)
         hi = np.full(B, +9000.0, dtype=np.float64)

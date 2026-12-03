@@ -326,6 +326,133 @@ async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
+export interface GameSimWhatIf {
+  id: string;
+  kind: "solo_kill" | "gold_lead" | "objective" | "teamfight";
+  side: "blue" | "red";
+  minute: number;
+  role?: string;
+  kills?: number;
+  amount?: number;
+  mode?: "delta" | "set";
+  roles?: string[];
+  role_weights?: Record<string, number>;
+  objective?: string;
+  label?: string;
+  enabled: boolean;
+}
+
+export interface GameSimTimelinePoint {
+  minute: number;
+  gold_expected: number;
+  gold_mean: number;
+  gold_p10: number;
+  gold_p25: number;
+  gold_p75: number;
+  gold_p90: number;
+  gold_par: number;
+  win_prob: number;
+  win_prob_expected: number;
+  win_prob_p25: number;
+  win_prob_p75: number;
+  role_gold: Record<string, number>;
+}
+
+export interface GameSimEvent {
+  minute: number;
+  clock: string;
+  kind: "what_if" | "drake" | "soul" | "grubs" | "tower" | "herald" | "baron" | "elder" | "turning_point" | "victory" | "objective";
+  side: "blue" | "red";
+  title: string;
+  detail: string;
+  blue_prob_pct: number | null;
+  gold_delta: number;
+  win_prob_after: number;
+  drakes_after: [number, number];
+  forced?: boolean;
+}
+
+export interface GameSimObjective {
+  key: string;
+  label: string;
+  minute: number;
+  blue_pct: number;
+  contest_rate: number;
+}
+
+export interface GameSimRun {
+  horizon: number;
+  summary: {
+    projected_victor: "blue" | "red";
+    blue_win_pct: number;
+    red_win_pct: number;
+    expected_duration_m: number;
+    expected_duration_clock: string;
+    script_end_minute: number;
+    turning_point_minute: number | null;
+    gold_at_15: number;
+    gold_at_25: number;
+    gold_at_end: number;
+    drakes_blue_avg: number;
+    drakes_red_avg: number;
+    drake_sequence: Array<"blue" | "red">;
+    blue_soul_pct: number;
+    red_soul_pct: number;
+    barons_blue_avg: number;
+    barons_red_avg: number;
+    first_baron_blue_pct: number;
+    first_tower_blue_pct: number;
+    grubs_blue_pct: number;
+  };
+  timeline: GameSimTimelinePoint[];
+  events: GameSimEvent[];
+  objectives: GameSimObjective[];
+}
+
+export interface GameSimSampledGame {
+  winner: "blue" | "red";
+  end_minute: number;
+  end_clock: string;
+  drakes: [number, number];
+  barons: [number, number];
+  timeline: Array<{
+    minute: number;
+    gold: number;
+    gold_par: number;
+    win_prob: number;
+    role_gold: Record<string, number>;
+  }>;
+  events: GameSimEvent[];
+}
+
+export interface GameSimResponse {
+  blue: string[];
+  red: string[];
+  seed: number;
+  n_rollouts: number;
+  what_ifs_applied: GameSimWhatIf[];
+  draft_physics: {
+    pregame_blue_win_pct: number;
+    lane_gd15: Record<string, number>;
+    exp_team_gold: Record<string, number>;
+    gold_par_25: number;
+    gold_par_35: number;
+  };
+  baseline: GameSimRun;
+  scenario: GameSimRun;
+  delta: {
+    has_what_ifs: boolean;
+    blue_win_pp: number;
+    duration_m: number;
+    gold_at_15: number;
+    gold_at_25: number;
+    blue_soul_pp: number;
+    red_soul_pp: number;
+    first_baron_pp: number;
+  };
+  sampled_game: GameSimSampledGame | null;
+}
+
 export const api = {
   meta: () => reqJson<MetaPayload>("/api/meta"),
   validationSummary: () => reqJson<any>("/api/validation/summary"),
@@ -390,6 +517,18 @@ export const api = {
     custom_opponents?: string[];
   }) =>
     reqJson<VisualizerChampionCard>("/api/visualizer/champion-card", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  runGameSim: (body: {
+    blue: string[];
+    red: string[];
+    what_ifs: GameSimWhatIf[];
+    n_rollouts?: number;
+    seed?: number;
+    sample_game?: boolean;
+  }) =>
+    reqJson<GameSimResponse>("/api/simulator/run", {
       method: "POST",
       body: JSON.stringify(body),
     }),

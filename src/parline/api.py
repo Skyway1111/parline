@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from parline.engine import RosterMember, evaluate_draft_item_synergy
 from parline.engine.closed_loop import _default_member
 from parline.roles import ROLE_ORDER
+from parline.simulator import simulate_game
 from parline.store import PRESET_MATCHUPS, get_store
 from parline.visualizer import build_champion_card_data, build_visualizer_dataset, fetch_ddragon_image
 
@@ -907,6 +908,52 @@ async def api_visualizer_champion_card(req: VisualizerCardRequest) -> dict[str, 
             )
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
+
+
+class GameSimWhatIf(BaseModel):
+    id: str | None = None
+    kind: str  # "solo_kill" | "gold_lead" | "objective" | "teamfight"
+    side: str = "blue"
+    minute: int = 10
+    role: str | None = None
+    kills: int = 1
+    amount: float = 1500.0
+    mode: str = "delta"  # "delta" | "set"
+    roles: list[str] = Field(default_factory=list)
+    role_weights: dict[str, float] | None = None
+    objective: str | None = None
+    label: str | None = None
+    enabled: bool = True
+
+
+class GameSimRequest(BaseModel):
+    blue: list[str] = Field(..., min_length=5, max_length=5)
+    red: list[str] = Field(..., min_length=5, max_length=5)
+    what_ifs: list[GameSimWhatIf] = Field(default_factory=list)
+    n_rollouts: int = 300
+    seed: int = 42
+    sample_game: bool = False
+
+
+@app.post("/api/simulator/run")
+def api_simulator_run(req: GameSimRequest) -> dict[str, Any]:
+    """Run coupled 0m->45m Parline Game Simulation with optional What-If scenario interventions."""
+    st = get_store()
+    eng = st.physics
+    known = set(eng.champions)
+    unknown = [c for c in (*req.blue, *req.red) if c not in known]
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"Unknown champion(s): {', '.join(unknown)}")
+    with _COMPUTE_LOCK:
+        return simulate_game(
+            eng,
+            req.blue,
+            req.red,
+            [w.model_dump() for w in req.what_ifs],
+            n_rollouts=req.n_rollouts,
+            seed=req.seed,
+            sample_game=req.sample_game,
+        )
 
 
 @app.get("/api/visualizer/proxy-image")

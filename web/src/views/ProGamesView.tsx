@@ -168,12 +168,14 @@ export function ProGamesView({
   onClearInitialGame,
   onInspectChampion,
   onOpenInBoard,
+  onOpenInSimulator,
 }: {
   meta: MetaPayload;
   initialGameId?: string | null;
   onClearInitialGame?: () => void;
   onInspectChampion: (champ: string, role?: string) => void;
   onOpenInBoard: (handoff: BoardHandoff) => void;
+  onOpenInSimulator?: (handoff: { blue: string[]; red: string[]; label?: string }) => void;
 }) {
   const [league, setLeague] = useState("ALL");
   const [tag, setTag] = useState("ALL");
@@ -274,9 +276,25 @@ export function ProGamesView({
             )}
           </div>
           {detail && (
-            <button className="btn" onClick={() => openGameInBoard(detail)}>
-              Open on the draft board
-            </button>
+            <div className="row" style={{ gap: 8 }}>
+              {onOpenInSimulator && (
+                <button
+                  className="btn-ghost"
+                  onClick={() =>
+                    onOpenInSimulator({
+                      blue: detail.game.blue_champs,
+                      red: detail.game.red_champs,
+                      label: `${detail.game.blue_team} vs ${detail.game.red_team} (G${detail.game.game_no})`,
+                    })
+                  }
+                >
+                  Simulate game
+                </button>
+              )}
+              <button className="btn" onClick={() => openGameInBoard(detail)}>
+                Open on the draft board
+              </button>
+            </div>
           )}
         </div>
 
