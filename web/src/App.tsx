@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, MetaPayload } from "./api";
-import { AssetsContext, labelRole } from "./ui";
+import { AssetsContext, labelRole, Stat } from "./ui";
 import { BoardHandoff, ProGamesView } from "./views/ProGamesView";
 import { ChampionView } from "./views/ChampionView";
 import { DraftBoardView } from "./views/DraftBoardView";
@@ -8,9 +8,9 @@ import { DraftBoardView } from "./views/DraftBoardView";
 type TabId = "games" | "champions" | "board";
 
 const TABS: Array<{ id: TabId; label: string }> = [
-  { id: "games", label: "Pro Games & Drafts" },
+  { id: "games", label: "Pro games" },
   { id: "champions", label: "Champions" },
-  { id: "board", label: "Draft Board" },
+  { id: "board", label: "Draft board" },
 ];
 
 export function App() {
@@ -25,7 +25,6 @@ export function App() {
   const [boardHandoff, setBoardHandoff] = useState<BoardHandoff | null>(null);
 
   const [showVal, setShowVal] = useState(false);
-  const [valReport, setValReport] = useState<any>(null);
   const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -33,24 +32,20 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (showVal && !valReport) {
-      api.validationSummary().then(setValReport).catch(() => {});
-    }
-  }, [showVal, valReport]);
-
-  useEffect(() => {
     const activeBtn = navRef.current?.querySelector(".nav-tab.active") as HTMLElement | null;
     activeBtn?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
   }, [tab]);
 
   const switchTab = (next: TabId) => {
-    setVisited((prev) => {
-      if (prev.has(next)) return prev;
-      const n = new Set(prev);
-      n.add(next);
-      return n;
-    });
+    setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
     setTab(next);
+  };
+
+  const toggleTheme = () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    localStorage.setItem("theme", root.dataset.theme);
   };
 
   const openChampion = (champ: string, role?: string) => {
@@ -71,16 +66,20 @@ export function App() {
   return (
     <>
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">PL</span>
-          <span>Parline v2</span>
+        <div className="brand display">
+          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+            <line x1="1" y1="15" x2="21" y2="15" stroke="currentColor" strokeWidth="2" />
+            <circle cx="14.5" cy="7.5" r="3.5" fill="var(--gold)" />
+          </svg>
+          <span>Parline</span>
         </div>
 
-        <nav className="nav-tabs" ref={navRef} aria-label="Primary sections">
+        <nav className="nav-tabs" ref={navRef} aria-label="Sections">
           {TABS.map((t) => (
             <button
               key={t.id}
               className={`nav-tab ${tab === t.id ? "active" : ""}`}
+              aria-current={tab === t.id ? "page" : undefined}
               onClick={() => switchTab(t.id)}
             >
               {t.label}
@@ -88,28 +87,28 @@ export function App() {
           ))}
         </nav>
 
-        <button
-          type="button"
-          className="status-pill"
-          style={{ cursor: "pointer" }}
-          title="Click to inspect the read-only Large-n Pro Validation Bench (zero champ win-rate tables ingested)"
-          onClick={() => setShowVal(true)}
-        >
-          <span className={`status-dot ${meta?.calculator_available ? "" : "warn"}`} />
-          {meta
-            ? `Physics v2 · ${(meta.counts.tier1_games_2026 ?? 2900).toLocaleString()} T1 games · Validation ↗`
-            : "Loading…"}
-        </button>
+        <div className="top-tools">
+          <button type="button" className="link-btn" onClick={() => setShowVal(true)}>
+            {meta && !meta.calculator_available && <span className="warn-dot" title="Combat calculator not linked" />}
+            Model validation
+          </button>
+          <button type="button" className="link-btn" aria-label="Switch between light and dark" title="Switch between light and dark" onClick={toggleTheme}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              <path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       <AssetsContext.Provider value={meta?.assets ?? { champions: {}, items: {}, teams: {} }}>
         <main className="page">
           {err && (
-            <div className="card" style={{ borderColor: "var(--rose)" }}>
-              <strong className="neg">Backend unreachable:</strong> {err}
+            <div className="panel error">
+              <strong>Can't reach the Parline API.</strong> Start it with <code>uv run parline</code>, then reload. <span className="muted">{err}</span>
             </div>
           )}
-          {!meta && !err && <div className="loading">Booting PurePhysicsEngine v2…</div>}
+          {!meta && !err && <div className="loading">Loading…</div>}
 
           {meta && visited.has("games") && (
             <div style={{ display: tab === "games" ? "contents" : "none" }}>
@@ -139,6 +138,7 @@ export function App() {
             <div style={{ display: tab === "board" ? "contents" : "none" }}>
               <DraftBoardView
                 meta={meta}
+                active={tab === "board"}
                 handoff={boardHandoff}
                 onClearHandoff={() => setBoardHandoff(null)}
                 onInspectChampion={openChampion}
@@ -148,136 +148,109 @@ export function App() {
         </main>
       </AssetsContext.Provider>
 
-      {/* Read-Only Pure-Physics Large-n Pro Validation Bench Modal */}
-      {showVal && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(5, 8, 16, 0.78)",
-            backdropFilter: "blur(4px)",
-            zIndex: 100,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 16,
-          }}
-          onClick={() => setShowVal(false)}
-        >
-          <div
-            className="card"
-            style={{
-              maxWidth: 820,
-              width: "100%",
-              maxHeight: "88vh",
-              overflowY: "auto",
-              borderColor: "rgba(45, 212, 191, 0.4)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="card-title">
-              <span>Pure First-Principles Physics v2 — Large-n Pro Validation Bench</span>
-              <button className="btn-ghost" style={{ padding: "4px 10px", fontSize: 12 }} onClick={() => setShowVal(false)}>
-                Close ✕
-              </button>
-            </div>
-            <div className="card-sub" style={{ marginBottom: 14 }}>
-              <strong>Zero champion IDs or empirical win-rate tables are ingested into the physics model.</strong> Universal physical attribute weights are calibrated on 2024–2025 skill-deconfounded pro data and validated strictly out-of-sample.
-            </div>
-
-            {!valReport ? (
-              <div className="loading">Loading validation report…</div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
-                  <div className="mini-kpi">
-                    <div className="mini-kpi-lbl">1v1 Pairs (n≥50)</div>
-                    <div className="mini-kpi-val pos">r = +{valReport.lane_1v1_all_spearman}</div>
-                    <div className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
-                      {valReport.lane_1v1_all_sign_acc}% SignAcc ({valReport.large_n_1v1_pairs} pairs)
-                    </div>
-                  </div>
-                  <div className="mini-kpi">
-                    <div className="mini-kpi-lbl">Even-at-15m Games</div>
-                    <div className="mini-kpi-val pos">
-                      {valReport.quintiles_even15?.[0]?.actual_wr?.toFixed(1)}% → {valReport.quintiles_even15?.[4]?.actual_wr?.toFixed(1)}%
-                    </div>
-                    <div className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
-                      n = {valReport.even15_games?.toLocaleString()} games (|GD15|≤1.2k)
-                    </div>
-                  </div>
-                  <div className="mini-kpi">
-                    <div className="mini-kpi-lbl">5v5 Team GD15</div>
-                    <div className="mini-kpi-val pos">r = +{valReport.team_gd15_spearman}</div>
-                    <div className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
-                      {valReport.games_evaluated?.toLocaleString()} pro games
-                    </div>
-                  </div>
-                  <div className="mini-kpi">
-                    <div className="mini-kpi-lbl">Vectorized Speed</div>
-                    <div className="mini-kpi-val" style={{ color: "var(--blue)" }}>{valReport.ms_per_130_drafts}ms</div>
-                    <div className="mono" style={{ fontSize: 10.5, color: "var(--text-muted)" }}>
-                      130 counterfactual drafts
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid-2" style={{ gap: 12 }}>
-                  <div style={{ background: "var(--bg-elev)", borderRadius: 8, padding: 12, border: "1px solid var(--border)" }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Large-n 1v1 Lane Physics (n ≥ 50)</div>
-                    <table className="compact-table">
-                      <thead>
-                        <tr>
-                          <th>Role</th>
-                          <th>Pairs</th>
-                          <th>Spearman r</th>
-                          <th>SignAcc (≥100g)</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {Object.entries(valReport.lane_1v1_by_role ?? {}).map(([r, st]: [string, any]) => (
-                          <tr key={r}>
-                            <td style={{ fontWeight: 600 }}>{labelRole(r)}</td>
-                            <td className="mono">{st.pairs}</td>
-                            <td className={`mono ${st.spearman_r >= 0.35 ? "pos" : ""}`}>+{st.spearman_r.toFixed(3)}</td>
-                            <td className="mono pos">{st.sign_acc_100g.toFixed(1)}%</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div style={{ background: "var(--bg-elev)", borderRadius: 8, padding: 12, border: "1px solid var(--border)" }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Even-at-15m Pro Games (n={valReport.even15_games?.toLocaleString()})</div>
-                    <table className="compact-table">
-                      <thead>
-                        <tr>
-                          <th>Quintile</th>
-                          <th>Physics Even25</th>
-                          <th>Actual Pro WR</th>
-                          <th>n</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(valReport.quintiles_even15 ?? []).map((q: any) => (
-                          <tr key={q.q}>
-                            <td className="mono" style={{ fontWeight: 600 }}>{q.q}</td>
-                            <td className="mono">{q.pred_mean.toFixed(1)}%</td>
-                            <td className={`mono ${q.actual_wr >= 51 ? "pos" : q.actual_wr < 50 ? "neg" : ""}`}>
-                              {q.actual_wr.toFixed(2)}%
-                            </td>
-                            <td className="mono" style={{ color: "var(--text-dim)" }}>{q.n}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {showVal && <ValidationModal onClose={() => setShowVal(false)} />}
     </>
+  );
+}
+
+function ValidationModal({ onClose }: { onClose: () => void }) {
+  const [rep, setRep] = useState<any>(null);
+
+  useEffect(() => {
+    api.validationSummary().then(setRep).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const q = rep?.quintiles_even15 ?? [];
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="panel modal" role="dialog" aria-modal="true" aria-label="Model validation" onClick={(e) => e.stopPropagation()}>
+        <div className="row between">
+          <h2 className="modal-title display">How the model is checked</h2>
+          <button className="btn-ghost" onClick={onClose}>Close</button>
+        </div>
+        <p className="muted" style={{ maxWidth: "70ch" }}>
+          No champion identities or win-rate tables go into the physics model. Its weights are fitted on 2024–2025 pro games with team and player
+          skill removed, then scored against games it has never seen.
+        </p>
+
+        {!rep ? (
+          <div className="loading">Loading the validation report…</div>
+        ) : (
+          <>
+            <div className="stats">
+              <Stat
+                label="Lane matchups"
+                value={`r = +${rep.lane_1v1_all_spearman}`}
+                sub={`${rep.lane_1v1_all_sign_acc}% right side, ${rep.large_n_1v1_pairs} pairs`}
+              />
+              <Stat
+                label="Games even at 15m"
+                value={`${q[0]?.actual_wr?.toFixed(1)}% to ${q[4]?.actual_wr?.toFixed(1)}%`}
+                sub="win rate, worst to best fifth"
+              />
+              <Stat label="Team gold at 15m" value={`r = +${rep.team_gd15_spearman}`} sub={`${rep.games_evaluated?.toLocaleString()} pro games`} />
+              <Stat label="Speed" value={`${rep.ms_per_130_drafts} ms`} sub="per 130 what-if drafts" />
+            </div>
+
+            <div className="grid-2">
+              <div>
+                <div className="sub-title">Lane matchups with 50+ games</div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Role</th>
+                      <th>Pairs</th>
+                      <th>Spearman r</th>
+                      <th>Right side (100+ games)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Object.entries(rep.lane_1v1_by_role ?? {}).map(([r, st]: [string, any]) => (
+                      <tr key={r}>
+                        <td className="strong">{labelRole(r)}</td>
+                        <td className="num">{st.pairs}</td>
+                        <td className="num">+{st.spearman_r.toFixed(3)}</td>
+                        <td className="num">{st.sign_acc_100g.toFixed(1)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div>
+                <div className="sub-title">Games within 1.2k gold at 15m, by predicted fifth</div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Fifth</th>
+                      <th>Predicted</th>
+                      <th>Actual win rate</th>
+                      <th>Games</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {q.map((row: any) => (
+                      <tr key={row.q}>
+                        <td className="strong">{row.q}</td>
+                        <td className="num">{row.pred_mean.toFixed(1)}%</td>
+                        <td className={`num strong ${row.actual_wr >= 51 ? "pos" : row.actual_wr < 50 ? "neg" : ""}`}>{row.actual_wr.toFixed(2)}%</td>
+                        <td className="num muted">{row.n}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

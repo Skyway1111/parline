@@ -1,9 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { AssetsManifest } from "./api";
 
 export const AssetsContext = createContext<AssetsManifest>({ champions: {}, items: {}, teams: {} });
 
-export const ROLE_LABEL: Record<string, string> = {
+export type Side = "blue" | "red";
+export const SIDE_NAME: Record<Side, string> = { blue: "Blue", red: "Red" };
+
+const ROLE_LABEL: Record<string, string> = {
   top: "Top",
   jng: "Jungle",
   jungle: "Jungle",
@@ -14,39 +17,16 @@ export const ROLE_LABEL: Record<string, string> = {
   support: "Support",
 };
 
-export const UNIT_LABEL: Record<string, string> = {
+const UNIT_LABEL: Record<string, string> = {
   top_jng: "Top + Jungle",
   mid_jng: "Mid + Jungle",
   bot_sup: "Bot + Support",
   jng_sup: "Jungle + Support",
-  top_jng_mid_trio: "Topside Trio",
-  "top+jng+mid": "Topside Trio",
-  cross_role: "Cross-Role",
+  top_jng_mid_trio: "Topside trio",
+  "top+jng+mid": "Topside trio",
+  cross_role: "Cross-role",
   sup_vs_bot: "Support vs Bot",
   jng_vs_mid: "Jungle vs Mid",
-};
-
-export const STRATEGY_LABEL: Record<string, string> = {
-  greedy: "Greedy (Single-Game)",
-  save_ace: "Save Comfort Aces",
-  choke_top: "Pinch Top Pool",
-  choke_jng: "Pinch Jungle Pool",
-  choke_mid: "Pinch Mid Pool",
-  choke_bot: "Pinch Bot Pool",
-  choke_sup: "Pinch Support Pool",
-};
-
-export const MECHANISM_LABEL: Record<string, string> = {
-  top_prio: "Top Lane Priority",
-  mid_prio: "Mid Lane Priority",
-  bot_prio: "Bot Lane Priority",
-  jng_tempo: "Jungle Tempo",
-  dragon_prio: "Dragon Control",
-  grubs_prio: "Voidgrub Control",
-  true_scaling: "Late-Game Scaling",
-  early_space: "Early Space Control",
-  mid_control: "Mid-Game Map Control",
-  late_teamfight: "Late Teamfight Power",
 };
 
 export function labelRole(r: string): string {
@@ -54,64 +34,58 @@ export function labelRole(r: string): string {
 }
 
 export function labelUnit(u: string): string {
-  return UNIT_LABEL[u] ?? u.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return UNIT_LABEL[u] ?? u.replace(/_/g, " ");
 }
 
-export function labelStrategy(s: string): string {
-  return STRATEGY_LABEL[s] ?? s;
+/** API labels arrive in Title Case; the interface speaks sentence case. */
+export const sentence = (s: string) => s.replace(/(?<=[\s-])[A-Z](?=[a-z])/g, (c) => c.toLowerCase());
+
+const sign = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
+
+export function fmtSigned(v: number | null | undefined, suffix = ""): string {
+  if (v == null || Number.isNaN(v)) return "—";
+  const r = Math.round(v);
+  return `${sign(r)}${Math.abs(r).toLocaleString()}${suffix}`;
 }
 
-export function labelMechanism(m: string): string {
-  return MECHANISM_LABEL[m] ?? m.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+export const fmtGold = (v: number | null | undefined) => fmtSigned(v, "g");
+
+export function fmtGoldK(v: number): string {
+  const a = Math.abs(v);
+  return a >= 1000 ? `${sign(v)}${(a / 1000).toFixed(1)}k` : fmtSigned(v);
 }
 
-export function formatDamageTag(tag: string): string {
-  if (!tag) return "Balanced";
-  if (tag.includes("3-AP")) return "3-AP Topside (MR Tax)";
-  if (tag.includes("4-AD")) return "4-AD Comp (Armor Tax)";
-  if (tag.includes("2-AP")) return "Balanced AP/AD (2-AP Topside)";
-  if (tag === "BALANCED") return "Balanced Damage";
-  return tag
-    .toLowerCase()
-    .replace(/\b\w/g, (c) => c.toUpperCase())
-    .replace(/\bAp\b/g, "AP")
-    .replace(/\bAd\b/g, "AD");
+export function fmtPP(v: number | null | undefined): string {
+  if (v == null || Number.isNaN(v)) return "—";
+  const clean = Math.abs(v) < 0.05 ? 0 : v;
+  return `${sign(clean)}${Math.abs(clean).toFixed(1)}pp`;
 }
 
-export function formatThreatRole(raw: string): string {
-  const m = raw.match(/^([a-z]+)\(#(\d+)\)$/i);
-  if (!m) return raw;
-  return `${labelRole(m[1])} #${m[2]}`;
+export function fmtDur(sec: number): string {
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 }
 
-export function ChampIcon({
-  name,
-  size = 24,
-  borderColor,
-}: {
-  name: string;
-  size?: number;
-  borderColor?: string;
-}) {
+export function fmtDate(iso: string, withYear = false): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString("en", {
+    month: "short",
+    day: "numeric",
+    year: withYear ? "numeric" : undefined,
+  });
+}
+
+/** Which side a Blue-perspective value favours. */
+export const sideOf = (v: number, even = 0): Side => (v >= even ? "blue" : "red");
+
+export function ChampIcon({ name, size = 24, side }: { name: string; size?: number; side?: Side }) {
   const assets = useContext(AssetsContext);
   const [failed, setFailed] = useState(false);
   const src = assets.champions[name];
-  const radius = Math.round(size * 0.24);
+  const box = { width: size, height: size };
 
   if (!src || failed) {
     return (
-      <span
-        className="icon-fallback"
-        style={{
-          width: size,
-          height: size,
-          borderRadius: radius,
-          fontSize: Math.max(9, Math.round(size * 0.42)),
-          borderColor: borderColor ?? "var(--border-strong)",
-        }}
-        title={name}
-      >
-        {name.slice(0, 2).toUpperCase()}
+      <span className={`icon-fallback ${side ?? ""}`} style={{ ...box, fontSize: Math.max(9, Math.round(size * 0.42)) }} title={name}>
+        {name.slice(0, 2)}
       </span>
     );
   }
@@ -124,13 +98,8 @@ export function ChampIcon({
       height={size}
       loading="lazy"
       onError={() => setFailed(true)}
-      className="champ-icon"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: radius,
-        borderColor: borderColor ?? "var(--border-strong)",
-      }}
+      className={`champ-icon ${side ?? ""}`}
+      style={box}
     />
   );
 }
@@ -143,123 +112,43 @@ export function ChampChip({
 }: {
   name: string;
   size?: number;
-  side?: "blue" | "red";
+  side?: Side;
   onClick?: () => void;
 }) {
-  const borderColor =
-    side === "blue"
-      ? "rgba(56, 189, 248, 0.55)"
-      : side === "red"
-      ? "rgba(251, 113, 133, 0.55)"
-      : undefined;
-  const textColor = side === "blue" ? "var(--blue)" : side === "red" ? "var(--rose)" : "var(--text)";
-  return (
-    <span
-      className={`entity-inline ${onClick ? "clickable-inline" : ""}`}
-      style={{ color: textColor }}
-      onClick={onClick}
-    >
-      <ChampIcon name={name} size={size} borderColor={borderColor} />
+  const body = (
+    <>
+      <ChampIcon name={name} size={size} side={side} />
       <span>{name}</span>
-    </span>
+    </>
+  );
+  return onClick ? (
+    <button type="button" className="entity-inline" onClick={onClick}>
+      {body}
+    </button>
+  ) : (
+    <span className="entity-inline">{body}</span>
   );
 }
 
-export function ChampPair({
-  pairStr,
-  side,
-  size = 18,
-  onInspect,
-}: {
-  pairStr: string;
-  side: "blue" | "red";
-  size?: number;
-  onInspect?: (c: string) => void;
-}) {
-  const parts = pairStr.split("+").map((s) => s.trim()).filter(Boolean);
-  return (
-    <span className="pair-inline">
-      {parts.map((ch, idx) => (
-        <span key={`${ch}-${idx}`} className="pair-inline">
-          {idx > 0 && <span className="pair-plus">+</span>}
-          <ChampChip name={ch} size={size} side={side} onClick={onInspect ? () => onInspect(ch) : undefined} />
-        </span>
-      ))}
-    </span>
-  );
-}
-
-export function ItemIcon({ name, size = 22 }: { name: string; size?: number }) {
-  const assets = useContext(AssetsContext);
-  const [failed, setFailed] = useState(false);
-  const src = assets.items[name];
-  const radius = Math.round(size * 0.22);
-
-  if (!src || failed) {
-    return (
-      <span
-        className="icon-fallback"
-        style={{
-          width: size,
-          height: size,
-          borderRadius: radius,
-          fontSize: Math.max(8, Math.round(size * 0.38)),
-          borderColor: "rgba(251, 191, 36, 0.45)",
-          color: "var(--amber)",
-        }}
-        title={name}
-      >
-        {name.slice(0, 2).toUpperCase()}
-      </span>
-    );
-  }
-  return (
-    <img
-      src={src}
-      alt={name}
-      title={name}
-      width={size}
-      height={size}
-      loading="lazy"
-      onError={() => setFailed(true)}
-      className="item-icon"
-      style={{ width: size, height: size, borderRadius: radius }}
-    />
-  );
-}
-
-export function ItemChip({
-  name,
-  rolePrefix,
-  size = 20,
-}: {
-  name: string;
-  rolePrefix?: string;
-  size?: number;
-}) {
-  return (
-    <span className="entity-inline item-pill">
-      {rolePrefix && <span className="item-role-prefix">{labelRole(rolePrefix)}</span>}
-      <ItemIcon name={name} size={size} />
-      <span>{name}</span>
-    </span>
-  );
+/** Splash art lives beside the square icon on the same CDN, keyed by the icon's file name. */
+export function useChampSplash(name: string): string | undefined {
+  const key = useContext(AssetsContext).champions[name]?.match(/\/([^/]+)\.png$/)?.[1];
+  return key && `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${key}_0.jpg`;
 }
 
 export function InfoTip({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ left: number; top: number; below: boolean }>({ left: 12, top: 60, below: false });
+  const [pos, setPos] = useState({ left: 12, top: 60, below: false });
   const ref = useRef<HTMLSpanElement>(null);
 
   const updatePos = () => {
     const el = ref.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const popW = Math.min(244, window.innerWidth - 24);
+    const popW = Math.min(248, window.innerWidth - 24);
     const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
     const below = rect.top < 110;
-    const top = below ? rect.bottom + 8 : rect.top - 8;
-    setPos({ left, top, below });
+    setPos({ left, top: below ? rect.bottom + 8 : rect.top - 8, below });
   };
 
   useEffect(() => {
@@ -268,39 +157,33 @@ export function InfoTip({ text }: { text: string }) {
     const onDoc = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
-    const onScrollOrResize = () => updatePos();
     document.addEventListener("mousedown", onDoc);
-    window.addEventListener("scroll", onScrollOrResize, true);
-    window.addEventListener("resize", onScrollOrResize);
+    window.addEventListener("scroll", updatePos, true);
+    window.addEventListener("resize", updatePos);
     return () => {
       document.removeEventListener("mousedown", onDoc);
-      window.removeEventListener("scroll", onScrollOrResize, true);
-      window.removeEventListener("resize", onScrollOrResize);
+      window.removeEventListener("scroll", updatePos, true);
+      window.removeEventListener("resize", updatePos);
     };
   }, [open]);
 
   return (
     <span
       ref={ref}
-      className={`info-tip ${open ? "open" : ""}`}
+      className="info-tip"
       tabIndex={0}
       role="button"
       aria-label={text}
       aria-expanded={open}
-      onMouseEnter={() => {
-        updatePos();
-        setOpen(true);
-      }}
+      onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
       onClick={(e) => {
         e.stopPropagation();
-        updatePos();
         setOpen((v) => !v);
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          updatePos();
           setOpen((v) => !v);
         } else if (e.key === "Escape") {
           setOpen(false);
@@ -309,14 +192,7 @@ export function InfoTip({ text }: { text: string }) {
     >
       ?
       {open && (
-        <span
-          className="info-tip-pop-fixed"
-          style={{
-            left: pos.left,
-            top: pos.top,
-            transform: pos.below ? "none" : "translateY(-100%)",
-          }}
-        >
+        <span className="info-tip-pop" style={{ left: pos.left, top: pos.top, transform: pos.below ? "none" : "translateY(-100%)" }}>
           {text}
         </span>
       )}
@@ -324,223 +200,116 @@ export function InfoTip({ text }: { text: string }) {
   );
 }
 
-export function ChampionPicker({
+export function Stat({
+  label,
+  tip,
   value,
-  champions,
-  rolePool,
-  disabledMap,
-  placeholder = "Select champion…",
-  allowClear = false,
-  onChange,
+  sub,
+  tone,
 }: {
-  value: string;
-  champions: string[];
-  rolePool?: string[];
-  disabledMap?: Record<string, string>;
-  placeholder?: string;
-  allowClear?: boolean;
-  onChange: (champ: string) => void;
+  label: string;
+  tip?: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  tone?: Side | "pos" | "neg" | "gold";
 }) {
-  const [open, setOpen] = useState(false);
-  const [q, setQ] = useState("");
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    inputRef.current?.focus();
-    const onDoc = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        setOpen(false);
-        setQ("");
-      }
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
-
-  const ql = q.trim().toLowerCase();
-  const roleSet = new Set(rolePool ?? []);
-  const ordered = [
-    ...(rolePool ?? []).filter((c) => champions.includes(c)),
-    ...champions.filter((c) => !roleSet.has(c)),
-  ];
-  const matches = ql ? ordered.filter((c) => c.toLowerCase().includes(ql)) : ordered;
-  const roleMatches = matches.filter((c) => roleSet.has(c));
-  const otherMatches = matches.filter((c) => !roleSet.has(c));
-
-  const pick = (ch: string) => {
-    onChange(ch);
-    setOpen(false);
-    setQ("");
-  };
-
-  const firstEnabled = matches.find((c) => c === value || !disabledMap?.[c]);
-
-  const renderOpt = (ch: string) => {
-    const reason = ch !== value ? disabledMap?.[ch] : undefined;
-    const isSel = ch === value;
-    return (
-      <button
-        key={ch}
-        type="button"
-        disabled={Boolean(reason)}
-        className={`champ-picker-opt ${isSel ? "selected" : ""} ${reason ? "disabled" : ""}`}
-        onClick={() => !reason && pick(ch)}
-      >
-        <span className="entity-inline" style={{ gap: 6 }}>
-          <ChampIcon name={ch} size={18} />
-          <span>{ch}</span>
-        </span>
-        {reason && <span className="champ-picker-reason">{reason}</span>}
-      </button>
-    );
-  };
-
   return (
-    <div className="champ-picker" ref={wrapRef}>
-      <button
-        type="button"
-        className="champ-picker-btn"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        title={value || placeholder}
-      >
-        <span className="champ-picker-label">{value || placeholder}</span>
-        <span className="champ-picker-caret">▾</span>
-      </button>
-      {open && (
-        <div className="champ-picker-menu">
-          <input
-            ref={inputRef}
-            type="text"
-            className="champ-picker-search"
-            placeholder="Type champion…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && firstEnabled) {
-                e.preventDefault();
-                pick(firstEnabled);
-              } else if (e.key === "Escape") {
-                setOpen(false);
-                setQ("");
-              }
-            }}
-          />
-          <div className="champ-picker-list">
-            {allowClear && value && (
-              <button
-                type="button"
-                className="champ-picker-opt"
-                style={{ color: "var(--text-muted)" }}
-                onClick={() => pick("")}
-              >
-                — Open slot —
-              </button>
-            )}
-            {roleMatches.length > 0 && (
-              <>
-                <div className="champ-picker-sec">Role Pool</div>
-                {roleMatches.slice(0, 40).map(renderOpt)}
-              </>
-            )}
-            {otherMatches.length > 0 && (
-              <>
-                {roleMatches.length > 0 && <div className="champ-picker-sec">All Champions</div>}
-                {otherMatches.slice(0, ql ? 40 : 60).map(renderOpt)}
-              </>
-            )}
-            {matches.length === 0 && (
-              <div style={{ padding: "8px 10px", fontSize: 11.5, color: "var(--text-dim)" }}>No match</div>
-            )}
-          </div>
-        </div>
-      )}
+    <div className="stat">
+      <div className="stat-lbl">
+        {label}
+        {tip && <InfoTip text={tip} />}
+      </div>
+      <div className={`stat-val ${tone ?? ""}`}>{value}</div>
+      {sub && <div className="stat-sub">{sub}</div>}
     </div>
   );
 }
 
-export function GradePill({
-  grade,
-  delta,
-  title,
+/** Two clip rects splitting a chart at `y`, so one area can be washed in a different hue above and below par. */
+export function useSplit(y: number, w: number, h: number) {
+  const id = useId().replace(/:/g, "");
+  return {
+    above: `url(#${id}a)`,
+    below: `url(#${id}b)`,
+    defs: (
+      <>
+        <clipPath id={`${id}a`}>
+          <rect width={w} height={y} />
+        </clipPath>
+        <clipPath id={`${id}b`}>
+          <rect y={y} width={w} height={h} />
+        </clipPath>
+      </>
+    ),
+  };
+}
+
+/** Even-gold win % from 10 to 40 minutes, with the gold par printed under each tick. */
+export function ScalingCurve({
+  points,
+  tone,
 }: {
-  grade: string;
-  delta: number;
-  title?: string;
+  points: Array<{ minute: number; win: number; par: number }>;
+  tone: "side" | "self";
 }) {
-  const cls =
-    grade === "S"
-      ? "grade-s"
-      : grade === "A"
-      ? "grade-a"
-      : grade === "B"
-      ? "grade-b"
-      : grade === "C"
-      ? "grade-c"
-      : "grade-d";
+  const [up, down] = tone === "side" ? ["blue", "red"] : ["pos", "neg"];
+  const wins = points.map((p) => p.win);
+  const lo = Math.min(44, Math.floor((Math.min(...wins, 50) - 1) / 2) * 2);
+  const hi = Math.max(56, Math.ceil((Math.max(...wins, 50) + 1) / 2) * 2);
+  const x = (m: number) => 62 + ((m - 10) / 30) * 448;
+  const y = (w: number) => 132 - ((w - lo) / (hi - lo)) * 104;
+  const y50 = y(50);
+  const split = useSplit(y50, 540, 178);
+  if (points.length < 2) return null;
+  const line = points.map((p) => `${x(p.minute)},${y(p.win)}`).join(" ");
+  const area = `${x(points[0].minute)},${y50} ${line} ${x(points[points.length - 1].minute)},${y50}`;
+
   return (
-    <span className={`grade-pill ${cls}`} title={title}>
-      <strong>{grade}</strong>
-      <span>{delta >= 0 ? "+" : ""}{delta.toFixed(1)}</span>
-    </span>
+    <svg className="chart" viewBox="0 0 540 178" role="img" aria-label="Win rate at even gold by game minute, with gold par">
+      {split.defs}
+      <line className="grid" x1="44" x2="528" y1={y(hi)} y2={y(hi)} />
+      <line className="grid" x1="44" x2="528" y1={y(lo)} y2={y(lo)} />
+      <line className="base" x1="44" x2="528" y1={y50} y2={y50} />
+      <g textAnchor="end">
+        <text x="38" y={y(hi) + 4}>{hi}%</text>
+        <text x="38" y={y50 + 4}>50%</text>
+        <text x="38" y={y(lo) + 4}>{lo}%</text>
+        <text className="fill-gold" x="38" y="170">Par</text>
+      </g>
+      <polygon className={`fill-${up} wash`} clipPath={split.above} points={area} />
+      <polygon className={`fill-${down} wash`} clipPath={split.below} points={area} />
+      <polyline className="line" points={line} />
+      <g textAnchor="middle">
+        {points.map((p) => (
+          <g key={p.minute}>
+            <circle className={`dot fill-${p.win >= 50 ? up : down}`} cx={x(p.minute)} cy={y(p.win)} r="4.5" />
+            <text className="val" x={x(p.minute)} y={y(p.win) - 10}>{p.win.toFixed(1)}</text>
+            <text x={x(p.minute)} y="152">{p.minute}m</text>
+            <text className={`fill-${p.par <= 0 ? up : down}`} x={x(p.minute)} y="170">{fmtGoldK(p.par)}</text>
+          </g>
+        ))}
+      </g>
+    </svg>
   );
 }
 
-export function TeamBadge({
-  name,
-  league,
-  size = 22,
-}: {
-  name: string;
-  league?: string;
-  size?: number;
-}) {
-  const assets = useContext(AssetsContext);
-  const [failed, setFailed] = useState(false);
-  const info = assets.teams[name];
-  const abbr =
-    info?.abbr ??
-    name
-      .split(/\s+/)
-      .map((w) => w[0])
-      .join("")
-      .slice(0, 3)
-      .toUpperCase();
-
+/** Row-sized gold story: Blue's lead from 0 to 15 to 25 minutes, and the gold dash it had to clear at 25. */
+export function ParSpark({ gd15, gd25, par25 }: { gd15: number; gd25: number | null; par25: number }) {
+  const max = Math.max(2500, Math.abs(gd15), Math.abs(gd25 ?? 0), Math.abs(par25));
+  const y = (v: number) => 15 - (v / max) * 12;
+  const split = useSplit(15, 76, 30);
+  const end = gd25 == null ? { x: 34, v: gd15 } : { x: 62, v: gd25 };
+  const line = `2,15 34,${y(gd15)}${gd25 == null ? "" : ` 62,${y(gd25)}`}`;
+  const area = `${line} ${end.x},15`;
   return (
-    <span className="entity-inline">
-      {info?.logo && !failed ? (
-        <span className="team-logo-wrap" style={{ width: size, height: size }}>
-          <img
-            src={info.logo}
-            alt={name}
-            title={name}
-            loading="lazy"
-            onError={() => setFailed(true)}
-            style={{ width: size - 4, height: size - 4, objectFit: "contain" }}
-          />
-        </span>
-      ) : (
-        <span
-          className="team-monogram"
-          style={{
-            width: size,
-            height: size,
-            borderColor: info?.color ?? "var(--border-strong)",
-            fontSize: Math.max(8, Math.round(size * 0.36)),
-          }}
-        >
-          {abbr}
-        </span>
-      )}
-      <span style={{ fontWeight: 600 }}>{name}</span>
-      {league && (
-        <span className="mono" style={{ fontSize: 10, color: "var(--text-dim)" }}>
-          {league}
-        </span>
-      )}
-    </span>
+    <svg className="parspark" width="76" height="30" viewBox="0 0 76 30" aria-hidden="true">
+      {split.defs}
+      <polygon className="fill-blue" opacity="0.28" clipPath={split.above} points={area} />
+      <polygon className="fill-red" opacity="0.28" clipPath={split.below} points={area} />
+      <line x1="0" x2="76" y1="15" y2="15" stroke="var(--border-strong)" />
+      <polyline points={line} fill="none" stroke="var(--text)" strokeWidth="1.5" strokeLinejoin="round" />
+      {gd25 != null && <line x1="55" x2="74" y1={y(par25)} y2={y(par25)} stroke="var(--gold)" strokeWidth="2.5" strokeLinecap="round" />}
+      <circle className={`fill-${sideOf(end.v)}`} cx={end.x} cy={y(end.v)} r="3" />
+    </svg>
   );
 }

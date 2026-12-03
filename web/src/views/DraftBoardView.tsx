@@ -1,19 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, BoardAnalysis, BoardEngineLine, MetaPayload } from "../api";
 import type { BoardHandoff } from "./ProGamesView";
-import { ChampChip, ChampIcon, InfoTip, labelRole, labelUnit } from "../ui";
+import { ChampChip, ChampIcon, fmtGold, fmtGoldK, fmtPP, InfoTip, labelRole, labelUnit, ScalingCurve, Side, SIDE_NAME, sideOf, Stat } from "../ui";
 
 const ROLES = ["top", "jng", "mid", "bot", "sup"] as const;
 
 interface DraftMove {
-  side: "blue" | "red";
+  side: Side;
   kind: "ban" | "pick";
   champion: string;
   role: string;
   label: string;
 }
 
-const FULL_ORDER: Array<{ side: "blue" | "red"; kind: "ban" | "pick"; label: string }> = [
+const FULL_ORDER: Array<{ side: Side; kind: "ban" | "pick"; label: string }> = [
   { side: "blue", kind: "ban", label: "BB1" },
   { side: "red", kind: "ban", label: "RB1" },
   { side: "blue", kind: "ban", label: "BB2" },
@@ -38,15 +38,14 @@ const FULL_ORDER: Array<{ side: "blue" | "red"; kind: "ban" | "pick"; label: str
 
 const PICKS_ONLY_ORDER = FULL_ORDER.filter((x) => x.kind === "pick");
 
-function fmtGold(v: number): string {
-  const r = Math.round(v);
-  return `${r > 0 ? "+" : ""}${r.toLocaleString()}g`;
-}
-
-function fmtGoldK(v: number): string {
-  if (Math.abs(v) >= 1000) return `${v > 0 ? "+" : ""}${(v / 1000).toFixed(1)}k`;
-  return `${v > 0 ? "+" : ""}${Math.round(v)}g`;
-}
+const ENDGAME_TITLE = "Endgame preset: Blue's last two picks, then Red's";
+const STEP_ICONS: Array<[string, string]> = [
+  ["First move", "M10 3L5 7l5 4M3.5 3v8"],
+  ["Previous move", "M9 3L4 7l5 4"],
+  ["Next move", "M5 3l5 4-5 4"],
+  ["Latest move", "M4 3l5 4-5 4M10.5 3v8"],
+];
+const edge = (blueWp: number) => `${SIDE_NAME[sideOf(blueWp, 50)]} ${Math.max(blueWp, 100 - blueWp).toFixed(1)}%`;
 
 // Phase-2 Endgame preset so users land on a juicy, immediately playable board
 const DEFAULT_ENDGAME_MOVES: DraftMove[] = [
@@ -71,18 +70,20 @@ const DEFAULT_ENDGAME_MOVES: DraftMove[] = [
 
 export function DraftBoardView({
   meta,
+  active,
   handoff,
   onClearHandoff,
   onInspectChampion,
 }: {
   meta: MetaPayload;
+  active: boolean;
   handoff?: BoardHandoff | null;
   onClearHandoff?: () => void;
   onInspectChampion: (champ: string, role?: string) => void;
 }) {
-  const [title, setTitle] = useState("Phase-2 Endgame Sandbox (B4/B5 → R5)");
-  const [blueTeam, setBlueTeam] = useState("Blue Side");
-  const [redTeam, setRedTeam] = useState("Red Side");
+  const [title, setTitle] = useState(ENDGAME_TITLE);
+  const [blueTeam, setBlueTeam] = useState("Blue side");
+  const [redTeam, setRedTeam] = useState("Red side");
   const [picksOnly, setPicksOnly] = useState(false);
   const [history, setHistory] = useState<DraftMove[]>(DEFAULT_ENDGAME_MOVES);
   const [cursor, setCursor] = useState<number>(DEFAULT_ENDGAME_MOVES.length);
@@ -100,6 +101,25 @@ export function DraftBoardView({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const seqRef = useRef(0);
+  const ribbonRef = useRef<HTMLDivElement>(null);
+
+  // Left and right arrows step through the draft, as on a chess analysis board
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, select")) return;
+      if (e.key === "ArrowLeft") setCursor((c) => Math.max(0, c - 1));
+      else if (e.key === "ArrowRight") setCursor((c) => Math.min(history.length, c + 1));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, history.length]);
+
+  useEffect(() => {
+    const ribbon = ribbonRef.current;
+    const cur = ribbon?.querySelector<HTMLElement>(".current");
+    if (ribbon && cur) ribbon.scrollLeft = cur.offsetLeft - (ribbon.clientWidth - cur.clientWidth) / 2;
+  }, [cursor, history]);
 
   // Load pro game handoff if triggered from ProGamesView
   useEffect(() => {
@@ -136,8 +156,8 @@ export function DraftBoardView({
     if (parsed.length > 0) {
       setPicksOnly(false);
       setTitle(handoff.title);
-      setBlueTeam(handoff.blueTeam || "Blue Side");
-      setRedTeam(handoff.redTeam || "Red Side");
+      setBlueTeam(handoff.blueTeam || "Blue side");
+      setRedTeam(handoff.redTeam || "Red side");
       setHistory(parsed);
       const targetCursor =
         handoff.jumpToPly != null ? Math.max(0, Math.min(parsed.length, handoff.jumpToPly)) : parsed.length;
@@ -248,10 +268,6 @@ export function DraftBoardView({
     const order = boardState.order;
     let curIdx = cursor;
     for (const mv of line.pv) {
-      // Advance past ban plies only if playing a pick PV, or stop when next turn doesn't match
-      while (curIdx < order.length && order[curIdx].kind !== mv.kind) {
-        break;
-      }
       if (curIdx >= order.length) break;
       const slot = order[curIdx];
       if (slot.side !== mv.side || slot.kind !== mv.kind) break;
@@ -272,9 +288,9 @@ export function DraftBoardView({
     setPicksOnly(onlyPicks);
     setHistory([]);
     setCursor(0);
-    setTitle(onlyPicks ? "Fresh 10-Pick Sandbox" : "Fresh 20-Ply Pro Draft");
-    setBlueTeam("Blue Side");
-    setRedTeam("Red Side");
+    setTitle(onlyPicks ? "New draft, picks only" : "New draft");
+    setBlueTeam("Blue side");
+    setRedTeam("Red side");
     setRoleFilter(null);
   };
 
@@ -282,9 +298,9 @@ export function DraftBoardView({
     setPicksOnly(false);
     setHistory(DEFAULT_ENDGAME_MOVES);
     setCursor(DEFAULT_ENDGAME_MOVES.length);
-    setTitle("Phase-2 Endgame Sandbox (B4/B5 → R5)");
-    setBlueTeam("Blue Side");
-    setRedTeam("Red Side");
+    setTitle(ENDGAME_TITLE);
+    setBlueTeam("Blue side");
+    setRedTeam("Red side");
     setRoleFilter(null);
   };
 
@@ -314,84 +330,79 @@ export function DraftBoardView({
   }, [pickerQ, meta, boardState, pickRole]);
 
   const evalBlue = analysis?.eval.blue_win_pct ?? 50.0;
-  // Map 35%..65% smoothly onto 10%..90% eval bar height so subtle pro draft edges read vividly
+  // Stretch 35%..65% over the bar so the small edges of a pro draft are readable
   const evalBarPct = Math.max(8, Math.min(92, 50 + (evalBlue - 50) * 3.0));
   const nt = boardState.nextTurn;
   const openRolesForSide = nt ? (nt.side === "blue" ? boardState.openBlue : boardState.openRed) : [];
+  const filterRoles = nt?.kind === "ban" ? (nt.side === "blue" ? boardState.openRed : boardState.openBlue) : openRolesForSide;
   const proj = analysis?.projection ?? null;
+  const steps = [0, cursor - 1, cursor + 1, history.length];
 
   return (
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Draft Analysis Board</h1>
-          <p className="page-desc">
-            {title} — Step through any ply, branch alternate lines, and inspect Multi-PV v2 Physics continuations.
-          </p>
+          <h1 className="page-title">Draft board</h1>
+          <p className="page-desc">{title}. Step to any move, play a different one, and the engine reads the new position.</p>
         </div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-          <button className="btn-ghost" onClick={() => resetBoard(false)}>New 20-Ply</button>
-          <button className="btn-ghost" onClick={() => resetBoard(true)}>New 10-Pick</button>
-          <button className="btn-ghost" onClick={loadEndgamePreset}>Phase-2 Endgame</button>
-          <button
-            className={`chip ${showFearless || fearless.length > 0 ? "active" : ""}`}
-            onClick={() => setShowFearless((v) => !v)}
-          >
-            Fearless Locks ({fearless.length})
+        <div className="row">
+          <button className="btn-ghost" onClick={() => resetBoard(false)}>New draft</button>
+          <button className="btn-ghost" onClick={() => resetBoard(true)}>New draft, picks only</button>
+          <button className="btn-ghost" onClick={loadEndgamePreset}>Endgame preset</button>
+          <button className={`chip ${showFearless || fearless.length > 0 ? "active" : ""}`} aria-expanded={showFearless} onClick={() => setShowFearless((v) => !v)}>
+            Fearless locks
+            <span className="count num">{fearless.length}</span>
           </button>
         </div>
       </div>
 
-      {/* Optional Fearless Lockout Drawer */}
       {showFearless && (
-        <div className="card" style={{ padding: "12px 14px" }}>
-          <div className="card-title">
-            <span>Fearless Bo5 Lockouts ({fearless.length} champions removed from pool)</span>
-            {fearless.length > 0 && (
-              <button className="btn-ghost" style={{ fontSize: 11, padding: "3px 8px" }} onClick={() => setFearless([])}>
-                Clear All
-              </button>
-            )}
+        <div className="panel stack">
+          <div>
+            <div className="panel-title">
+              <span>Fearless locks</span>
+              {fearless.length > 0 && (
+                <button className="btn-ghost btn-sm" onClick={() => setFearless([])}>
+                  Clear all
+                </button>
+              )}
+            </div>
+            <div className="panel-sub" style={{ marginBottom: 0 }}>Champions already played this series. They leave both pools.</div>
           </div>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+          <div className="row">
             <input
               type="text"
-              placeholder="Add Fearless locked champion…"
+              aria-label="Add a locked champion"
+              placeholder="Add a champion"
               value={fearlessQ}
               onChange={(e) => setFearlessQ(e.target.value)}
               style={{ width: 220 }}
             />
-            {fearlessQ.trim() && (
-              <div className="chip-row">
-                {meta.champions
-                  .filter((c) => !fearless.includes(c) && c.toLowerCase().includes(fearlessQ.toLowerCase()))
-                  .slice(0, 6)
-                  .map((c) => (
-                    <button
-                      key={c}
-                      className="chip"
-                      onClick={() => {
-                        setFearless((prev) => [...prev, c]);
-                        setFearlessQ("");
-                      }}
-                    >
-                      + {c}
-                    </button>
-                  ))}
-              </div>
-            )}
+            {fearlessQ.trim() &&
+              meta.champions
+                .filter((c) => !fearless.includes(c) && c.toLowerCase().includes(fearlessQ.toLowerCase()))
+                .slice(0, 6)
+                .map((c) => (
+                  <button
+                    key={c}
+                    className="chip has-icon"
+                    onClick={() => {
+                      setFearless((prev) => [...prev, c]);
+                      setFearlessQ("");
+                    }}
+                  >
+                    <ChampIcon name={c} size={18} />
+                    {c}
+                  </button>
+                ))}
           </div>
           {fearless.length > 0 && (
-            <div className="chip-row" style={{ marginTop: 8 }}>
+            <div className="chip-row">
               {fearless.map((c) => (
-                <button
-                  key={c}
-                  className="chip"
-                  style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11 }}
-                  onClick={() => setFearless((prev) => prev.filter((x) => x !== c))}
-                >
-                  <ChampIcon name={c} size={15} />
-                  {c} ✕
+                <button key={c} className="chip has-icon" aria-label={`Unlock ${c}`} onClick={() => setFearless((prev) => prev.filter((x) => x !== c))}>
+                  <ChampIcon name={c} size={18} />
+                  {c}
+                  <span className="count">×</span>
                 </button>
               ))}
             </div>
@@ -399,163 +410,110 @@ export function DraftBoardView({
         </div>
       )}
 
-      {/* Move History Navigation Ribbon */}
-      <div className="card" style={{ padding: "8px 12px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-            <button className="btn-ghost icon-step-btn" disabled={cursor === 0} onClick={() => setCursor(0)} title="Start">
-              |&lt;
+      <div className="ply-bar">
+        <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+          {STEP_ICONS.map(([label, d], i) => (
+            <button
+              key={label}
+              className="btn-ghost btn-icon"
+              aria-label={label}
+              title={label}
+              disabled={i < 2 ? cursor === 0 : cursor >= history.length}
+              onClick={() => setCursor(steps[i])}
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={d} />
+              </svg>
             </button>
-            <button className="btn-ghost icon-step-btn" disabled={cursor === 0} onClick={() => setCursor(cursor - 1)} title="Previous ply">
-              &lt;
+          ))}
+        </div>
+        <div className="ply-ribbon" ref={ribbonRef}>
+          <button className={`ply-pill ${cursor === 0 ? "current" : ""}`} onClick={() => setCursor(0)}>
+            Start
+          </button>
+          {history.map((m, idx) => (
+            <button
+              key={`${m.label}-${idx}-${m.champion}`}
+              className={`ply-pill ${m.kind} ${idx > 0 && history[idx - 1].kind !== m.kind ? "phase" : ""} ${cursor === idx + 1 ? "current" : ""} ${idx + 1 > cursor ? "future" : ""}`}
+              title={`${SIDE_NAME[m.side]} ${m.kind}: ${m.champion}`}
+              onClick={() => setCursor(idx + 1)}
+            >
+              <b className={m.side}>{m.label}</b>
+              <span>{m.champion}</span>
             </button>
-            <button className="btn-ghost icon-step-btn" disabled={cursor >= history.length} onClick={() => setCursor(cursor + 1)} title="Next ply">
-              &gt;
-            </button>
-            <button className="btn-ghost icon-step-btn" disabled={cursor >= history.length} onClick={() => setCursor(history.length)} title="Latest">
-              &gt;|
-            </button>
-          </div>
-          <div className="ply-ribbon" style={{ flex: 1 }}>
-            <button className={`ply-pill ${cursor === 0 ? "current" : ""}`} onClick={() => setCursor(0)}>
-              Start
-            </button>
-            {history.map((m, idx) => (
-              <button
-                key={`${m.label}-${idx}-${m.champion}`}
-                className={`ply-pill ${cursor === idx + 1 ? "current" : ""} ${idx + 1 > cursor ? "future" : ""}`}
-                onClick={() => setCursor(idx + 1)}
-              >
-                <span style={{ color: m.side === "blue" ? "var(--blue)" : "var(--rose)", fontWeight: 700 }}>{m.label}</span>
-                <span>{m.kind === "ban" ? `✕${m.champion}` : m.champion}</span>
-              </button>
-            ))}
-          </div>
+          ))}
         </div>
       </div>
 
-      {err && <div className="card neg">{err}</div>}
+      {err && <div className="panel error">{err}</div>}
 
-      {/* MAIN 3-COLUMN CHESS ANALYSIS SHELL */}
       <div className="chess-shell">
-        {/* 1. VERTICAL EVAL BAR */}
-        <div className="eval-bar-wrap" title={`v2 Physics Eval: Blue ${evalBlue.toFixed(1)}% / Red ${(100 - evalBlue).toFixed(1)}%`}>
-          <div className="eval-bar-lbl" style={{ top: 8, color: "var(--rose)" }}>
-            {(100 - evalBlue).toFixed(0)}
-          </div>
+        <div className="eval-bar display" role="img" aria-label={`Blue ${evalBlue.toFixed(1)}%, Red ${(100 - evalBlue).toFixed(1)}%`}>
+          <span>{(100 - evalBlue).toFixed(0)}</span>
           <div className="eval-bar-blue" style={{ height: `${evalBarPct}%` }} />
-          <div className="eval-bar-mid" />
-          <div className="eval-bar-lbl" style={{ bottom: 8, color: "#fff" }}>
-            {evalBlue.toFixed(0)}
-          </div>
+          <div className="eval-bar-par" />
+          <span>{evalBlue.toFixed(0)}</span>
         </div>
 
-        {/* 2. CENTER INTERACTIVE DRAFT BOARD */}
-        <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {/* Turn Banner */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              flexWrap: "wrap",
-              padding: "8px 11px",
-              borderRadius: 8,
-              background: "var(--bg-elev)",
-              border: `1px solid ${
-                !nt ? "var(--teal)" : nt.side === "blue" ? "rgba(56, 189, 248, 0.45)" : "rgba(251, 113, 133, 0.45)"
-              }`,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span
-                className={`badge ${!nt ? "badge-teal" : nt.side === "blue" ? "badge-blue" : "badge-rose"}`}
-                style={{ fontWeight: 700 }}
-              >
-                {!nt ? "DRAFT COMPLETE" : `${nt.label} · ${nt.side.toUpperCase()} ${nt.kind.toUpperCase()}`}
-              </span>
-              <span className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                Ply {cursor} / {boardState.order.length}
+        <div className="panel board">
+          <div className="turn">
+            <div className="row" style={{ alignItems: "baseline", gap: 12 }}>
+              <span className={`turn-now display ${nt?.side ?? ""}`}>{nt ? `${SIDE_NAME[nt.side]} to ${nt.kind}` : "Draft complete"}</span>
+              <span className="sm muted">
+                {nt ? `${nt.label}, move ${cursor + 1} of ${boardState.order.length}` : `${boardState.order.length} moves`}
               </span>
             </div>
-            <div className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
-              <span style={{ color: evalBlue >= 50 ? "var(--blue)" : "var(--rose)" }}>
-                {evalBlue >= 50 ? `Blue ${evalBlue.toFixed(1)}%` : `Red ${(100 - evalBlue).toFixed(1)}%`}
-              </span>
-              {analysis && (
-                <span style={{ color: "var(--text-muted)", fontWeight: 500, marginLeft: 8 }}>
-                  Par35: {fmtGoldK(analysis.eval.par35)}
-                </span>
-              )}
+            <div className="row sm" style={{ gap: 12 }}>
+              <strong className={`num ${sideOf(evalBlue, 50)}`}>{edge(evalBlue)}</strong>
+              {analysis && <span className="muted">Par at 35m {fmtGoldK(analysis.eval.par35)}</span>}
             </div>
           </div>
 
-          {/* Blue vs Red Draft Columns */}
           <div className="board-sides">
             {(["blue", "red"] as const).map((side) => {
-              const picks = side === "blue" ? boardState.blue : boardState.red;
+              const picks = boardState[side];
               const bans = side === "blue" ? boardState.blueBans : boardState.redBans;
               const isTurn = nt?.side === side;
-              const teamName = side === "blue" ? blueTeam : redTeam;
               return (
-                <div key={side} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <strong style={{ color: side === "blue" ? "var(--blue)" : "var(--rose)", fontSize: 13 }}>
-                      {teamName}
-                    </strong>
+                <div key={side} className="board-side" data-side={side}>
+                  <div className="side-head">
+                    <span className="side-name display">{side === "blue" ? blueTeam : redTeam}</span>
                     {!picksOnly && (
-                      <div className="ban-strip">
-                        {[0, 1, 2, 3, 4].map((bi) => {
-                          const ch = bans[bi];
-                          const isActiveBan = isTurn && nt?.kind === "ban" && bi === bans.length;
-                          return (
-                            <div
-                              key={bi}
-                              className={`ban-box ${ch ? "filled" : ""} ${isActiveBan ? "active-ban" : ""}`}
-                              title={ch ? `Banned: ${ch}` : "Open ban slot"}
-                            >
-                              {ch ? <ChampIcon name={ch} size={26} /> : <span className="mono" style={{ fontSize: 9, color: "var(--text-dim)" }}>B</span>}
-                            </div>
-                          );
-                        })}
+                      <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+                        {[0, 1, 2, 3, 4].map((bi) => (
+                          <div
+                            key={bi}
+                            className={`ban-box ${bans[bi] ? "filled" : ""} ${isTurn && nt?.kind === "ban" && bi === bans.length ? "active-ban" : ""}`}
+                            title={bans[bi] ? `Banned: ${bans[bi]}` : "Open ban"}
+                          >
+                            {bans[bi] && <ChampIcon name={bans[bi]} size={28} />}
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
 
                   {ROLES.map((r) => {
                     const ch = picks[r];
-                    const isActiveSlot = isTurn && nt?.kind === "pick" && !ch && pickRole === r;
+                    const canPick = isTurn && nt?.kind === "pick" && !ch;
+                    const isActive = canPick && pickRole === r;
                     return (
-                      <div
+                      <button
                         key={r}
-                        className={`slot-card ${isActiveSlot ? (side === "blue" ? "active-blue" : "active-red") : ""}`}
-                        onClick={() => {
-                          if (ch) {
-                            onInspectChampion(ch, r);
-                          } else if (isTurn && nt?.kind === "pick") {
-                            setPickRole(r);
-                          }
-                        }}
+                        className={`slot ${isActive ? "active" : ""}`}
+                        title={ch ? `Open ${ch}` : canPick ? `Pick ${labelRole(r)} next` : undefined}
+                        onClick={() => (ch ? onInspectChampion(ch, r) : canPick && setPickRole(r))}
                       >
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                          <span className="mono" style={{ fontSize: 10, color: "var(--text-dim)", width: 28, textTransform: "uppercase" }}>
-                            {r}
-                          </span>
-                          {ch ? (
-                            <ChampChip name={ch} side={side} size={24} />
-                          ) : (
-                            <span style={{ fontSize: 12, color: isActiveSlot ? "var(--text)" : "var(--text-dim)" }}>
-                              {isActiveSlot ? `Picking ${labelRole(r)}…` : "Open"}
-                            </span>
-                          )}
-                        </div>
-                        {!ch && isTurn && nt?.kind === "pick" && (
-                          <span className="mono" style={{ fontSize: 10, color: isActiveSlot ? "var(--teal)" : "var(--text-dim)" }}>
-                            {isActiveSlot ? "ACTIVE" : "Select"}
-                          </span>
+                        <span className="role">{labelRole(r)}</span>
+                        {ch ? (
+                          <>
+                            <ChampIcon name={ch} size={32} side={side} />
+                            <span>{ch}</span>
+                          </>
+                        ) : (
+                          <span className="open">{isActive ? "Picking now" : "Open"}</span>
                         )}
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -563,29 +521,22 @@ export function DraftBoardView({
             })}
           </div>
 
-          {/* Interactive Move Picker for Current Ply */}
           {nt && (
-            <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 11.5, fontWeight: 600, color: "var(--text-muted)" }}>
-                    {nt.kind === "ban" ? `Choose ${nt.side.toUpperCase()} Ban:` : `Play ${nt.side.toUpperCase()} Pick as:`}
-                  </span>
+            <div className="picker">
+              <div className="row between">
+                <div className="row">
+                  <span className="sm strong">{nt.kind === "ban" ? `${SIDE_NAME[nt.side]} ban` : `${SIDE_NAME[nt.side]} pick for`}</span>
                   {nt.kind === "pick" &&
                     openRolesForSide.map((r) => (
-                      <button
-                        key={r}
-                        className={`chip ${pickRole === r ? "active" : ""}`}
-                        style={{ fontSize: 11, padding: "2px 8px" }}
-                        onClick={() => setPickRole(r)}
-                      >
+                      <button key={r} className={`chip ${pickRole === r ? "active" : ""}`} onClick={() => setPickRole(r)}>
                         {labelRole(r)}
                       </button>
                     ))}
                 </div>
                 <input
                   type="text"
-                  placeholder="Search 173 champions…"
+                  aria-label="Search champions"
+                  placeholder={`Search ${meta.counts.champions} champions`}
                   value={pickerQ}
                   onChange={(e) => setPickerQ(e.target.value)}
                   onKeyDown={(e) => {
@@ -594,167 +545,99 @@ export function DraftBoardView({
                       playMove(pickerPool[0]);
                     }
                   }}
-                  style={{ width: 175 }}
+                  style={{ width: 200 }}
                 />
               </div>
-
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+              <div className="chip-row">
                 {pickerPool.map((c) => (
-                  <button
-                    key={c}
-                    className="chip"
-                    style={{ display: "inline-flex", alignItems: "center", gap: 5, padding: "3px 8px 3px 4px", fontSize: 11.5 }}
-                    onClick={() => playMove(c)}
-                  >
-                    <ChampIcon name={c} size={18} />
+                  <button key={c} className="chip has-icon" onClick={() => playMove(c)}>
+                    <ChampIcon name={c} size={20} />
                     {c}
                   </button>
                 ))}
+                {pickerPool.length === 0 && <span className="empty">No available champion matches that search.</span>}
               </div>
             </div>
           )}
         </div>
 
-        {/* 3. RIGHT MULTI-PV ENGINE LINES PANEL */}
-        <div className="card chess-engine-col" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="card-title">
+        <div className="panel engine">
+          <div className="panel-title">
             <span>
-              Engine Lines (Multi-PV)
-              <InfoTip text="Vectorized adversarial lookahead over PurePhysicsEngine v2. Shows Top-5 moves and optimal remaining continuations for the side to move." />
+              Engine lines
+              <InfoTip text="The five best moves for the side to move, each followed by the strongest replies the engine found." />
             </span>
-            <span className="mono" style={{ fontSize: 10.5, color: busy ? "var(--amber)" : "var(--teal)" }}>
-              {busy ? "Computing…" : `Depth ${depth}-ply`}
+            <span className="row sm muted" style={{ fontWeight: 400 }}>
+              {busy && "Thinking…"}
+              <select aria-label="Search depth" value={depth} onChange={(e) => setDepth(Number(e.target.value))}>
+                {[2, 3, 4].map((d) => (
+                  <option key={d} value={d}>{d} moves deep</option>
+                ))}
+              </select>
             </span>
           </div>
 
-          {/* Engine KPI Strip */}
           {analysis && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
-              <div className="mini-kpi" style={{ padding: "6px 8px" }}>
-                <div className="mini-kpi-lbl">Even 35m</div>
-                <div className="mini-kpi-val" style={{ fontSize: 13.5, color: analysis.eval.even35 >= 50 ? "var(--blue)" : "var(--rose)" }}>
-                  {analysis.eval.even35.toFixed(1)}% B
-                </div>
-              </div>
-              <div className="mini-kpi" style={{ padding: "6px 8px" }}>
-                <div className="mini-kpi-lbl">35m Par</div>
-                <div className="mini-kpi-val" style={{ fontSize: 13.5, color: analysis.eval.par35 <= 0 ? "var(--blue)" : "var(--rose)" }}>
-                  {fmtGoldK(analysis.eval.par35)}
-                </div>
-              </div>
-              <div className="mini-kpi" style={{ padding: "6px 8px" }}>
-                <div className="mini-kpi-lbl">Exp GD@15</div>
-                <div className="mini-kpi-val" style={{ fontSize: 13.5, color: analysis.eval.exp_gd15 >= 0 ? "var(--blue)" : "var(--rose)" }}>
-                  {fmtGold(analysis.eval.exp_gd15)}
-                </div>
-              </div>
+            <div className="stats compact">
+              <Stat label="Even gold at 35m" tone={sideOf(analysis.eval.even35, 50)} value={edge(analysis.eval.even35)} />
+              <Stat label="Par at 35m" tone={sideOf(-analysis.eval.par35)} value={fmtGoldK(analysis.eval.par35)} />
+              <Stat label="Gold at 15m" tone={sideOf(analysis.eval.exp_gd15)} value={fmtGold(analysis.eval.exp_gd15)} />
             </div>
           )}
 
-          {/* Role Filter + Depth Controls */}
-          {!boardState.isComplete && (
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <div className="chip-row">
-                <button
-                  className={`chip ${roleFilter === null ? "active" : ""}`}
-                  style={{ fontSize: 10.5, padding: "2px 7px" }}
-                  onClick={() => setRoleFilter(null)}
-                >
-                  All Open
+          {boardState.isComplete ? (
+            <div className="empty">All ten champions are locked. Step back to any move and play something else to branch.</div>
+          ) : (
+            <div>
+              <div className="chip-row" style={{ marginBottom: 12 }}>
+                <button className={`chip ${roleFilter === null ? "active" : ""}`} onClick={() => setRoleFilter(null)}>
+                  Any open role
                 </button>
-                {(nt?.kind === "ban" ? (nt.side === "blue" ? boardState.openRed : boardState.openBlue) : openRolesForSide).map((r) => (
-                  <button
-                    key={r}
-                    className={`chip ${roleFilter === r ? "active" : ""}`}
-                    style={{ fontSize: 10.5, padding: "2px 7px" }}
-                    onClick={() => setRoleFilter(r)}
-                  >
+                {filterRoles.map((r) => (
+                  <button key={r} className={`chip ${roleFilter === r ? "active" : ""}`} onClick={() => setRoleFilter(r)}>
                     {labelRole(r)}
                   </button>
                 ))}
               </div>
-              <select value={depth} onChange={(e) => setDepth(Number(e.target.value))} style={{ fontSize: 11, padding: "3px 6px" }}>
-                <option value={2}>2-ply</option>
-                <option value={3}>3-ply</option>
-                <option value={4}>4-ply</option>
-              </select>
-            </div>
-          )}
-
-          {/* Multi-PV Cards */}
-          {boardState.isComplete ? (
-            <div style={{ padding: 14, borderRadius: 8, background: "var(--bg-elev)", border: "1px solid var(--border)", fontSize: 12.5, color: "var(--text-muted)" }}>
-              All 10 champions are locked. Click any earlier ply in the move ribbon above to branch and test alternate picks!
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {(analysis?.lines ?? []).map((ln, idx) => (
-                <div key={`${ln.champion}-${ln.role}-${idx}`} className={`pv-line-card ${idx === 0 ? "rank-1" : ""}`}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-                      <span className="mono" style={{ fontSize: 11, color: idx === 0 ? "var(--teal)" : "var(--text-dim)", fontWeight: 700 }}>
-                        #{idx + 1}
-                      </span>
+                <div key={`${ln.champion}-${ln.role}-${idx}`} className={`pv-line ${idx === 0 ? "rank-1" : ""}`}>
+                  <span className="rank display">{idx + 1}</span>
+                  <div className="row between">
+                    <span className="row champ">
                       <ChampChip
                         name={ln.champion}
                         side={ln.kind === "pick" ? ln.side : undefined}
-                        size={22}
+                        size={26}
                         onClick={() => onInspectChampion(ln.champion, ln.role)}
                       />
-                      <span className="badge badge-blue" style={{ fontSize: 10 }}>
-                        {ln.kind === "ban" ? `BAN (${ln.role.toUpperCase()})` : labelRole(ln.role)}
-                      </span>
-                    </div>
-
-                    <div className="mono" style={{ textAlign: "right", fontSize: 11.5 }}>
-                      <strong style={{ color: ln.blue_win_pct >= 50 ? "var(--blue)" : "var(--rose)" }}>
-                        {ln.blue_win_pct.toFixed(1)}% B
-                      </strong>
-                      <span className={ln.delta_pp >= 0 ? "pos" : "neg"} style={{ fontSize: 10.5, marginLeft: 5 }}>
-                        ({ln.delta_pp >= 0 ? "+" : ""}{ln.delta_pp.toFixed(1)})
-                      </span>
-                    </div>
+                      <span className="sm muted">{ln.kind === "ban" ? `ban, takes away ${labelRole(ln.role)}` : labelRole(ln.role)}</span>
+                    </span>
+                    <span className="num">
+                      <strong className={sideOf(ln.blue_win_pct, 50)}>{edge(ln.blue_win_pct)}</strong>{" "}
+                      <span className={`sm ${ln.delta_pp >= 0 ? "pos" : "neg"}`}>{fmtPP(ln.delta_pp)}</span>
+                    </span>
                   </div>
-
-                  {/* Principal Variation Continuation */}
-                  <div className="pv-moves-row">
+                  <div className="pv-moves">
                     {ln.pv.map((mv, mi) => (
-                      <span key={`${mv.champion}-${mi}`} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                        {mi > 0 && <span style={{ color: "var(--text-dim)" }}>→</span>}
-                        <span className={`pv-mv ${mv.side}`}>
-                          {mv.kind === "ban" ? "✕" : ""}
-                          {mv.champion}
-                          <span style={{ opacity: 0.65 }}>{mv.role.toUpperCase()}</span>
-                        </span>
+                      <span key={`${mv.champion}-${mi}`} className={`pv-mv ${mv.kind}`}>
+                        <i className={`side-dot ${mv.side}`} />
+                        {mv.champion}
+                        <em>{labelRole(mv.role)}</em>
                       </span>
                     ))}
                   </div>
-
-                  {/* Tags + Action Buttons */}
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                      {ln.tags.map((t) => (
-                        <span key={t} className="driver-chip" style={{ fontSize: 10 }}>{t}</span>
-                      ))}
-                    </div>
-                    <div style={{ display: "flex", gap: 5 }}>
-                      <button
-                        className="swap-btn"
-                        style={{ marginTop: 0 }}
-                        onClick={() => playMove(ln.champion, ln.role)}
-                      >
+                  <div className="row between">
+                    <span className="xs muted">{ln.tags.join(", ")}</span>
+                    <span className="row">
+                      <button className={`${idx === 0 ? "btn" : "btn-ghost"} btn-sm`} onClick={() => playMove(ln.champion, ln.role)}>
                         Play
                       </button>
                       {ln.kind === "pick" && ln.pv.length > 1 && (
-                        <button
-                          className="btn-ghost"
-                          style={{ padding: "2px 7px", fontSize: 10.5 }}
-                          onClick={() => playLine(ln)}
-                        >
-                          Play Line
+                        <button className="btn-ghost btn-sm" onClick={() => playLine(ln)}>
+                          Play line
                         </button>
                       )}
-                    </div>
+                    </span>
                   </div>
                 </div>
               ))}
@@ -763,121 +646,76 @@ export function DraftBoardView({
         </div>
       </div>
 
-      {/* BOTTOM LIVE 5v5 POSITION INSPECTOR */}
       {proj && (
         <div className="grid-2">
-          {/* 10m -> 40m Gold-Par & Even-Gold Curve */}
-          <div className="card">
-            <div className="card-title">
-              <span>
-                5v5 Scaling Curve &amp; Gold-Par (10m → 40m)
-                {proj.is_projected && (
-                  <span className="badge badge-violet" style={{ marginLeft: 8, fontSize: 10 }}>
-                    Projected along Best Line #1
-                  </span>
-                )}
-              </span>
+          <div className="panel">
+            <div className="panel-title">
+              <span>Scaling at even gold</span>
+              {proj.is_projected && <span className="badge">Projected along line 1</span>}
             </div>
-            <div className="card-sub">
-              Teal = Blue Even-Gold 5v5 Win% · Amber = Blue Gold-Par (negative = Blue can trail and still win)
-            </div>
-            <svg viewBox="0 0 540 205" width="100%" height="205">
-              {(() => {
-                const mins = [10, 15, 20, 25, 30, 35, 40];
-                const evs = mins.map((m) => Number(proj.even_gold_win_pct[String(m)] ?? 50));
-                const pars = mins.map((m) => Number(proj.gold_par[String(m)] ?? 0));
-                const minW = Math.min(40, Math.floor((Math.min(...evs) - 2) / 2) * 2);
-                const maxW = Math.max(60, Math.ceil((Math.max(...evs) + 2) / 2) * 2);
-                const span = Math.max(12, maxW - minW);
-                const xM = (m: number) => 54 + ((m - 10) / 30) * 452;
-                const yW = (w: number) => 144 - ((w - minW) / span) * 116;
-                const y50 = yW(50);
-                return (
-                  <>
-                    <line x1="48" y1={y50} x2="516" y2={y50} stroke="var(--text-dim)" strokeWidth="1.2" strokeDasharray="4,3" />
-                    <g fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="end">
-                      <text x="42" y="32">{maxW}%</text>
-                      <text x="42" y={y50 + 3}>50%</text>
-                      <text x="42" y="148">{minW}%</text>
-                    </g>
-                    <polyline
-                      fill="none"
-                      stroke="var(--teal)"
-                      strokeWidth="2.5"
-                      points={mins.map((m, i) => `${xM(m)},${yW(evs[i])}`).join(" ")}
-                    />
-                    {mins.map((m, i) => (
-                      <g key={m}>
-                        <circle cx={xM(m)} cy={yW(evs[i])} r="4" fill="var(--teal)" />
-                        <text x={xM(m)} y={Math.max(16, yW(evs[i]) - 9)} textAnchor="middle" fill="var(--teal)" fontSize="9.5" fontWeight="600" fontFamily="var(--font-mono)">
-                          {evs[i].toFixed(1)}%
-                        </text>
-                        <text x={xM(m)} y="164" textAnchor="middle" fill="var(--text-muted)" fontSize="10" fontFamily="var(--font-mono)">
-                          {m}m
-                        </text>
-                        <text x={xM(m)} y="182" textAnchor="middle" fill={pars[i] <= 0 ? "var(--blue)" : "var(--rose)"} fontSize="9.5" fontFamily="var(--font-mono)">
-                          {fmtGoldK(pars[i])}
-                        </text>
-                      </g>
-                    ))}
-                  </>
-                );
-              })()}
-            </svg>
+            <div className="panel-sub">Blue's 5v5 win rate with gold level. Par below zero means Blue can trail by that much and still be even.</div>
+            <ScalingCurve
+              tone="side"
+              points={[10, 15, 20, 25, 30, 35, 40].map((m) => ({
+                minute: m,
+                win: Number(proj.even_gold_win_pct[String(m)] ?? 50),
+                par: Number(proj.gold_par[String(m)] ?? 0),
+              }))}
+            />
           </div>
 
-          {/* 1v1 Lanes + 2v2/3v3 Skirmishes */}
-          <div className="card">
-            <div className="card-title">
-              <span>Lane Matchups &amp; Skirmish Edges</span>
-              <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                Blue {proj.damage_profiles.blue_phys_pct.toFixed(0)}/{proj.damage_profiles.blue_magic_pct.toFixed(0)} · Red {proj.damage_profiles.red_phys_pct.toFixed(0)}/{proj.damage_profiles.red_magic_pct.toFixed(0)} AD/AP
+          <div className="panel">
+            <div className="panel-title">
+              <span>Lanes and skirmishes</span>
+              <span className="sm muted num" style={{ fontWeight: 400 }}>
+                Physical damage: Blue {proj.damage_profiles.blue_phys_pct.toFixed(0)}%, Red {proj.damage_profiles.red_phys_pct.toFixed(0)}%
               </span>
             </div>
-            <div className="grid-2" style={{ gap: 10, marginTop: 8 }}>
-              <table className="compact-table">
-                <thead>
-                  <tr>
-                    <th>Lane</th>
-                    <th>Matchup</th>
-                    <th>GD@15</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {proj.lane_1v1.map((ln) => (
-                    <tr key={ln.role}>
-                      <td className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>{ln.role.toUpperCase()}</td>
-                      <td style={{ fontSize: 11.5 }}>
-                        <span style={{ color: "var(--blue)" }}>{ln.blue}</span>{" "}
-                        <span style={{ color: "var(--text-dim)" }}>vs</span>{" "}
-                        <span style={{ color: "var(--rose)" }}>{ln.red}</span>
-                      </td>
-                      <td className="mono" style={{ color: ln.delta_gd15 >= 0 ? "var(--blue)" : "var(--rose)", fontWeight: 600 }}>
-                        {fmtGold(ln.delta_gd15)}
-                      </td>
+            <div className="grid-lanes">
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Lane</th>
+                      <th>Matchup</th>
+                      <th>Gold at 15m</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <table className="compact-table">
-                <thead>
-                  <tr>
-                    <th>Unit</th>
-                    <th>Blue %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {proj.unit_skirmishes.map((u) => (
-                    <tr key={u.unit}>
-                      <td style={{ fontSize: 11.5 }}>{labelUnit(u.unit)}</td>
-                      <td className="mono" style={{ color: u.fight_win_pct >= 50 ? "var(--blue)" : "var(--rose)", fontWeight: 600 }}>
-                        {u.fight_win_pct.toFixed(1)}%
-                      </td>
+                  </thead>
+                  <tbody>
+                    {proj.lane_1v1.map((ln) => (
+                      <tr key={ln.role}>
+                        <td className="sm muted">{labelRole(ln.role)}</td>
+                        <td>
+                          <span className="row sm" style={{ flexWrap: "nowrap", gap: 6 }}>
+                            <ChampChip name={ln.blue} side="blue" size={18} />
+                            <span className="dim">vs</span>
+                            <ChampChip name={ln.red} side="red" size={18} />
+                          </span>
+                        </td>
+                        <td className={`num strong ${sideOf(ln.delta_gd15)}`}>{fmtGold(ln.delta_gd15)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Skirmish</th>
+                      <th>Blue wins</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {proj.unit_skirmishes.map((u) => (
+                      <tr key={u.unit}>
+                        <td className="sm">{labelUnit(u.unit)}</td>
+                        <td className={`num strong ${sideOf(u.fight_win_pct, 50)}`}>{u.fight_win_pct.toFixed(1)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>

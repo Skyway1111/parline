@@ -1,50 +1,163 @@
 import { useEffect, useState } from "react";
 import { api, MetaPayload, ProGameCard, ProGameDetail } from "../api";
-import { ChampChip, ChampIcon, InfoTip, labelRole, labelUnit } from "../ui";
+import {
+  ChampChip,
+  ChampIcon,
+  fmtDate,
+  fmtDur,
+  fmtGold,
+  fmtGoldK,
+  InfoTip,
+  labelRole,
+  labelUnit,
+  ParSpark,
+  Side,
+  SIDE_NAME,
+  sideOf,
+  Stat,
+  useSplit,
+} from "../ui";
 
+const PAGE = 35;
 const LEAGUES = ["ALL", "WLDs", "MSI", "LCK", "LPL", "LEC", "LCS", "LCP", "CBLOL", "EWC", "FST"];
+const LEAGUE_NAME: Record<string, string> = { ALL: "All leagues", WLDs: "Worlds" };
 
 const TAG_FILTERS: Array<{ id: string; label: string }> = [
-  { id: "ALL", label: "All Games" },
-  { id: "fake_lead", label: "Fake Lead Collapses" },
-  { id: "draft_diff", label: "Big Draft Diff (≥4.5pp)" },
-  { id: "draft_upset", label: "Draft Upsets" },
-  { id: "late_game", label: "Late Games (34m+)" },
+  { id: "ALL", label: "All games" },
+  { id: "fake_lead", label: "Fake leads" },
+  { id: "draft_diff", label: "Big draft gap (4.5pp+)" },
+  { id: "draft_upset", label: "Draft upsets" },
+  { id: "late_game", label: "Late games (34m+)" },
 ];
 
-function fmtDur(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${m}:${s < 10 ? "0" : ""}${s}`;
-}
+const TAG_BADGE: Array<[string, string, string]> = [
+  ["fake_lead", "Fake lead", "badge-gold"],
+  ["draft_upset", "Draft upset", ""],
+  ["late_game", "Late game", ""],
+];
 
-function fmtGold(v: number): string {
-  const r = Math.round(v);
-  return `${r > 0 ? "+" : ""}${r.toLocaleString()}g`;
-}
+const SYM_CLASS: Record<string, string> = {
+  "!!": "sym-brilliant",
+  "!": "sym-best",
+  "✓": "sym-solid",
+  "?!": "sym-inacc",
+  "?": "sym-mistake",
+  "??": "sym-blunder",
+};
 
-function fmtGoldK(v: number): string {
-  if (Math.abs(v) >= 1000) return `${v > 0 ? "+" : ""}${(v / 1000).toFixed(1)}k`;
-  return `${v > 0 ? "+" : ""}${Math.round(v)}g`;
-}
-
-function symClass(sym: string): string {
-  if (sym === "!!") return "sym-brilliant";
-  if (sym === "!") return "sym-best";
-  if (sym === "✓") return "sym-solid";
-  if (sym === "?!") return "sym-inacc";
-  if (sym === "?") return "sym-mistake";
-  return "sym-blunder";
-}
+const edge = (blueWp: number) => `${SIDE_NAME[sideOf(blueWp, 50)]} ${Math.max(blueWp, 100 - blueWp).toFixed(1)}%`;
 
 export interface BoardHandoff {
   title: string;
   blueTeam?: string;
   redTeam?: string;
-  actions: Array<[number, "blue" | "red", "ban" | "pick", string, string]>;
+  actions: Array<[number, Side, "ban" | "pick", string, string]>;
   blueChamps: string[];
   redChamps: string[];
   jumpToPly?: number;
+}
+
+function Tags({ tags }: { tags: string[] }) {
+  return (
+    <>
+      {TAG_BADGE.filter(([id]) => tags.includes(id)).map(([id, label, cls]) => (
+        <span key={id} className={`badge ${cls}`}>{label}</span>
+      ))}
+    </>
+  );
+}
+
+/** Blue's actual gold lead against the par its draft had to clear and the lead the draft predicted. */
+function GoldChart({ game: g, physics }: { game: ProGameDetail["game"]; physics: ProGameDetail["physics"] }) {
+  const mins = [10, 15, 20, 25, 30, 35, 40];
+  const par = mins.map((m) => Number(physics.gold_par[String(m)] ?? 0));
+  const exp = mins.map((m) => Number(physics.expected_gold[String(m)] ?? 0));
+  const actual = [
+    { m: 10, v: g.team_gd10 },
+    { m: 15, v: g.team_gd15 },
+    { m: 20, v: g.team_gd20 },
+    ...(g.duration_s >= 1500 ? [{ m: 25, v: g.team_gd25 }] : []),
+  ];
+  const top = Math.max(2000, Math.ceil(Math.max(...[...par, ...exp, ...actual.map((p) => p.v)].map(Math.abs)) / 1000) * 1000);
+  const x = (m: number) => 56 + ((m - 10) / 30) * 456;
+  const y = (v: number) => 100 - (v / top) * 78;
+  const split = useSplit(100, 540, 210);
+  const path = (vals: number[]) => mins.map((m, i) => `${x(m)},${y(vals[i])}`).join(" ");
+  const line = actual.map((p) => `${x(p.m)},${y(p.v)}`).join(" ");
+  const area = `${x(10)},100 ${line} ${x(actual[actual.length - 1].m)},100`;
+
+  return (
+    <svg className="chart" viewBox="0 0 540 206" role="img" aria-label="Blue's gold lead against par, 10 to 40 minutes">
+      {split.defs}
+      <line className="grid" x1="48" x2="524" y1={y(top)} y2={y(top)} />
+      <line className="grid" x1="48" x2="524" y1={y(-top)} y2={y(-top)} />
+      <line className="base" x1="48" x2="524" y1="100" y2="100" />
+      <g textAnchor="end">
+        <text x="42" y={y(top) + 4}>+{top / 1000}k</text>
+        <text x="42" y="104">0</text>
+        <text x="42" y={y(-top) + 4}>−{top / 1000}k</text>
+      </g>
+      <polygon className="fill-blue wash" clipPath={split.above} points={area} />
+      <polygon className="fill-red wash" clipPath={split.below} points={area} />
+      <polyline className="exp-line" points={path(exp)} />
+      <polyline className="par-line" points={path(par)} />
+      <polyline className="line" points={line} />
+      <g textAnchor="middle">
+        {actual.map((p) => (
+          <g key={p.m}>
+            <circle className={`dot fill-${sideOf(p.v)}`} cx={x(p.m)} cy={y(p.v)} r="4.5" />
+            <text className="val" x={x(p.m)} y={y(p.v) + (p.v >= 0 ? -10 : 18)}>{fmtGoldK(p.v)}</text>
+          </g>
+        ))}
+        {mins.map((m) => (
+          <text key={m} x={x(m)} y="200">{m}m</text>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+/** Blue's win probability after each pick; a node opens the board at the position just before it. */
+function EvalGraph({ audit, onBranch }: { audit: ProGameDetail["draft_audit"]; onBranch: (ply: number) => void }) {
+  const pts = [{ label: "Start", wp: 50, side: "blue" as Side, sym: "", seq: 0, champion: "" }, ...audit.map((a) => ({ ...a, wp: a.blue_win_pct, sym: a.symbol }))];
+  const lo = Math.min(44, Math.floor(Math.min(...pts.map((p) => p.wp)) - 2));
+  const hi = Math.max(56, Math.ceil(Math.max(...pts.map((p) => p.wp)) + 2));
+  const x = (i: number) => 56 + (i / 10) * 456;
+  const y = (w: number) => 172 - ((w - lo) / (hi - lo)) * 150;
+  const y50 = y(50);
+  const split = useSplit(y50, 540, 210);
+  const line = pts.map((p, i) => `${x(i)},${y(p.wp)}`).join(" ");
+  const area = `${x(0)},${y50} ${line} ${x(pts.length - 1)},${y50}`;
+
+  return (
+    <svg className="chart" viewBox="0 0 540 206" role="img" aria-label="Blue's win probability after each pick">
+      {split.defs}
+      <line className="grid" x1="48" x2="524" y1={y(hi)} y2={y(hi)} />
+      <line className="grid" x1="48" x2="524" y1={y(lo)} y2={y(lo)} />
+      <line className="base" x1="48" x2="524" y1={y50} y2={y50} />
+      <g textAnchor="end">
+        <text x="42" y={y(hi) + 4}>{hi}%</text>
+        <text x="42" y={y50 + 4}>50%</text>
+        <text x="42" y={y(lo) + 4}>{lo}%</text>
+      </g>
+      <polygon className="fill-blue wash" clipPath={split.above} points={area} />
+      <polygon className="fill-red wash" clipPath={split.below} points={area} />
+      <polyline className="line" points={line} />
+      <g textAnchor="middle">
+        {pts.map((p, i) => (
+          <g key={i} className={i ? "hit" : undefined} onClick={i ? () => onBranch(Math.max(0, p.seq - 1)) : undefined}>
+            {i > 0 && <title>{`${p.label} ${p.champion}: Blue ${p.wp.toFixed(1)}%. Open the board before this pick.`}</title>}
+            <rect x={x(i) - 22} y="16" width="44" height="190" fill="transparent" />
+            <circle className={`dot fill-${i ? p.side : "dim"}`} cx={x(i)} cy={y(p.wp)} r={i ? 5 : 3.5} />
+            <text className={`val ${p.sym.startsWith("?") ? "fill-neg" : p.sym === "!!" ? "fill-pos" : ""}`} x={x(i)} y={y(p.wp) + (p.wp >= 50 ? -10 : 18)}>
+              {p.sym}
+            </text>
+            <text x={x(i)} y="200">{p.label}</text>
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
 }
 
 export function ProGamesView({
@@ -78,9 +191,7 @@ export function ProGamesView({
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    if (initialGameId) {
-      setSelectedId(initialGameId);
-    }
+    if (initialGameId) setSelectedId(initialGameId);
   }, [initialGameId]);
 
   useEffect(() => {
@@ -88,16 +199,10 @@ export function ProGamesView({
     setListBusy(true);
     const t = setTimeout(() => {
       api
-        .listGames({ league, tag, sort, q, offset, limit: 35 })
-        .then((res) => {
-          if (alive) setListData(res);
-        })
-        .catch((e) => {
-          if (alive) setErr(String(e));
-        })
-        .finally(() => {
-          if (alive) setListBusy(false);
-        });
+        .listGames({ league, tag, sort, q, offset, limit: PAGE })
+        .then((res) => alive && setListData(res))
+        .catch((e) => alive && setErr(String(e)))
+        .finally(() => alive && setListBusy(false));
     }, 120);
     return () => {
       alive = false;
@@ -115,15 +220,9 @@ export function ProGamesView({
     setErr(null);
     api
       .gameDetail(selectedId)
-      .then((res) => {
-        if (alive) setDetail(res);
-      })
-      .catch((e) => {
-        if (alive) setErr(String(e));
-      })
-      .finally(() => {
-        if (alive) setDetailBusy(false);
-      });
+      .then((res) => alive && setDetail(res))
+      .catch((e) => alive && setErr(String(e)))
+      .finally(() => alive && setDetailBusy(false));
     return () => {
       alive = false;
     };
@@ -131,7 +230,7 @@ export function ProGamesView({
 
   const openGameInBoard = (d: ProGameDetail, jumpToPly?: number) => {
     onOpenInBoard({
-      title: `${d.game.league} · ${d.game.blue_team} vs ${d.game.red_team} (G${d.game.game_no})`,
+      title: `${LEAGUE_NAME[d.game.league] ?? d.game.league}, game ${d.game.game_no}`,
       blueTeam: d.game.blue_team,
       redTeam: d.game.red_team,
       actions: d.game.draft_actions,
@@ -141,7 +240,7 @@ export function ProGamesView({
     });
   };
 
-  // === GAME DEEP-DIVE VIEW ===
+  // === Game deep dive ===
   if (selectedId) {
     const g = detail?.game;
     const phys = detail?.physics;
@@ -150,8 +249,8 @@ export function ProGamesView({
 
     return (
       <>
-        <div className="page-header">
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <div className="row between">
+          <div className="row">
             <button
               className="btn-ghost"
               onClick={() => {
@@ -159,17 +258,14 @@ export function ProGamesView({
                 onClearInitialGame?.();
               }}
             >
-              ← All 2026 Tier-1 Games
+              Back to all games
             </button>
             {detail && detail.series_games.length > 1 && (
               <div className="chip-row">
                 {detail.series_games.map((sg) => (
-                  <button
-                    key={sg.game_id}
-                    className={`chip ${sg.game_id === selectedId ? "active" : ""}`}
-                    onClick={() => setSelectedId(sg.game_id)}
-                  >
-                    Game {sg.game_no} ({fmtDur(sg.duration_s)})
+                  <button key={sg.game_id} className={`chip ${sg.game_id === selectedId ? "active" : ""}`} onClick={() => setSelectedId(sg.game_id)}>
+                    Game {sg.game_no}
+                    <span className="count">{fmtDur(sg.duration_s)}</span>
                   </button>
                 ))}
               </div>
@@ -177,355 +273,162 @@ export function ProGamesView({
           </div>
           {detail && (
             <button className="btn" onClick={() => openGameInBoard(detail)}>
-              Open in Draft Analysis Board ↗
+              Open on the draft board
             </button>
           )}
         </div>
 
-        {err && <div className="card neg">{err}</div>}
-        {detailBusy && !detail && <div className="loading">Auditing pro draft & physics telemetry…</div>}
+        {err && <div className="panel error">{err}</div>}
+        {detailBusy && !detail && <div className="loading">Loading the game…</div>}
 
         {detail && g && phys && (
           <>
-            {/* Match Scoreboard Banner */}
-            <div className="card">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
-                    <span className="badge badge-blue">{g.league}</span>
-                    <span className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                      {g.date} · Patch {g.patch || "?"} · Bo{g.best_of} Game {g.game_no} · {fmtDur(g.duration_s)}
-                    </span>
-                    {g.tags.includes("fake_lead") && <span className="badge badge-rose">Fake Lead Collapse</span>}
-                    {g.tags.includes("draft_upset") && <span className="badge badge-amber">Draft Upset</span>}
-                    {g.tags.includes("late_game") && <span className="badge badge-violet">Late Game 34m+</span>}
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", fontSize: 20, fontWeight: 700 }}>
-                    <span style={{ color: "var(--blue)" }}>
-                      {g.blue_team}{" "}
-                      {g.blue_won && <span className="badge badge-teal" style={{ verticalAlign: "middle", marginLeft: 4 }}>WIN</span>}
-                    </span>
-                    <span style={{ color: "var(--text-dim)", fontSize: 14 }}>vs</span>
-                    <span style={{ color: "var(--rose)" }}>
-                      {g.red_team}{" "}
-                      {!g.blue_won && <span className="badge badge-rose" style={{ verticalAlign: "middle", marginLeft: 4 }}>WIN</span>}
-                    </span>
-                  </div>
-                  <div className="mono" style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 6 }}>
-                    Blue: {g.blue_obj?.kills ?? "?"}K · {g.blue_obj?.dragons ?? 0}D · {g.blue_obj?.barons ?? 0}B · {g.blue_obj?.towers ?? 0}T
-                    {"   |   "}
-                    Red: {g.red_obj?.kills ?? "?"}K · {g.red_obj?.dragons ?? 0}D · {g.red_obj?.barons ?? 0}B · {g.red_obj?.towers ?? 0}T
-                  </div>
-                </div>
+            <section className="panel scoreboard">
+              <div className="meta-row sm">
+                <strong className="league">{LEAGUE_NAME[g.league] ?? g.league}</strong>
+                <span>{fmtDate(g.date, true)}</span>
+                <span>Patch {g.patch || "?"}</span>
+                <span>Game {g.game_no} of a best of {g.best_of}</span>
+                <span>{fmtDur(g.duration_s)}</span>
+                <Tags tags={g.tags} />
+              </div>
 
-                {/* Top 4 KPIs */}
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  <div className="mini-kpi" style={{ minWidth: 132 }}>
-                    <div className="mini-kpi-lbl">
-                      Physics Draft
-                      <InfoTip text="Pure first-principles v2 draft win probability on even skill (zero empirical champ WR tables)." />
+              <div className="sb-main">
+                {(["blue", "red"] as const).map((side) => {
+                  const bans = side === "blue" ? detail.blue_bans : detail.red_bans;
+                  return (
+                    <div key={side} className="sb-team" data-side={side}>
+                      <div className="row">
+                        <span className="sm muted">{SIDE_NAME[side]} side</span>
+                        {g.blue_won === (side === "blue") && <span className="badge badge-ink">Won</span>}
+                      </div>
+                      <h1 className="sb-name display">{side === "blue" ? g.blue_team : g.red_team}</h1>
+                      {bans.length > 0 && (
+                        <div className="row">
+                          <span className="xs muted">Bans</span>
+                          <div className="icon-row banned">
+                            {bans.map((b, i) => (
+                              <button key={`${b}-${i}`} aria-label={`Open ${b}`} onClick={() => onInspectChampion(b)}>
+                                <ChampIcon name={b} size={24} />
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="mini-kpi-val" style={{ color: g.phys_blue_wp >= 50 ? "var(--blue)" : "var(--rose)" }}>
-                      {g.phys_blue_wp >= 50 ? `Blue ${g.phys_blue_wp.toFixed(1)}%` : `Red ${(100 - g.phys_blue_wp).toFixed(1)}%`}
-                    </div>
-                    <div className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                      Skill pregame: {g.pregame_blue_wp.toFixed(1)}% B
-                    </div>
-                  </div>
-
-                  <div className="mini-kpi" style={{ minWidth: 132 }}>
-                    <div className="mini-kpi-lbl">
-                      35m Gold-Par
-                      <InfoTip text="Gold lead Blue needs at 35m for a 50/50 fight. Negative means Blue can trail and still win." />
-                    </div>
-                    <div className={`mini-kpi-val ${g.par35 <= 0 ? "pos" : "warn"}`}>
-                      {g.par35 <= 0 ? `B ${fmtGoldK(g.par35)}` : `B +${fmtGoldK(g.par35).replace("+", "")}`}
-                    </div>
-                    <div className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                      Even35: {g.even35.toFixed(1)}% Blue
-                    </div>
-                  </div>
-
-                  <div className="mini-kpi" style={{ minWidth: 132 }}>
-                    <div className="mini-kpi-lbl">Actual GD @ 15m</div>
-                    <div className="mini-kpi-val" style={{ color: g.team_gd15 >= 0 ? "var(--blue)" : "var(--rose)" }}>
-                      {fmtGoldK(g.team_gd15)}
-                    </div>
-                    <div className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                      Phys Exp: {fmtGoldK(g.exp_gd15)}
-                    </div>
-                  </div>
-
-                  <div className="mini-kpi" style={{ minWidth: 132 }}>
-                    <div className="mini-kpi-lbl">Actual GD @ 25m</div>
-                    <div className="mini-kpi-val" style={{ color: g.team_gd25 >= 0 ? "var(--blue)" : "var(--rose)" }}>
-                      {fmtGoldK(g.team_gd25)}
-                    </div>
-                    <div className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                      Par25: {fmtGoldK(g.par25)}
-                    </div>
-                  </div>
+                  );
+                })}
+                <div className="sb-center">
+                  <b className="k display blue">{g.blue_obj?.kills ?? "?"}</b>
+                  <span>kills</span>
+                  <b className="k display red">{g.red_obj?.kills ?? "?"}</b>
+                  {["dragons", "barons", "towers"].map((o) => [
+                    <b key={`b${o}`}>{g.blue_obj?.[o] ?? 0}</b>,
+                    <span key={o}>{o}</span>,
+                    <b key={`r${o}`}>{g.red_obj?.[o] ?? 0}</b>,
+                  ])}
                 </div>
               </div>
 
-              {/* Bans Strip */}
-              {(detail.blue_bans.length > 0 || detail.red_bans.length > 0) && (
-                <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span className="mono" style={{ fontSize: 11, color: "var(--blue)", fontWeight: 600 }}>BLUE BANS:</span>
-                    {detail.blue_bans.map((b, i) => (
-                      <span key={`${b}-${i}`} style={{ opacity: 0.78, cursor: "pointer" }} onClick={() => onInspectChampion(b)}>
-                        <ChampIcon name={b} size={22} borderColor="rgba(56, 189, 248, 0.4)" />
-                      </span>
-                    ))}
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <span className="mono" style={{ fontSize: 11, color: "var(--rose)", fontWeight: 600 }}>RED BANS:</span>
-                    {detail.red_bans.map((b, i) => (
-                      <span key={`${b}-${i}`} style={{ opacity: 0.78, cursor: "pointer" }} onClick={() => onInspectChampion(b)}>
-                        <ChampIcon name={b} size={22} borderColor="rgba(251, 113, 133, 0.4)" />
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
+              <div className="stats">
+                <Stat
+                  label="Draft, by physics"
+                  tip="Win probability from the draft alone at equal skill. No champion win-rate tables are used."
+                  tone={sideOf(g.phys_blue_wp, 50)}
+                  value={edge(g.phys_blue_wp)}
+                  sub={`Pregame skill had ${edge(g.pregame_blue_wp)}`}
+                />
+                <Stat
+                  label="Par at 35m"
+                  tip="The gold lead Blue needs at 35 minutes for an even fight. Below zero, Blue can trail and still be favoured."
+                  tone={sideOf(-g.par35)}
+                  value={fmtGoldK(g.par35)}
+                  sub={`Blue wins ${g.even35.toFixed(1)}% at even gold`}
+                />
+                <Stat label="Gold lead at 15m" tone={sideOf(g.team_gd15)} value={fmtGoldK(g.team_gd15)} sub={`Draft predicted ${fmtGoldK(g.exp_gd15)}`} />
+                <Stat
+                  label="Gold lead at 25m"
+                  tone={sideOf(g.team_gd25)}
+                  value={g.duration_s >= 1500 ? fmtGoldK(g.team_gd25) : "—"}
+                  sub={`Par was ${fmtGoldK(g.par25)}`}
+                />
+              </div>
+            </section>
 
-            {/* ROW 1: Gold-Par vs Actual Gold Chart + Chess Draft Eval Graph */}
             <div className="grid-2">
-              {/* Gold-Par vs Actual Game Gold */}
-              <div className="card">
-                <div className="card-title">
+              <div className="panel">
+                <div className="panel-title">
                   <span>
-                    Gold-Par vs. Actual Game Gold (10m → 40m)
-                    <InfoTip text="Amber dashed = Blue Gold-Par (gold Blue needs to break even). Bright Teal = Actual Blue gold lead at 10/15/20/25m. If Actual sits below Par, Blue is functionally behind despite a positive gold lead!" />
+                    Gold lead against par
+                    <InfoTip text="Par is the lead Blue's draft needs to be even. A lead that sits under the gold line is a fake lead: Blue is ahead on gold and still behind." />
                   </span>
                 </div>
-                <div className="card-sub">
-                  Teal = Actual Game Gold · Amber = Physics Gold-Par Needed · Blue dotted = Physics Expected Gold
+                <div className="legend">
+                  <span><i />Blue's actual lead</span>
+                  <span><i className="par" />Par</span>
+                  <span><i className="exp" />Lead the draft predicted</span>
                 </div>
-                <svg viewBox="0 0 540 220" width="100%" height="220">
-                  {(() => {
-                    const mins = [10, 15, 20, 25, 30, 35, 40];
-                    const parVals = mins.map((m) => Number(phys.gold_par[String(m)] ?? 0));
-                    const expVals = mins.map((m) => Number(phys.expected_gold[String(m)] ?? 0));
-                    const actPts: Array<{ m: number; v: number }> = [
-                      { m: 10, v: g.team_gd10 },
-                      { m: 15, v: g.team_gd15 },
-                      { m: 20, v: g.team_gd20 },
-                      ...(g.duration_s >= 1500 ? [{ m: 25, v: g.team_gd25 }] : []),
-                    ];
-                    const allV = [...parVals, ...expVals, ...actPts.map((p) => p.v), 1500, -1500];
-                    const maxAbs = Math.max(2500, Math.ceil(Math.max(...allV.map(Math.abs)) / 1000) * 1000);
-                    const xM = (m: number) => 56 + ((m - 10) / 30) * 456;
-                    const yG = (v: number) => 110 - (v / maxAbs) * 84;
-                    return (
-                      <>
-                        <g stroke="var(--border)" strokeWidth="1" strokeDasharray="2,3">
-                          <line x1="52" y1={yG(maxAbs)} x2="518" y2={yG(maxAbs)} />
-                          <line x1="52" y1={yG(-maxAbs)} x2="518" y2={yG(-maxAbs)} />
-                        </g>
-                        <line x1="52" y1="110" x2="518" y2="110" stroke="var(--text-dim)" strokeWidth="1.2" />
-                        <g fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="end">
-                          <text x="46" y={yG(maxAbs) + 3}>+{Math.round(maxAbs / 1000)}k</text>
-                          <text x="46" y="113">0g</text>
-                          <text x="46" y={yG(-maxAbs) + 3}>-{Math.round(maxAbs / 1000)}k</text>
-                        </g>
-                        {/* Expected Gold (Blue dotted) */}
-                        <polyline
-                          fill="none"
-                          stroke="var(--blue)"
-                          strokeWidth="1.6"
-                          strokeDasharray="3,3"
-                          opacity="0.7"
-                          points={mins.map((m, i) => `${xM(m)},${yG(expVals[i])}`).join(" ")}
-                        />
-                        {/* Gold-Par (Amber dashed) */}
-                        <polyline
-                          fill="none"
-                          stroke="var(--amber)"
-                          strokeWidth="2.2"
-                          strokeDasharray="6,3"
-                          points={mins.map((m, i) => `${xM(m)},${yG(parVals[i])}`).join(" ")}
-                        />
-                        {/* Actual Game Gold (Teal solid) */}
-                        <polyline
-                          fill="none"
-                          stroke="var(--teal)"
-                          strokeWidth="3"
-                          points={actPts.map((p) => `${xM(p.m)},${yG(p.v)}`).join(" ")}
-                        />
-                        {actPts.map((p) => (
-                          <g key={p.m}>
-                            <circle cx={xM(p.m)} cy={yG(p.v)} r="4.5" fill="var(--teal)" />
-                            <text
-                              x={xM(p.m)}
-                              y={p.v >= 0 ? Math.max(16, yG(p.v) - 9) : Math.min(194, yG(p.v) + 14)}
-                              textAnchor="middle"
-                              fill="var(--teal)"
-                              fontSize="9.5"
-                              fontWeight="700"
-                              fontFamily="var(--font-mono)"
-                              className="svg-lbl"
-                            >
-                              {fmtGoldK(p.v)}
-                            </text>
-                          </g>
-                        ))}
-                        {mins.map((m) => (
-                          <text key={m} x={xM(m)} y="210" textAnchor="middle" fill="var(--text-muted)" fontSize="10" fontFamily="var(--font-mono)">
-                            {m}m
-                          </text>
-                        ))}
-                      </>
-                    );
-                  })()}
-                </svg>
+                <GoldChart game={g} physics={phys} />
               </div>
 
-              {/* Chess-Style Draft Eval Graph */}
-              <div className="card">
-                <div className="card-title">
+              <div className="panel">
+                <div className="panel-title">
                   <span>
-                    Draft Eval Graph (Pick 1 → Pick 10)
-                    <InfoTip text="Blue's v2 Physics win probability after each sequential pick in the pro draft. Click any node to open the Draft Board right before that pick." />
+                    Draft, pick by pick
+                    <InfoTip text="Blue's win probability after each pick. Select a point to open the board right before that pick." />
                   </span>
                 </div>
-                <div className="card-sub">
-                  Above 50% favors {g.blue_team} (Blue) · Below 50% favors {g.red_team} (Red)
+                <div className="legend">
+                  <span><i className="sw blue" />{g.blue_team} pick</span>
+                  <span><i className="sw red" />{g.red_team} pick</span>
+                  <span>Above 50% favours Blue</span>
                 </div>
-                <svg viewBox="0 0 540 220" width="100%" height="220">
-                  {(() => {
-                    const pts = [{ label: "Init", wp: 50.0, side: "blue", champ: "", ply: 0, sym: "" }].concat(
-                      audit.map((a) => ({
-                        label: a.label,
-                        wp: a.blue_win_pct,
-                        side: a.side,
-                        champ: a.champion,
-                        ply: a.ply,
-                        sym: a.symbol,
-                      }))
-                    );
-                    const minW = Math.min(43, Math.floor(Math.min(...pts.map((p) => p.wp)) - 2));
-                    const maxW = Math.max(57, Math.ceil(Math.max(...pts.map((p) => p.wp)) + 2));
-                    const span = Math.max(10, maxW - minW);
-                    const xP = (i: number) => 48 + (i / 10) * 468;
-                    const yW = (w: number) => 176 - ((w - minW) / span) * 148;
-                    const y50 = yW(50);
-                    return (
-                      <>
-                        <rect x="48" y="28" width="468" height={Math.max(0, y50 - 28)} fill="rgba(56, 189, 248, 0.06)" />
-                        <rect x="48" y={y50} width="468" height={Math.max(0, 176 - y50)} fill="rgba(251, 113, 133, 0.06)" />
-                        <line x1="48" y1={y50} x2="516" y2={y50} stroke="var(--text-dim)" strokeWidth="1.2" strokeDasharray="4,3" />
-                        <g fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)" textAnchor="end">
-                          <text x="42" y="32">{maxW}%</text>
-                          <text x="42" y={y50 + 3}>50%</text>
-                          <text x="42" y="180">{minW}%</text>
-                        </g>
-                        <polyline
-                          fill="none"
-                          stroke="var(--text)"
-                          strokeWidth="2.3"
-                          points={pts.map((p, i) => `${xP(i)},${yW(p.wp)}`).join(" ")}
-                        />
-                        {pts.map((p, i) => (
-                          <g
-                            key={`${p.label}-${i}`}
-                            style={{ cursor: i > 0 ? "pointer" : "default" }}
-                            onClick={() => i > 0 && openGameInBoard(detail, Math.max(0, audit[i - 1].seq - 1))}
-                          >
-                            <circle
-                              cx={xP(i)}
-                              cy={yW(p.wp)}
-                              r={i === 0 ? 3.5 : 4.8}
-                              fill={i === 0 ? "var(--text-dim)" : p.side === "blue" ? "var(--blue)" : "var(--rose)"}
-                              stroke="var(--bg-card)"
-                              strokeWidth="1.5"
-                            />
-                            {i > 0 && (
-                              <text
-                                x={xP(i)}
-                                y={p.wp >= 50 ? yW(p.wp) - 9 : yW(p.wp) + 14}
-                                textAnchor="middle"
-                                fill={p.sym === "??" || p.sym === "?" ? "var(--rose)" : p.sym === "!!" ? "var(--teal)" : "var(--text-muted)"}
-                                fontSize="9"
-                                fontWeight="700"
-                                fontFamily="var(--font-mono)"
-                                className="svg-lbl"
-                              >
-                                {p.sym}
-                              </text>
-                            )}
-                            <text x={xP(i)} y="200" textAnchor="middle" fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)">
-                              {p.label}
-                            </text>
-                          </g>
-                        ))}
-                      </>
-                    );
-                  })()}
-                </svg>
+                <EvalGraph audit={audit} onBranch={(ply) => openGameInBoard(detail, ply)} />
               </div>
             </div>
 
-            {/* ROW 2: Lane-by-Lane Physics vs Actual vs Deconfounded Table */}
-            <div className="card">
-              <div className="card-title">
+            <div className="panel">
+              <div className="panel-title">
                 <span>
-                  Lane-by-Lane: Physics Expectation vs. Pro Reality (@ 15m)
-                  <InfoTip text="Compares Pure Physics expected GD@15 against Actual GD@15 and Skill-Deconfounded GD@15. 'Blue vs Physics' isolates how much the player outperformed their champion matchup." />
+                  Lanes at 15 minutes
+                  <InfoTip text="Gold lead for the Blue laner: what the matchup predicted, what happened, and what happened once team and player skill are removed. 'Blue vs prediction' is how far the player beat their matchup." />
                 </span>
               </div>
-              <div style={{ overflowX: "auto" }}>
-                <table className="compact-table">
+              <div className="table-wrap">
+                <table>
                   <thead>
                     <tr>
                       <th>Role</th>
-                      <th>{g.blue_team} (Blue)</th>
-                      <th>{g.red_team} (Red)</th>
-                      <th>Physics GD@15</th>
-                      <th>Actual GD@15</th>
-                      <th>Skill-Deconf GD@15</th>
-                      <th>Blue vs. Physics</th>
-                      <th>CSD / XPD @15</th>
+                      <th>{g.blue_team}</th>
+                      <th>{g.red_team}</th>
+                      <th>Matchup predicted</th>
+                      <th>Actual</th>
+                      <th>Skill removed</th>
+                      <th>Blue vs prediction</th>
+                      <th>CS / XP lead</th>
                     </tr>
                   </thead>
                   <tbody>
                     {lanes.map((ln) => (
                       <tr key={ln.role}>
-                        <td style={{ fontWeight: 600 }}>{labelRole(ln.role)}</td>
-                        <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <ChampChip name={ln.blue_champ} side="blue" size={22} onClick={() => onInspectChampion(ln.blue_champ, ln.role)} />
-                            <span style={{ color: "var(--text-muted)", fontSize: 11.5 }}>{ln.blue_player}</span>
-                            <span className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                              {ln.blue_kda.join("/")}
-                            </span>
-                          </div>
-                        </td>
-                        <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                            <ChampChip name={ln.red_champ} side="red" size={22} onClick={() => onInspectChampion(ln.red_champ, ln.role)} />
-                            <span style={{ color: "var(--text-muted)", fontSize: 11.5 }}>{ln.red_player}</span>
-                            <span className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                              {ln.red_kda.join("/")}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="mono" style={{ color: ln.phys_gd15 >= 0 ? "var(--blue)" : "var(--rose)" }}>
-                          {fmtGold(ln.phys_gd15)}
-                        </td>
-                        <td className="mono" style={{ fontWeight: 600, color: ln.actual_gd15 >= 0 ? "var(--blue)" : "var(--rose)" }}>
-                          {fmtGold(ln.actual_gd15)}
-                        </td>
-                        <td className="mono" style={{ color: "var(--text-muted)" }}>
-                          {fmtGold(ln.deconf_gd15)}
-                        </td>
-                        <td className={`mono ${ln.blue_vs_physics >= 150 ? "pos" : ln.blue_vs_physics <= -150 ? "neg" : ""}`} style={{ fontWeight: 700 }}>
+                        <td className="strong">{labelRole(ln.role)}</td>
+                        {(["blue", "red"] as const).map((side) => (
+                          <td key={side}>
+                            <div className="row" style={{ flexWrap: "nowrap" }}>
+                              <ChampChip name={ln[`${side}_champ`]} side={side} onClick={() => onInspectChampion(ln[`${side}_champ`], ln.role)} />
+                              <span className="sm muted">{ln[`${side}_player`]}</span>
+                              <span className="xs dim num">{ln[`${side}_kda`].join("/")}</span>
+                            </div>
+                          </td>
+                        ))}
+                        <td className={`num ${sideOf(ln.phys_gd15)}`}>{fmtGold(ln.phys_gd15)}</td>
+                        <td className={`num strong ${sideOf(ln.actual_gd15)}`}>{fmtGold(ln.actual_gd15)}</td>
+                        <td className="num muted">{fmtGold(ln.deconf_gd15)}</td>
+                        <td className={`num strong ${ln.blue_vs_physics >= 150 ? "pos" : ln.blue_vs_physics <= -150 ? "neg" : ""}`}>
                           {fmtGold(ln.blue_vs_physics)}
                         </td>
-                        <td className="mono" style={{ fontSize: 11, color: "var(--text-dim)" }}>
-                          {ln.csd15 > 0 ? "+" : ""}{Math.round(ln.csd15)} / {ln.xpd15 > 0 ? "+" : ""}{Math.round(ln.xpd15)}
+                        <td className="num sm muted">
+                          {fmtGoldK(ln.csd15)} / {fmtGoldK(ln.xpd15)}
                         </td>
                       </tr>
                     ))}
@@ -534,63 +437,53 @@ export function ProGamesView({
               </div>
             </div>
 
-            {/* ROW 3: Move-by-Move Draft Audit + Coupled 2v2/3v3 Skirmishes */}
             <div className="grid-asymmetric">
-              <div className="card">
-                <div className="card-title">
-                  <span>Move-by-Move Draft Audit (Chess Grades)</span>
+              <div className="panel">
+                <div className="panel-title">
+                  <span>Draft, graded move by move</span>
                 </div>
-                <div className="card-sub">
-                  Each pick graded against the best legal same-role engine move at that exact ply.
-                </div>
-                <div style={{ overflowX: "auto" }}>
-                  <table className="compact-table">
+                <div className="panel-sub">Each pick is graded against the engine's best legal pick for the same role at that point in the draft.</div>
+                <div className="table-wrap">
+                  <table>
                     <thead>
                       <tr>
                         <th>Pick</th>
                         <th>Champion</th>
                         <th>Role</th>
-                        <th>Eval (Blue)</th>
+                        <th>Blue win</th>
                         <th>Grade</th>
-                        <th>Best Engine Alt</th>
+                        <th>Engine preferred</th>
                         <th></th>
                       </tr>
                     </thead>
                     <tbody>
                       {audit.map((a) => (
                         <tr key={`${a.ply}-${a.champion}`}>
-                          <td className="mono" style={{ fontWeight: 700, color: a.side === "blue" ? "var(--blue)" : "var(--rose)" }}>
-                            {a.label}
-                          </td>
+                          <td className={`num strong ${a.side}`}>{a.label}</td>
                           <td>
-                            <ChampChip name={a.champion} side={a.side} size={20} onClick={() => onInspectChampion(a.champion, a.role)} />
+                            <ChampChip name={a.champion} side={a.side} onClick={() => onInspectChampion(a.champion, a.role)} />
                           </td>
-                          <td style={{ color: "var(--text-muted)", fontSize: 11.5 }}>{labelRole(a.role)}</td>
-                          <td className="mono">{a.blue_win_pct.toFixed(1)}%</td>
+                          <td className="sm muted">{labelRole(a.role)}</td>
+                          <td className="num">{a.blue_win_pct.toFixed(1)}%</td>
                           <td>
-                            <span className={`sym-pill ${symClass(a.symbol)}`} title={a.verdict}>
-                              {a.symbol} {a.verdict}
+                            <span className={`sym-pill ${SYM_CLASS[a.symbol]}`}>
+                              <b>{a.symbol}</b>
+                              {a.verdict}
                             </span>
                           </td>
                           <td>
                             {a.best_alt ? (
-                              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                                <ChampChip name={a.best_alt} size={18} onClick={() => onInspectChampion(a.best_alt!, a.role)} />
-                                <span className="mono" style={{ fontSize: 11, color: "var(--teal)" }}>
-                                  ({a.best_alt_blue_wp?.toFixed(1)}%)
-                                </span>
+                              <span className="row" style={{ flexWrap: "nowrap" }}>
+                                <ChampChip name={a.best_alt} size={20} onClick={() => onInspectChampion(a.best_alt!, a.role)} />
+                                <span className="num sm muted">{a.best_alt_blue_wp?.toFixed(1)}%</span>
                               </span>
                             ) : (
-                              <span className="mono" style={{ fontSize: 11, color: "var(--text-dim)" }}>Optimal</span>
+                              <span className="sm dim">This pick</span>
                             )}
                           </td>
                           <td>
-                            <button
-                              className="swap-btn"
-                              style={{ marginTop: 0 }}
-                              onClick={() => openGameInBoard(detail, Math.max(0, a.seq - 1))}
-                            >
-                              Branch ↗
+                            <button className="link-btn" onClick={() => openGameInBoard(detail, Math.max(0, a.seq - 1))}>
+                              Branch here
                             </button>
                           </td>
                         </tr>
@@ -600,46 +493,46 @@ export function ProGamesView({
                 </div>
               </div>
 
-              <div className="card">
-                <div className="card-title">
-                  <span>5v5 Mechanics &amp; Coupled Skirmishes</span>
+              <div className="panel stack">
+                <div className="panel-title">
+                  <span>Damage mix and skirmishes</span>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
-                  {/* Damage Profile */}
-                  <div style={{ background: "var(--bg-elev)", borderRadius: 8, padding: 10, border: "1px solid var(--border)" }}>
-                    <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 6, fontWeight: 600 }}>Damage Mix (3-Item Profile)</div>
-                    <div className="mono" style={{ fontSize: 11.5, display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                      <span style={{ color: "var(--blue)" }}>Blue: {phys.damage_profiles.blue_phys_pct.toFixed(0)}% AD / {phys.damage_profiles.blue_magic_pct.toFixed(0)}% AP</span>
+                {(["blue", "red"] as const).map((side) => {
+                  const ad = phys.damage_profiles[`${side}_phys_pct`];
+                  const ap = phys.damage_profiles[`${side}_magic_pct`];
+                  return (
+                    <div key={side} className="row sm" style={{ flexWrap: "nowrap" }}>
+                      <span className="row strong" style={{ width: 52 }}>
+                        <i className={`side-dot ${side}`} />
+                        {SIDE_NAME[side]}
+                      </span>
+                      <div className="bar-track">
+                        <div className="bar-fill" style={{ width: `${ad}%` }} />
+                      </div>
+                      <span className="num muted">
+                        {ad.toFixed(0)}% physical, {ap.toFixed(0)}% magic
+                      </span>
                     </div>
-                    <div className="mono" style={{ fontSize: 11.5, display: "flex", justifyContent: "space-between" }}>
-                      <span style={{ color: "var(--rose)" }}>Red: {phys.damage_profiles.red_phys_pct.toFixed(0)}% AD / {phys.damage_profiles.red_magic_pct.toFixed(0)}% AP</span>
-                    </div>
-                  </div>
-
-                  {/* 2v2 / 3v3 Unit Skirmishes */}
-                  <table className="compact-table">
-                    <thead>
-                      <tr>
-                        <th>Skirmish Unit</th>
-                        <th>Blue Fight %</th>
-                        <th>Exp GD@15</th>
+                  );
+                })}
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Skirmish</th>
+                      <th>Blue wins fight</th>
+                      <th>Gold at 15m</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {phys.unit_skirmishes.map((u) => (
+                      <tr key={u.unit}>
+                        <td>{labelUnit(u.unit)}</td>
+                        <td className={`num strong ${sideOf(u.fight_win_pct, 50)}`}>{u.fight_win_pct.toFixed(1)}%</td>
+                        <td className={`num ${sideOf(u.delta_gd15)}`}>{fmtGold(u.delta_gd15)}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {phys.unit_skirmishes.map((u) => (
-                        <tr key={u.unit}>
-                          <td style={{ fontWeight: 500 }}>{labelUnit(u.unit)}</td>
-                          <td className="mono" style={{ color: u.fight_win_pct >= 50 ? "var(--blue)" : "var(--rose)", fontWeight: 600 }}>
-                            {u.fight_win_pct.toFixed(1)}%
-                          </td>
-                          <td className="mono" style={{ color: u.delta_gd15 >= 0 ? "var(--blue)" : "var(--rose)" }}>
-                            {fmtGold(u.delta_gd15)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           </>
@@ -648,45 +541,70 @@ export function ProGamesView({
     );
   }
 
-  // === PRO GAMES BROWSER VIEW ===
+  // === Games browser ===
+  const total = listData?.total ?? 0;
+  const pager = (
+    <div className="pager">
+      <span>
+        {listBusy && !listData
+          ? "Loading games…"
+          : total === 0
+          ? "No games match. Clear a filter or the search to see more."
+          : `${(offset + 1).toLocaleString()} to ${Math.min(offset + PAGE, total).toLocaleString()} of ${total.toLocaleString()} games`}
+      </span>
+      {total > PAGE && (
+        <div className="row">
+          <button className="btn-ghost btn-sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>
+            Previous
+          </button>
+          <button className="btn-ghost btn-sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>
+            Next
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-title">2026 Tier-1 Pro Games &amp; Drafts</h1>
+          <h1 className="page-title">Pro games, 2026</h1>
           <p className="page-desc">
-            Dive into all {(meta.counts.tier1_games_2026 ?? 2900).toLocaleString()} Tier-1 2026 games — compare v2 first-principles draft physics, Gold-Par curves, and move-by-move draft audits against actual pro reality.
+            All {(meta.counts.tier1_games_2026 ?? 2900).toLocaleString()} Tier-1 games this season. Each draft is scored by the physics engine, and each
+            gold lead is measured against the par that draft had to clear.
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <div className="row">
           <input
             type="text"
-            placeholder="Search team, player, or champ…"
+            aria-label="Search games"
+            placeholder="Search a team, player or champion"
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
               setOffset(0);
             }}
-            style={{ width: 230 }}
+            style={{ width: 250 }}
           />
           <select
+            aria-label="Sort games"
             value={sort}
             onChange={(e) => {
               setSort(e.target.value);
               setOffset(0);
             }}
           >
-            <option value="date">Sort: Most Recent</option>
-            <option value="fake_lead">Sort: Wildest Fake Leads</option>
-            <option value="draft_diff">Sort: Biggest Draft Diff</option>
-            <option value="par35">Sort: Steepest 35m Par</option>
-            <option value="duration">Sort: Longest Games</option>
+            <option value="date">Most recent</option>
+            <option value="fake_lead">Wildest fake leads</option>
+            <option value="draft_diff">Biggest draft gap</option>
+            <option value="par35">Steepest par at 35m</option>
+            <option value="duration">Longest games</option>
           </select>
         </div>
       </div>
 
-      {/* League & Highlight Tag Filter Chips */}
-      <div className="card" style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
+      <div className="filters">
         <div className="chip-row">
           {LEAGUES.map((lg) => (
             <button
@@ -697,13 +615,13 @@ export function ProGamesView({
                 setOffset(0);
               }}
             >
-              {lg}
+              {LEAGUE_NAME[lg] ?? lg}
             </button>
           ))}
         </div>
         <div className="chip-row">
           {TAG_FILTERS.map((tf) => {
-            const cnt = tf.id === "ALL" ? listData?.tag_counts?.all : listData?.tag_counts?.[tf.id];
+            const cnt = listData?.tag_counts?.[tf.id === "ALL" ? "all" : tf.id];
             return (
               <button
                 key={tf.id}
@@ -712,105 +630,99 @@ export function ProGamesView({
                   setTag(tf.id);
                   setOffset(0);
                 }}
-                style={{ fontSize: 11.5 }}
               >
                 {tf.label}
-                {cnt != null && <span className="mono" style={{ opacity: 0.7, marginLeft: 5 }}>({cnt})</span>}
+                {cnt != null && <span className="count num">{cnt.toLocaleString()}</span>}
               </button>
             );
           })}
         </div>
       </div>
 
-      {err && <div className="card neg">{err}</div>}
+      {err && <div className="panel error">{err}</div>}
+      {pager}
 
-      {/* Results Header & Pagination */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: "var(--text-muted)" }}>
-        <span>
-          {listBusy ? "Loading games…" : `Showing ${listData?.games.length ?? 0} of ${listData?.total?.toLocaleString() ?? 0} games`}
-        </span>
-        {listData && listData.total > 35 && (
-          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-            <button className="btn-ghost" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 35))}>
-              ← Prev
-            </button>
-            <span className="mono" style={{ fontSize: 11.5 }}>
-              {offset + 1}–{Math.min(offset + 35, listData.total)}
+      {total > 0 && (
+        <div className="panel flush">
+          <div className="ledger-head">
+            <span>Date</span>
+            <span>Match</span>
+            <span>Drafts</span>
+            <span>
+              Draft edge
+              <InfoTip text="Who the draft favours at equal skill, from physics alone." />
             </span>
-            <button
-              className="btn-ghost"
-              disabled={offset + 35 >= listData.total}
-              onClick={() => setOffset(offset + 35)}
-            >
-              Next →
-            </button>
+            <span>
+              Gold lead vs par
+              <InfoTip text="Blue's gold lead at 15 and 25 minutes. The gold dash is par: the lead Blue's draft needed at 25 to be even. A lead under the dash is a fake lead." />
+            </span>
           </div>
-        )}
-      </div>
+          {listData!.games.map((g) => {
+            const gd25 = g.duration_s >= 1500 ? g.team_gd25 : null;
+            return (
+              <div
+                key={g.game_id}
+                className="game-row"
+                role="button"
+                tabIndex={0}
+                onClick={() => setSelectedId(g.game_id)}
+                onKeyDown={(e) => e.key === "Enter" && setSelectedId(g.game_id)}
+              >
+                <div>
+                  <div className="league">{LEAGUE_NAME[g.league] ?? g.league}</div>
+                  <div className="xs dim">{fmtDate(g.date)}</div>
+                </div>
 
-      {/* Game Cards List */}
-      <div className="game-list">
-        {(listData?.games ?? []).map((g) => (
-          <div key={g.game_id} className="game-row" onClick={() => setSelectedId(g.game_id)}>
-            <div>
-              <span className="badge badge-blue" style={{ fontSize: 10.5 }}>{g.league}</span>
-              <div className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)", marginTop: 4 }}>{g.date}</div>
-            </div>
+                <div>
+                  <div className="matchup">
+                    <span className={`team ${g.blue_won ? "won" : ""}`}>
+                      <i className="side-dot blue" />
+                      {g.blue_team}
+                    </span>
+                    <span className="xs dim">vs</span>
+                    <span className={`team ${g.blue_won ? "" : "won"}`}>
+                      <i className="side-dot red" />
+                      {g.red_team}
+                    </span>
+                  </div>
+                  <div className="meta-row">
+                    <span>Game {g.game_no} of {g.best_of}</span>
+                    <span>{fmtDur(g.duration_s)}</span>
+                    <span>Patch {g.patch}</span>
+                    <Tags tags={g.tags.filter((t) => t !== "late_game")} />
+                  </div>
+                </div>
 
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, fontSize: 13 }}>
-                <span style={{ color: g.blue_won ? "var(--blue)" : "var(--text-muted)" }}>
-                  {g.blue_team}
-                  {g.blue_won ? " ✓" : ""}
-                </span>
-                <span style={{ color: "var(--text-dim)", fontSize: 11 }}>vs</span>
-                <span style={{ color: !g.blue_won ? "var(--rose)" : "var(--text-muted)" }}>
-                  {g.red_team}
-                  {!g.blue_won ? " ✓" : ""}
-                </span>
-              </div>
-              <div style={{ display: "flex", gap: 5, marginTop: 4, flexWrap: "wrap" }}>
-                <span className="mono" style={{ fontSize: 10.5, color: "var(--text-dim)" }}>
-                  G{g.game_no}/Bo{g.best_of} · {fmtDur(g.duration_s)} · p{g.patch}
-                </span>
-                {g.tags.includes("fake_lead") && <span className="badge badge-rose" style={{ fontSize: 9.5, padding: "1px 5px" }}>Fake Lead</span>}
-                {g.tags.includes("draft_upset") && <span className="badge badge-amber" style={{ fontSize: 9.5, padding: "1px 5px" }}>Draft Upset</span>}
-              </div>
-            </div>
+                <div className="drafts">
+                  {(["blue", "red"] as const).map((side) => (
+                    <div key={side} className="icon-row">
+                      {g[`${side}_champs`].map((c) => (
+                        <ChampIcon key={c} name={c} size={24} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <div className="draft-icons-mini">
-                {g.blue_champs.map((c) => (
-                  <ChampIcon key={`b-${c}`} name={c} size={22} borderColor="rgba(56, 189, 248, 0.5)" />
-                ))}
-              </div>
-              <span style={{ color: "var(--text-dim)", fontSize: 10.5 }}>vs</span>
-              <div className="draft-icons-mini">
-                {g.red_champs.map((c) => (
-                  <ChampIcon key={`r-${c}`} name={c} size={22} borderColor="rgba(251, 113, 133, 0.5)" />
-                ))}
-              </div>
-            </div>
+                <div className={`edge num strong ${sideOf(g.phys_blue_wp, 50)}`}>{edge(g.phys_blue_wp)}</div>
 
-            <div className="mono" style={{ fontSize: 11.5 }}>
-              <div>
-                Phys:{" "}
-                <strong style={{ color: g.phys_blue_wp >= 50 ? "var(--blue)" : "var(--rose)" }}>
-                  {g.phys_blue_wp >= 50 ? `B ${g.phys_blue_wp.toFixed(1)}%` : `R ${(100 - g.phys_blue_wp).toFixed(1)}%`}
-                </strong>
+                <div className="gold-cell">
+                  <ParSpark gd15={g.team_gd15} gd25={gd25} par25={g.par25} />
+                  <dl>
+                    <dt>15m</dt>
+                    <dd className={sideOf(g.team_gd15)}>{fmtGoldK(g.team_gd15)}</dd>
+                    <dt>25m</dt>
+                    <dd className={gd25 == null ? "dim" : sideOf(gd25)}>{gd25 == null ? "—" : fmtGoldK(gd25)}</dd>
+                    <dt>Par</dt>
+                    <dd className="gold">{fmtGoldK(g.par25)}</dd>
+                  </dl>
+                </div>
               </div>
-              <div style={{ color: "var(--text-muted)", fontSize: 10.5 }}>
-                Par35: <span style={{ color: g.par35 <= 0 ? "var(--blue)" : "var(--rose)" }}>{fmtGoldK(g.par35)}</span>
-              </div>
-            </div>
+            );
+          })}
+        </div>
+      )}
 
-            <div className="mono" style={{ fontSize: 11, textAlign: "right" }}>
-              <div style={{ color: g.team_gd15 >= 0 ? "var(--blue)" : "var(--rose)" }}>15m {fmtGoldK(g.team_gd15)}</div>
-              <div style={{ color: g.team_gd25 >= 0 ? "var(--blue)" : "var(--rose)", opacity: 0.85 }}>25m {fmtGoldK(g.team_gd25)}</div>
-            </div>
-          </div>
-        ))}
-      </div>
+      {total > PAGE && pager}
     </>
   );
 }
