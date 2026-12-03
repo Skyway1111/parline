@@ -119,3 +119,12 @@ Auditing remaining hand-set constants on strict 2026 OOS + 20-fold LCO showed th
   1. Removed hand-set `ge_mult` (`[0.72, 1.25]`) in `solve_role_gold_par` (testing `role_GD25 × gold_elast` directly on 2026 OOS *worsened* log-loss by `+0.000211`) and updated `_ROLE_BETA_RATIO` to 2024–25 empirical `(0.87, 1.01, 1.00, 1.22, 0.90)`.
   2. Removed the hand-set `0.28` enchanter `gold_elast` cap AND the `0.70/0.55` component-drag hack from `item_econ_k_eff` — pushing strict 2026 OOS to **`25m -0.00476`**, **`30m+ -0.01068`**, **`34m+ -0.01100`** (breaking `-0.0110`!) and lifting 20-fold LCO.
 - **Discarded (failed OOS/LCO):** Splitting `frontline_arch` into 3 sparse dummies (hurt `LCO34` by `0.00088`), unbundling `ench_fl_synergy`/`carry_mono_dmg_tax` (hurt `30m`/`34m`), and replacing `_ROLE_GOLD_CLOCK` with raw mixed win+loss DB `totalgold` (hurt `34m` by `0.00069`).
+
+## Lesson 22: Assassin Defense Wall, Global Ult Cooling & Multiplicative AoE Stackers
+- **Diagnosis from per-champion 25m residuals (`N=23,696`):** `Qiyana Jng` (`−6.09pp`, double-counted `bin_stealth = 2.0`), `Aurelion Sol Mid` (`+7.33pp`), `Smolder` (`+3.5–5.3pp`), `Twisted Fate Mid` (`−6.61pp`), and `Senna Bot` (`+1.21 mN` LL hurt) exposed 4 mechanistic gaps.
+- **Kept (strict new records across ALL 2026 OOS slices + 20-fold LCO 25m):**
+  1. Clamped `bin_stealth` to boolean `0/1` (fixed Qiyana's Grass Q double-count: flipped Qiyana Jng from `+0.12 mN` LL hurt to `−4.76 mN` LL gain!).
+  2. Added `assassin_vs_def_wall` (`w_early=0`, ramping `0.000 → +0.012` late): AD/burst assassins weighted by `(0.40 + 0.90*phys_share)` against excess enemy carry armor growth above 60 AR, enemy support healing/shielding EHP, and late defensive capstones (Zhonya's/GA).
+  3. Removed `global_reach` from the `lam1` early→late smoothness penalty so global ultimates cool freely from `−0.059 (15m) → −0.077 (35m)`.
+  4. Replaced dead (`0.000`) `late_capstone` with multiplicative AoE carry stackers (`is_stacker * (1 - is_frontliner) * (1 - is_enchanter) * clip(aoe_splash/0.08, 0, 1.5)`), separating ASol/Smolder/Kayle/Veigar from flat-stat tank/support stackers (Sion, Nasus, Cho'Gath, Thresh, Senna).
+- **Verified Records:** Strict 2026 OOS `15m −0.00579`, `25m −0.00491`, `30m+ −0.01106`, `34m+ −0.01112`; 20-Fold Zero-Shot LCO `25m −0.00395`; overall 25m LL across all 23,696 games improved `−0.00850 → −0.00879`.

@@ -111,7 +111,7 @@ TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "carry_mono_dmg_tax",   # Carry-only (non-tank!) lopsided AD/AP tax vs enemy frontline
     "tank_shred_vs_fl",     # Carry-only calculator tank-shred ratio x enemy frontline count
     "aa_carry_scaling",     # Sustained crit/AA hypercarry scaling vs spell-gated caster ADCs
-    "late_capstone",        # Team calculator 2->4 item slope + stackers
+    "late_capstone",        # Multiplicative AoE carry stackers (ASol, Smolder, Kayle, Veigar, Kassadin; excludes flat HP/Q stackers)
     "item_econ_k_eff",      # Mean completed items k_eff at (t, G) (cheap item spike tempo!)
     "global_reach",         # Team global/semi-global map pressure
     "team_def_tools",       # Untargetable / invuln / spellshield / revive survival
@@ -136,6 +136,7 @@ TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "dmg_overinvest_tax",   # Drafting too many glass-cannon pure-damage kits (Riot attr_dmg over-investment tax)
     "zero_crit_hyper_tax",  # Concave penalty for drafting zero sustained AA/crit hypercarries on the 5-man team
     "sup_is_tank_sup",      # Dedicated engage/peel tank-support body in the Support slot
+    "assassin_vs_def_wall", # Late AD/burst assassin decay vs enemy carry armor growth, support shields/heals & Zhonya/GA capstones
 )
 
 TEAM_GD_FEATURE_NAMES: tuple[str, ...] = (
@@ -1014,9 +1015,10 @@ class PurePhysicsEngine:
         r_aa = (a["is_crit_hyper"][ir] * a["aa_frac_k3"][ir] * ((a["combat_rng"][ir] / 600.0) ** 2) - 1.15 * a["is_caster_adc"][ir]).sum(axis=1)
         aa_carry_scaling = b_aa - r_aa
 
-        # Calculator late-game capstone (2->4 item slope + stackers)
-        b_cap = a["late_slope_2to4"][ib].mean(axis=1) + 0.30 * a["is_stacker"][ib].sum(axis=1)
-        r_cap = a["late_slope_2to4"][ir].mean(axis=1) + 0.30 * a["is_stacker"][ir].sum(axis=1)
+        # Multiplicative AoE carry stackers (ASol, Smolder, Kayle, Veigar, Syndra, Swain, Kassadin)
+        # Flat-stat tank/melee/enchanter stackers (Sion, Cho'Gath, Nasus, Thresh, Senna) score 0.
+        b_cap = (a["is_stacker"][ib] * (1.0 - a["is_frontliner"][ib]) * (1.0 - a["is_enchanter"][ib]) * np.clip(a["aoe_splash"][ib] / 0.08, 0.0, 1.5)).sum(axis=1)
+        r_cap = (a["is_stacker"][ir] * (1.0 - a["is_frontliner"][ir]) * (1.0 - a["is_enchanter"][ir]) * np.clip(a["aoe_splash"][ir] / 0.08, 0.0, 1.5)).sum(axis=1)
         late_capstone = b_cap - r_cap
 
         # Pure even-gold item-completion economy (orthogonal to actual team gold diff!)
@@ -1089,11 +1091,30 @@ class PurePhysicsEngine:
         dash_budget_tax = (a["bin_dash"][ir].sum(axis=1) - a["bin_dash"][ib].sum(axis=1)) / 3.0
         high_cd_ult_budget = (a["af_r_cd"][ib].sum(axis=1) - a["af_r_cd"][ir].sum(axis=1)) / 120.0
         team_utility_budget = (a["attr_util"][ib].sum(axis=1) - a["attr_util"][ir].sum(axis=1)) / 3.0
-        team_stealth = a["bin_stealth"][ib].sum(axis=1) - a["bin_stealth"][ir].sum(axis=1)
+        team_stealth = np.minimum(a["bin_stealth"][ib], 1.0).sum(axis=1) - np.minimum(a["bin_stealth"][ir], 1.0).sum(axis=1)
         max_lockdown_cc = (a["single_cc"][ib].max(axis=1) - a["single_cc"][ir].max(axis=1)) / 2.0
         dmg_overinvest_tax = (a["attr_dmg"][ir].sum(axis=1) - a["attr_dmg"][ib].sum(axis=1)) / 3.0
         zero_crit_hyper_tax = (r_hyper < 0.5).astype(np.float64) - (b_hyper < 0.5).astype(np.float64)
         sup_is_tank_sup = a["is_tank_sup"][ib[:, 4]] - a["is_tank_sup"][ir[:, 4]]
+
+        # Late AD/burst assassin decay vs enemy carry armor growth (+45-55 AR), support EHP shields/heals & Zhonya/GA capstones
+        car_ar_b = (sb["ar"] * b_cw).sum(axis=1) / np.maximum(1.0, b_cw.sum(axis=1))
+        car_ar_r = (sr["ar"] * r_cw).sum(axis=1) / np.maximum(1.0, r_cw.sum(axis=1))
+        def_cap_ramp = float(np.clip((minute - 15.0) / 18.0, 0.0, 1.15))
+        wall_b = (
+            np.maximum(0.0, car_ar_b - 60.0) / 45.0
+            + 0.55 * np.minimum(sb["ally_sust"].sum(axis=1) / 1000.0, 2.0) * (0.25 + 0.75 * def_cap_ramp)
+            + 0.45 * def_cap_ramp
+        )
+        wall_r = (
+            np.maximum(0.0, car_ar_r - 60.0) / 45.0
+            + 0.55 * np.minimum(sr["ally_sust"].sum(axis=1) / 1000.0, 2.0) * (0.25 + 0.75 * def_cap_ramp)
+            + 0.45 * def_cap_ramp
+        )
+        assassin_vs_def_wall = (
+            (a["is_assassin"][ir] * (0.40 + 0.90 * a["phys_share"][ir])).sum(axis=1) * wall_b
+            - (a["is_assassin"][ib] * (0.40 + 0.90 * a["phys_share"][ib])).sum(axis=1) * wall_r
+        )
 
         X = np.column_stack([
             hp_margin,
@@ -1131,6 +1152,7 @@ class PurePhysicsEngine:
             dmg_overinvest_tax,
             zero_crit_hyper_tax,
             sup_is_tank_sup,
+            assassin_vs_def_wall,
         ])
         aux = {
             "hp_margin": hp_margin,

@@ -286,7 +286,7 @@ def _parse_bin_tags(calc_key: str) -> dict[str, float]:
     out["bin_untargetable"] = float(min(2, tag_counts.get("Trait_Untargetable", 0)))
     out["bin_immune"] = float(min(2, tag_counts.get("Trait_Immune", 0) + tag_counts.get("Trait_Parry", 0)))
     out["bin_cc_immune"] = float(min(2, tag_counts.get("Trait_CCImmune", 0)))
-    out["bin_stealth"] = float(min(2, tag_counts.get("Trait_Invisibility", 0)))
+    out["bin_stealth"] = float(min(1, tag_counts.get("Trait_Invisibility", 0)))
     out["bin_pet"] = float(min(1, combat_pet_spells))
     out["bin_terrain"] = float(min(2, tag_counts.get("Trait_CreateTerrain", 0)))
     out["bin_dot"] = float(min(3, tag_counts.get("Trait_DoT", 0)))

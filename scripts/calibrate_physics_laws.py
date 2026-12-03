@@ -338,6 +338,9 @@ def main() -> None:
     # (prevents collinear ridge sign inversions like rewarding mono-damage or dual-enchanter!).
     # Only genuinely two-sided tradeoffs (global_reach, team_gold_elast) are unconstrained.
     _FREE_SIGN = {"global_reach", "team_gold_elast"}
+    _ZERO_EARLY = {"ornn_masterwork", "assassin_vs_def_wall"}
+    _NO_SMOOTH = {"global_reach", "assassin_vs_def_wall"}
+    smooth_mask = np.array([0.0 if nm in _NO_SMOOTH else 1.0 for nm in TF5V5_FEATURE_NAMES], dtype=np.float64)
     bounds_early, bounds_late = [], []
     for j, nm in enumerate(TF5V5_FEATURE_NAMES):
         if nm in _FREE_SIGN:
@@ -347,9 +350,8 @@ def main() -> None:
             # Riot Trait_Pet combat summon signal: keep modest cap to preserve LCO stability
             bounds_early.append((0.0, 0.14 * float(col_sd[j])))
             bounds_late.append((0.0, 0.14 * float(col_sd[j])))
-        elif nm == "ornn_masterwork":
-            # Ornn Masterwork is zero before Lv13 (~20m): lock early weight to 0 so smoothness penalty
-            # never invents a fake 15m weight or drags down the late-game Masterwork effect!
+        elif nm in _ZERO_EARLY:
+            # Late-activating mechanisms (Ornn Masterwork Lv13+, Carry Armor/Support/Zhonya wall >15m)
             bounds_early.append((0.0, 0.0))
             bounds_late.append((0.0, None))
         else:
@@ -365,10 +367,10 @@ def main() -> None:
             p = 1.0 / (1.0 + np.exp(-np.clip(z, -35.0, 35.0)))
             grad = X_tr_s.T @ (sw_tr * (p - y_tr))
             we, wl = theta[:D], theta[D:]
-            diff = wl - we
+            diff = (wl - we) * smooth_mask
             reg_val = 0.5 * lam0 * float(np.dot(we, we) + np.dot(wl, wl)) + 0.5 * lam1 * float(np.dot(diff, diff))
-            grad[:D] += lam0 * we - lam1 * diff
-            grad[D:] += lam0 * wl + lam1 * diff
+            grad[:D] += lam0 * we - lam1 * diff * smooth_mask
+            grad[D:] += lam0 * wl + lam1 * diff * smooth_mask
             return nll + reg_val, grad
 
         res = minimize(obj, np.zeros(2 * D), jac=True, method="L-BFGS-B", bounds=bounds_2d, options={"maxiter": 400})
