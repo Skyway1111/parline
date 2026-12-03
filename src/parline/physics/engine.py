@@ -100,6 +100,7 @@ TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "team_zone_control",    # Objective zone denial, brush/wall terrain & defensive no-cross zones (Gwen W, Ivern W, Xin R)
     "combat_dur_sust",      # Combat resist/DR steroids (Gwen W, Jax R, Leona W) + in-combat self-healing (omnivamp/drain)
     "team_true_dmg",        # True damage share bypassing late Armor/MR stacking (Gwen, Camille, Vayne, Fiora, Smolder)
+    "assassin_burst_tax",   # Single-target assassin / pick burst collapse in organized 5v5 fights at equal gold
 )
 
 TEAM_GD_FEATURE_NAMES: tuple[str, ...] = (
@@ -302,7 +303,7 @@ class PurePhysicsEngine:
             "ad_base", "ad_pl", "as_base", "as_pl", "ms_base", "manaless",
             "true_atk_rng", "steroid_rng", "med_spell_rng", "max_spell_rng", "combat_rng",
             "is_melee", "is_frontliner", "is_enchanter", "is_crit_hyper", "is_caster_adc", "ability_reliance", "is_stacker",
-            "has_summon_tank", "is_ornn", "is_senna", "is_pyke", "gold_passive_15m", "global_reach",
+            "has_summon_tank", "is_ornn", "is_senna", "is_pyke", "is_yuumi", "gold_passive_15m", "global_reach",
             "phys_share", "mag_share", "true_share", "aa_frac_k3", "skillshot_frac",
             "mobility", "def_tools", "single_cc", "aoe_cc", "aoe_splash",
             "waveclear", "jg_clear_dps", "jg_clear_sust", "jg_monster_mod",
@@ -333,11 +334,16 @@ class PurePhysicsEngine:
         for f in float_fields:
             self.attr[f][n] = float(np.median(self.attr[f][:n]))
 
-        # Augment pure Riot ability metadata from ability_features.json (terrain, persistent AoE, defensive no-cross zones, resist buffs)
+        # Augment pure Riot ability metadata from ability_features.json (terrain, persistent AoE, defensive no-cross zones, resist buffs, R AoE CC)
         self.attr["af_terrain"] = np.zeros(n + 1, dtype=np.float64)
         self.attr["af_persistent_aoe"] = np.zeros(n + 1, dtype=np.float64)
         self.attr["af_def_zone"] = np.zeros(n + 1, dtype=np.float64)
         self.attr["af_res_buff"] = np.zeros(n + 1, dtype=np.float64)
+        self.attr["af_r_aoe_cc"] = np.zeros(n + 1, dtype=np.float64)
+        self.attr["is_assassin"] = np.zeros(n + 1, dtype=np.float64)
+        for i, ch in enumerate(self.champions):
+            if self.archetype_of.get(ch) in ("ap_assassin", "ad_assassin"):
+                self.attr["is_assassin"][i] = 1.0
         af_path = self.data_dir / "ability_features.json"
         if af_path.exists():
             af_champs = json.loads(af_path.read_text(encoding="utf-8")).get("champions", {})
@@ -347,6 +353,10 @@ class PurePhysicsEngine:
                     continue
                 self.attr["af_terrain"][i] = 1.0 if any(float(afd.get(f"{s}_has_terrain", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
                 self.attr["af_persistent_aoe"][i] = 1.0 if any(float(afd.get(f"{s}_has_persistent_aoe", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
+                r_aoe = float(afd.get("R_is_aoe", 0.0) or 0.0)
+                r_rad = float(afd.get("R_effect_radius", 0.0) or 0.0)
+                r_cc = float(afd.get("R_cc_hard_seconds", 0.0) or 0.0)
+                self.attr["af_r_aoe_cc"][i] = r_cc * (1.0 if (r_aoe > 0.5 or r_rad >= 250.0) else 0.0)
                 dz = 0.0
                 rb = 0.0
                 for s in ("Q", "W", "E", "R"):
@@ -414,7 +424,7 @@ class PurePhysicsEngine:
                 "team_gd_w": {int(m): np.asarray(v, dtype=np.float64) for m, v in raw["team_gd_w"].items()},
                 "tf_w0": np.asarray(raw["tf_w0"], dtype=np.float64),
                 "tf_w1": np.asarray(raw["tf_w1"], dtype=np.float64),
-                "pregame_w": np.asarray(raw.get("pregame_w", [0.60, 0.25, 0.08, 0.06, 0.04, 0.04]), dtype=np.float64),
+                "pregame_w": np.asarray(raw.get("pregame_w", [0.10, 0.07, 0.02, 0.02]), dtype=np.float64),
                 "beta_gold": {int(m): float(v) for m, v in raw["beta_gold"].items()},
                 "meta": raw.get("meta", {}),
             }
@@ -440,7 +450,7 @@ class PurePhysicsEngine:
             "team_gd_w": {m: np.array([1.0] + [0.0] * (len(TEAM_GD_FEATURE_NAMES) - 1)) for m in (10, 15, 20, 25)},
             "tf_w0": tf_w0,
             "tf_w1": tf_w1,
-            "pregame_w": np.array([0.60, 0.25, 0.08, 0.06, 0.04, 0.04], dtype=np.float64),
+            "pregame_w": np.array([0.10, 0.07, 0.02, 0.02], dtype=np.float64),
             "beta_gold": {10: 0.70, 15: 0.52, 20: 0.48, 25: 0.46, 30: 0.37, 35: 0.28, 40: 0.22},
             "meta": {},
         }
@@ -535,10 +545,11 @@ class PurePhysicsEngine:
         costs = self.item_cost[ids, roles]
         k_lin = np.clip((slot_gold - 1100.0) / costs, 0.0, 4.4)
         k_lin[:, 4] = np.minimum(k_lin[:, 4], 3.4)
-        # Sawtooth item-completion physics: ~45% of legendary value unlocks on completion;
-        # enchanter components (e.g. Forbidden Idol +8% HSP) retain higher partial value (~0.68 vs ~0.55)
-        comp_eff = np.where(a["is_enchanter"][ids] > 0.5, 0.68, 0.55)
-        k_eff = np.floor(k_lin) + comp_eff * (k_lin - np.floor(k_lin))
+        # Phase-averaged sawtooth item-completion physics: averaging floor(k) + c*frac(k) over random
+        # fight-gold uncertainty removes step aliasing at fixed timestamps while preserving the exact
+        # dead-component drag 0.5*(1-c) (lower for enchanter components like Forbidden Idol, 0 at full build!).
+        comp_eff = np.where(a["is_enchanter"][ids] > 0.5, 0.70, 0.55)
+        k_eff = np.maximum(0.0, k_lin - 0.5 * (1.0 - comp_eff) * np.clip((4.0 - k_lin) / 0.5, 0.0, 1.0))
 
         delta_lvl = np.clip(slot_gold_delta / 950.0, -2.5, 2.5)
         lvl_dmg_mult = np.clip(1.0 + 0.075 * delta_lvl, 0.72, 1.28)
@@ -565,6 +576,9 @@ class PurePhysicsEngine:
         )
         hp = hp + a["has_summon_tank"][ids] * (280.0 + 180.0 * np.clip(k_eff, 0.0, 4.0))
         hp = np.where(a["is_pyke"][ids] > 0.5, np.minimum(hp, 1650.0), hp)
+        # Unique kit rule: Yuumi is permanently attached/untargetable on a carry (personal HP bar is irrelevant)
+        is_yuumi = a["is_yuumi"][ids] > 0.5
+        hp = np.where(is_yuumi, np.maximum(hp, 3200.0), hp)
         hp = hp * (1.0 + 0.05 * a["def_tools"][ids])
 
         ar = np.maximum(
@@ -617,6 +631,7 @@ class PurePhysicsEngine:
             np.where(is_melee > 0.5, 138.0, 185.0 + 0.32 * np.maximum(0.0, rng - 450.0)),
         )
         depth = np.where(is_fl > 0.5, base_depth, base_depth * fl_buffer_mult)
+        depth = np.where(is_yuumi, depth + 600.0, depth)
 
         return {
             "rp": rp, "rm": rm, "rt": rt,
@@ -879,7 +894,10 @@ class PurePhysicsEngine:
         r_rel = (a["bin_piercing"][ir] + 0.6 * a["bin_zone"][ir]).sum(axis=1) - 0.45 * a["bin_stops_first"][ir].sum(axis=1) * np.minimum(sb["fl_count"], 2.0) / 2.0
         pierce_vs_block = (b_rel - r_rel) / 3.0
 
-        team_aoe_cc = (a["aoe_cc"][ib].sum(axis=1) - a["aoe_cc"][ir].sum(axis=1)) / 4.0
+        team_aoe_cc = (
+            (a["aoe_cc"][ib] + 0.65 * a["bin_cc_immob"][ib] + 0.85 * a["af_r_aoe_cc"][ib]).sum(axis=1)
+            - (a["aoe_cc"][ir] + 0.65 * a["bin_cc_immob"][ir] + 0.85 * a["af_r_aoe_cc"][ir]).sum(axis=1)
+        ) / 5.0
 
         def _fl_tax(fl_c: np.ndarray, ench_c: np.ndarray) -> np.ndarray:
             return (
@@ -913,9 +931,9 @@ class PurePhysicsEngine:
         r_shred = ((a["tank_shred_ratio"][ir] * r_cw).sum(axis=1) / np.maximum(1.0, r_cw.sum(axis=1))) * np.minimum(sb["fl_count"], 2.5)
         tank_shred_vs_fl = b_shred - r_shred
 
-        # Sustained crit/AA hypercarry scaling vs spell-gated caster ADCs (first-principles AA continuity x range!)
-        b_aa = (a["is_crit_hyper"][ib] * a["aa_frac_k3"][ib] * (a["combat_rng"][ib] / 600.0) - 0.85 * a["is_caster_adc"][ib]).sum(axis=1)
-        r_aa = (a["is_crit_hyper"][ir] * a["aa_frac_k3"][ir] * (a["combat_rng"][ir] / 600.0) - 0.85 * a["is_caster_adc"][ir]).sum(axis=1)
+        # Sustained crit/AP-DPS AA hypercarry scaling (2D threat area scales with range^2!) vs spell-gated caster ADCs
+        b_aa = (a["is_crit_hyper"][ib] * a["aa_frac_k3"][ib] * ((a["combat_rng"][ib] / 600.0) ** 2) - 1.15 * a["is_caster_adc"][ib]).sum(axis=1)
+        r_aa = (a["is_crit_hyper"][ir] * a["aa_frac_k3"][ir] * ((a["combat_rng"][ir] / 600.0) ** 2) - 1.15 * a["is_caster_adc"][ir]).sum(axis=1)
         aa_carry_scaling = b_aa - r_aa
 
         # Calculator late-game capstone (2->4 item slope + stackers)
@@ -923,7 +941,18 @@ class PurePhysicsEngine:
         r_cap = a["late_slope_2to4"][ir].mean(axis=1) + 0.30 * a["is_stacker"][ir].sum(axis=1)
         late_capstone = b_cap - r_cap
 
-        item_econ_k_eff = sb["k_eff"].mean(axis=1) - sr["k_eff"].mean(axis=1)
+        # Pure even-gold phase-averaged item-completion economy (orthogonal to actual team gold diff!)
+        roles_idx = np.arange(5)[None, :]
+        bg_m = _ROLE_GOLD_CLOCK[minute][None, :]
+        kl_b0 = np.clip((bg_m - 1100.0) / self.item_cost[ib, roles_idx], 0.0, 4.4)
+        kl_r0 = np.clip((bg_m - 1100.0) / self.item_cost[ir, roles_idx], 0.0, 4.4)
+        kl_b0[:, 4] = np.minimum(kl_b0[:, 4], 3.4)
+        kl_r0[:, 4] = np.minimum(kl_r0[:, 4], 3.4)
+        ce_b0 = np.where(a["is_enchanter"][ib] > 0.5, 0.70, 0.55)
+        ce_r0 = np.where(a["is_enchanter"][ir] > 0.5, 0.70, 0.55)
+        ke_b0 = np.maximum(0.0, kl_b0 - 0.5 * (1.0 - ce_b0) * np.clip((4.0 - kl_b0) / 0.5, 0.0, 1.0))
+        ke_r0 = np.maximum(0.0, kl_r0 - 0.5 * (1.0 - ce_r0) * np.clip((4.0 - kl_r0) / 0.5, 0.0, 1.0))
+        item_econ_k_eff = ke_b0.mean(axis=1) - ke_r0.mean(axis=1)
         global_reach = a["global_reach"][ib].sum(axis=1) - a["global_reach"][ir].sum(axis=1)
         team_def_tools = (a["def_tools"][ib].sum(axis=1) - a["def_tools"][ir].sum(axis=1)) / 2.5
         ornn_masterwork = (a["is_ornn"][ib].max(axis=1) - a["is_ornn"][ir].max(axis=1)) * np.clip((minute - 20.0) / 14.0, 0.0, 1.0)
@@ -957,6 +986,11 @@ class PurePhysicsEngine:
         # True damage share bypassing late Armor/MR stacking (Gwen passive, Camille Q, Vayne W, Fiora, Smolder)
         team_true_dmg = a["true_share"][ib].sum(axis=1) - a["true_share"][ir].sum(axis=1)
 
+        # Assassin / single-target pick burst collapse in organized 5v5 fights at equal gold (positive = Red has more tax -> good for Blue!)
+        b_stb = b_cw * a["burst_ratio_k3"][ib] * np.clip(1.0 - a["aoe_splash"][ib] / 0.14, 0.0, 1.0) * (1.0 - a["is_crit_hyper"][ib])
+        r_stb = r_cw * a["burst_ratio_k3"][ir] * np.clip(1.0 - a["aoe_splash"][ir] / 0.14, 0.0, 1.0) * (1.0 - a["is_crit_hyper"][ir])
+        assassin_burst_tax = (a["is_assassin"][ir] + 0.5 * r_stb).sum(axis=1) - (a["is_assassin"][ib] + 0.5 * b_stb).sum(axis=1)
+
         X = np.column_stack([
             hp_margin,
             surv_diff,
@@ -979,6 +1013,7 @@ class PurePhysicsEngine:
             team_zone_control,
             combat_dur_sust,
             team_true_dmg,
+            assassin_burst_tax,
         ])
         aux = {
             "hp_margin": hp_margin,
@@ -1045,20 +1080,12 @@ class PurePhysicsEngine:
         exp_gd15: np.ndarray,
         exp_gd25: np.ndarray,
     ) -> np.ndarray:
-        """Compact 6D strictly antisymmetric pre-game draft win features."""
-        a = self.attr
-        fl_b = a["is_frontliner"][ib].sum(axis=1)
-        fl_r = a["is_frontliner"][ir].sum(axis=1)
-        shred_diff = a["tank_shred_ratio"][ib].mean(axis=1) * np.minimum(fl_r, 2.5) - a["tank_shred_ratio"][ir].mean(axis=1) * np.minimum(fl_b, 2.5)
-        glob_diff = a["global_reach"][ib].sum(axis=1) - a["global_reach"][ir].sum(axis=1)
-        fl_excess = np.maximum(0.0, fl_r - 2.0) - np.maximum(0.0, fl_b - 2.0)
+        """Pure 4D strictly antisymmetric pre-game combiner (5v5 scaling + expected gold, zero double-counting)."""
         return np.column_stack([
             even25,
             even35,
             exp_gd15 / 1000.0,
             exp_gd25 / 1000.0,
-            glob_diff,
-            shred_diff + 0.5 * fl_excess,
         ])
 
     def predict_pregame_win_logit(

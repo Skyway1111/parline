@@ -148,41 +148,50 @@ def _classify_kit_archetype(cd: dict[str, Any], ab: dict[str, Any]) -> str:
     atk_type = str(cd.get("attackType") or "MELEE")
     ms = float(ab.get("magic_damage_share", 0.0) or 0.0)
     ar = cd.get("attributeRatings") or {}
-    tough = float(ar.get("toughness", 1) or 1)
-    ab_rel = float(ar.get("abilityReliance", 50) or 50)
+    tough = float(ar.get("toughness") if ar.get("toughness") is not None else 1)
+    ab_rel = float(ar.get("abilityReliance") if ar.get("abilityReliance") is not None else 50)
     as_pl = float(((cd.get("stats") or {}).get("attackSpeed") or {}).get("perLevel", 2.0))
 
     # 1. Enchanters: exact Riot ENCHANTER subclass (plus Ivern, unique enchanter-jungler)
-    if "ENCHANTER" in roles or cname == "Ivern":
+    #    Exclude melee WARDEN/TANK supports like Taric from pure glass-cannon enchanter builds
+    if ("ENCHANTER" in roles and not (atk_type == "MELEE" and ("WARDEN" in roles or "TANK" in roles))) or cname == "Ivern":
         return "enchanter"
 
-    # 2. Pure Tanks & Tank Supports (Vanguard / Warden / Tank with toughness >= 2)
+    # 2. Pure Tanks & Catcher/Tank Supports (Vanguard / Warden / Tank / Melee Catcher Support)
+    if atk_type == "MELEE" and "SUPPORT" in roles and ("CATCHER" in roles or "WARDEN" in roles or "VANGUARD" in roles or "TANK" in roles):
+        if "FIGHTER" not in roles and "JUGGERNAUT" not in roles and "ASSASSIN" not in roles:
+            return "tank_sup"
     if ("VANGUARD" in roles or "WARDEN" in roles or "TANK" in roles) and tough >= 2:
         if "SUPPORT" in roles and "FIGHTER" not in roles and "JUGGERNAUT" not in roles:
             return "tank_sup"
-        if "BATTLEMAGE" in roles or ("MAGE" in roles and "VANGUARD" not in roles):
+        if atk_type == "RANGED" and "FIGHTER" in roles:
+            return "ad_bruiser"  # Ranged transform fighter (Gnar builds Trinity Force bruiser, not Sunfire!)
+        if ("BATTLEMAGE" in roles or ("MAGE" in roles and tough <= 2)) and "VANGUARD" not in roles and "WARDEN" not in roles:
             return "ap_bruiser"
         if ("JUGGERNAUT" in roles or "DIVER" in roles or "SKIRMISHER" in roles) and "VANGUARD" not in roles and "WARDEN" not in roles:
-            return "ap_bruiser" if (adaptive == "MAGIC_DAMAGE" or ms >= 0.55) else "ad_bruiser"
+            return "ap_bruiser" if (adaptive == "MAGIC_DAMAGE" or (ms >= 0.60 and adaptive != "PHYSICAL_DAMAGE")) else "ad_bruiser"
         return "tank"
 
-    # 3. Marksmen (separate spell-reliant AD casters from crit/AS auto-attack hypercarries!)
-    if "MARKSMAN" in roles and adaptive == "PHYSICAL_DAMAGE":
+    # 3. Marksmen (separate spell-reliant AD casters from crit/on-hit auto-attack hypercarries!)
+    #    Hybrid/on-hit marksmen with low abilityReliance (Kai'Sa: abR=10, ms=0.42) belong in crit/on-hit marksman!
+    if "MARKSMAN" in roles and (adaptive == "PHYSICAL_DAMAGE" or (ab_rel <= 25.0 and ms < 0.50)):
+        if ms >= 0.65:
+            return "ap_dps"  # Magic-damage AA hypercarries (Kayle!)
         if ab_rel >= 40.0:
             return "ad_marksman_caster"
         return "ad_marksman_crit"
 
     # 4. AP champions (AP skirmishers w/ Nashor+Riftmaker vs ranged AP-DPS vs AP assassins vs AP bruisers vs Mages)
     if adaptive == "MAGIC_DAMAGE" or ms >= 0.55:
-        if atk_type == "MELEE" and ("SKIRMISHER" in roles or as_pl >= 2.2) and "ASSASSIN" not in roles and "TANK" not in roles and "VANGUARD" not in roles and "WARDEN" not in roles:
+        if atk_type == "MELEE" and "SKIRMISHER" in roles and ab_rel <= 65.0 and "TANK" not in roles and "VANGUARD" not in roles and "WARDEN" not in roles:
             return "ap_skirmisher"
-        if "MARKSMAN" in roles or cname == "Kayle" or (
-            as_pl >= 2.6 and atk_type == "RANGED" and "BURST" not in roles and "ARTILLERY" not in roles and "ASSASSIN" not in roles
+        if ("MARKSMAN" in roles and ab_rel <= 50.0) or cname == "Kayle" or (
+            as_pl >= 3.8 and atk_type == "RANGED" and "BURST" not in roles and "ARTILLERY" not in roles and "ASSASSIN" not in roles
         ):
             return "ap_dps"
-        if "ASSASSIN" in roles and "SKIRMISHER" not in roles and tough <= 1:
+        if "ASSASSIN" in roles and "SKIRMISHER" not in roles and "BATTLEMAGE" not in roles and "DIVER" not in roles and "FIGHTER" not in roles and tough <= 2:
             return "ap_assassin"
-        if atk_type == "MELEE" or "BATTLEMAGE" in roles or tough >= 2 or "FIGHTER" in roles:
+        if atk_type == "MELEE" or ("BATTLEMAGE" in roles and (tough >= 2 or "FIGHTER" in roles)) or "FIGHTER" in roles:
             return "ap_bruiser"
         return "ap_mage"
 
@@ -382,7 +391,9 @@ def main() -> None:
         # Determine natural auto-attack uptime from Riot kit attackType & abilityReliance (pure first principles!)
         atk_type = str(cd.get("attackType") or "MELEE")
         ar_ratings = cd.get("attributeRatings") or {}
-        ab_rel = float(ar_ratings.get("abilityReliance", 50.0) or 50.0)
+        ab_rel = float(ar_ratings.get("abilityReliance") if ar_ratings.get("abilityReliance") is not None else 50.0)
+        tough_r = float(ar_ratings.get("toughness") if ar_ratings.get("toughness") is not None else 1.0)
+        roles_set = set(cd.get("roles") or [])
         if arch in ("ad_marksman_crit", "ad_marksman_caster"):
             uptime = 0.85
             role_sim = "bottom"
@@ -560,10 +571,18 @@ def main() -> None:
         # Waveclear score: combines AoE DPS vs minions + piercing bonus + base AA/range
         waveclear_score = float(math.log1p(max(0.0, aoe_wc_dps) / 25.0) + 0.30 * btags["bin_piercing"] + 0.20 * btags["bin_aoe"] - 0.15 * btags["bin_stops_first"])
 
-        # Frontline classification purely from Riot kit archetype + k3 EHP
-        is_frontliner = 1.0 if (arch in ("tank", "tank_sup") or (true_atk_rng <= 250.0 and k3_sq["hp"] >= 2850.0 and k3_sq["ar"] >= 110.0)) else 0.0
+        # Unique kit rule: Yuumi is permanently attached & untargetable on an ally carry (personal HP irrelevant)
+        if cname == "Yuumi":
+            btags["bin_untargetable"] = max(btags["bin_untargetable"], 1.0)
+            def_tools = min(2.5, def_tools + 1.5)
+
+        # Frontline classification purely from Riot kit archetype + role tags (stops Zhonya's AP assassins/skirmishers from flipping fl=1!)
+        is_frontliner = 1.0 if (
+            arch in ("tank", "tank_sup")
+            or (true_atk_rng <= 250.0 and tough_r >= 2.0 and bool(roles_set & {"TANK", "VANGUARD", "WARDEN", "JUGGERNAUT"}))
+        ) else 0.0
         is_enchanter = 1.0 if arch == "enchanter" else 0.0
-        is_crit_hyper = 1.0 if (arch == "ad_marksman_crit") else (0.25 if arch == "ad_marksman_caster" else 0.0)
+        is_crit_hyper = 1.0 if (arch == "ad_marksman_crit") else (0.90 if (arch == "ap_dps" and aa_frac_k3 >= 0.50) else (0.25 if arch == "ad_marksman_caster" else 0.0))
         is_caster_adc = 1.0 if (arch == "ad_marksman_caster") else 0.0
         has_summon_tank = 1.0 if (btags["bin_pet"] > 0 and cname in {"Ivern", "Annie", "Yorick", "Malzahar"}) else 0.0
         resource_is_manaless = 1.0 if str(cd.get("resource") or "MANA").upper() not in ("MANA",) else 0.0
@@ -607,6 +626,7 @@ def main() -> None:
             "is_ornn": 1.0 if cname == "Ornn" else 0.0,
             "is_senna": 1.0 if cname == "Senna" else 0.0,
             "is_pyke": 1.0 if cname == "Pyke" else 0.0,
+            "is_yuumi": 1.0 if cname == "Yuumi" else 0.0,
             "gold_passive_15m": _GOLD_PASSIVE_15M.get(cname, 0.0),
             "global_reach": _GLOBAL_REACH.get(cname, 0.0),
             "phys_share": round(phys_share, 4),

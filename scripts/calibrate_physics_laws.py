@@ -362,22 +362,42 @@ def main() -> None:
         res = minimize(obj, np.zeros(2 * D), jac=True, method="L-BFGS-B", bounds=bounds_2d, options={"maxiter": 400})
         return res.x / scale_2d
 
-    # Select regularization strictly via internal 2024 vs 2025 split (NEVER peeks at 2026!)
+    # Select regularization strictly via 2024->2025 temporal split + 5-fold LCO inside 2024-2025 (NEVER peeks at 2026!)
     date_ord = data["date_ord"]
     is_tr_24 = is_train & (date_ord < 739252)   # < 2025-01-01
     is_va_25 = is_train & (date_ord >= 739252)  # 2025
     X_24, y_24, off_24, sw_24 = _build_joint(is_tr_24)
     X_25, y_25, off_25, sw_25 = _build_joint(is_va_25)
     X_24_s = X_24 / scale_2d[None, :]
-    X_25_s = X_25 / scale_2d[None, :]
 
-    best_lams = (200.0, 400.0)
+    # Prebuild 5 internal LCO folds on 2024->2025 so regularization directly rewards zero-shot champion generalization!
+    lco_val_folds = []
+    for fk in range(5):
+        has_fk = np.any(champ_folds_5[ib] == fk, axis=1) | np.any(champ_folds_5[ir] == fk, axis=1)
+        tr_fk = is_tr_24 & (~has_fk)
+        va_fk = is_va_25 & has_fk
+        if tr_fk.sum() < 1500 or va_fk.sum() < 200:
+            continue
+        Xfk_tr, yfk_tr, ofk_tr, swfk_tr = _build_joint(tr_fk)
+        Xfk_va, yfk_va, ofk_va, swfk_va = _build_joint(va_fk)
+        lco_val_folds.append((Xfk_tr / scale_2d[None, :], yfk_tr, ofk_tr, swfk_tr, Xfk_va, yfk_va, ofk_va, swfk_va))
+
+    best_lams = (600.0, 600.0)
     best_va_ll = float("inf")
-    for l0 in (50.0, 150.0, 400.0, 1000.0, 2500.0):
-        for l1 in (100.0, 300.0, 800.0, 2000.0, 5000.0):
+    for l0 in (150.0, 300.0, 600.0, 1200.0, 2500.0):
+        for l1 in (250.0, 600.0, 1500.0, 4000.0):
             w_cand = _fit_joint_w(X_24_s, y_24, off_24, sw_24, l0, l1)
             z_va = off_25 + X_25 @ w_cand
-            ll_va = float(np.average(np.logaddexp(0.0, z_va) - y_25 * z_va, weights=sw_25))
+            ll_temp = float(np.average(np.logaddexp(0.0, z_va) - y_25 * z_va, weights=sw_25))
+            # Blend 50% temporal 2024->2025 val + 50% internal LCO val
+            lco_sum, lco_wsum = 0.0, 0.0
+            for Xftr, yftr, oftr, swftr, Xfva, yfva, ofva, swfva in lco_val_folds:
+                wf_c = _fit_joint_w(Xftr, yftr, oftr, swftr, l0, l1)
+                zf_v = ofva + Xfva @ wf_c
+                lco_sum += float(np.sum(swfva * (np.logaddexp(0.0, zf_v) - yfva * zf_v)))
+                lco_wsum += float(np.sum(swfva))
+            ll_lco = lco_sum / max(1.0, lco_wsum)
+            ll_va = 0.5 * ll_temp + 0.5 * ll_lco
             if ll_va < best_va_ll:
                 best_va_ll = ll_va
                 best_lams = (l0, l1)
@@ -423,6 +443,7 @@ def main() -> None:
     X_pre_all = eng.pregame_features(ib, ir, ev25_all, ev35_all, exp_gd_pred[15], exp_gd_pred[25])
     pre_sd = np.maximum(X_pre_all[is_train].std(axis=0), 1e-4)
 
+    pre_bounds = [(0.0, None)] * X_pre_all.shape[1]
     def _fit_pre(mask_tr: np.ndarray, lam_pre: float) -> np.ndarray:
         Xs = X_pre_all[mask_tr] / pre_sd[None, :]
         yy, oo = y_win[mask_tr], eta_pre[mask_tr]
@@ -432,12 +453,23 @@ def main() -> None:
             p = 1.0 / (1.0 + np.exp(-np.clip(z, -35.0, 35.0)))
             grad = Xs.T @ (p - yy) + lam_pre * w_s
             return nll + 0.5 * lam_pre * float(np.dot(w_s, w_s)), grad
-        return minimize(_obj, np.zeros(Xs.shape[1]), jac=True, method="L-BFGS-B").x / pre_sd
+        return minimize(_obj, np.zeros(Xs.shape[1]), jac=True, method="L-BFGS-B", bounds=pre_bounds).x / pre_sd
 
-    best_lam_pre, best_pre_va = 1500.0, float("inf")
-    for lp in (100.0, 300.0, 800.0, 1500.0, 3000.0, 6000.0, 12000.0):
-        wc = _fit_pre(is_tr_24, lp)
-        ll_v = logloss(y_win[is_va_25], eta_pre[is_va_25] + X_pre_all[is_va_25] @ wc)
+    best_lam_pre, best_pre_va = 6000.0, float("inf")
+    for lp in (4000.0, 6000.0, 10000.0, 16000.0, 24000.0):
+        # Select via 5-fold internal LCO on 2024->2025 so pregame weights respect pro-draft Nash equilibrium
+        lco_ll, lco_n = 0.0, 0
+        for fk in range(5):
+            has_fk = np.any(champ_folds_5[ib] == fk, axis=1) | np.any(champ_folds_5[ir] == fk, axis=1)
+            tr_fk = is_tr_24 & (~has_fk)
+            va_fk = is_va_25 & has_fk
+            if tr_fk.sum() < 1500 or va_fk.sum() < 200:
+                continue
+            wc = _fit_pre(tr_fk, lp)
+            z_v = eta_pre[va_fk] + X_pre_all[va_fk] @ wc
+            lco_ll += float(np.sum(np.logaddexp(0.0, z_v) - y_win[va_fk] * z_v))
+            lco_n += int(va_fk.sum())
+        ll_v = lco_ll / max(1, lco_n)
         if ll_v < best_pre_va:
             best_pre_va, best_lam_pre = ll_v, lp
 
@@ -478,8 +510,8 @@ def main() -> None:
             continue
         Xf, yf, of, swf = _build_joint(tr_fk)
         wf = _fit_joint_w(Xf / scale_2d[None, :], yf, of, swf, best_lams[0], best_lams[1])
-        s25_f = X_tf25[te_fk] @ (wf[:D] + 0.5 * wf[D:])
-        s34_f = X_tf35[te_fk] @ (wf[:D] + 1.0 * wf[D:])
+        s25_f = X_tf25[te_fk] @ (0.5 * wf[:D] + 0.5 * wf[D:])
+        s34_f = X_tf35[te_fk] @ wf[D:]
         idx_te = np.flatnonzero(te_fk)
         u25 = np.isnan(lco_s25[idx_te])
         lco_s25[idx_te[u25]] = s25_f[u25]

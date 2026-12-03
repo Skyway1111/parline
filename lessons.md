@@ -16,9 +16,9 @@ Unconstrained regularized regression on collinear features will silently **inver
 - **Example:** Unconstrained Ridge flipped `frontline_arch` and `carry_mono_dmg_tax` negative, causing Ivern's partner card to recommend **6 enchanter supports** (which actually win `22.2%` / `-30.7pp` in pro play) and penalize crit ADCs. Adding sign bounds immediately fixed partners *and* improved strict 2026 OOS validation.
 
 ## 3. Gold Is a Proxy for Discrete Item Breakpoints, Not Linear Power
-Treating item count as continuous (`gold / item_cost`) misses two real mechanics of League's item economy:
-- **Sawtooth completions:** Roughly ~45% of a legendary item's combat impact lives in its completed passive/active (Moonstone chain bounce, Redemption active, IE crit multiplier, Sterak's lifeline), not its raw component stats. Modeling `floor(k) + c * frac(k)` — with higher partial efficiency `c` for multiplicative components like Forbidden Idol (`+8%` HSP) than flat stat sticks like Long Sword — strictly beat linear item scaling across 15m, 30m+, 34m+, and 20-fold LCO.
-- **Dead component drag:** Before full build, any champion at a random fight timestamp holds on average $\frac{1}{2} \cdot \text{item\_cost}$ in uncompleted components. Cheap-item buyers (`2,217g` enchanter items) carry ~470g less uncompleted component drag than `3,150g+` bruisers/ADCs, and hit 1-item / 3-item / 4-item breakpoints much earlier.
+Treating item count as naive continuous `gold / item_cost` misses two real mechanics of League's item economy — and evaluating a raw step function at a fixed clock timestamp introduces a third pitfall:
+- **Phase-averaged sawtooth & dead-component drag:** Roughly ~45% of a legendary item's combat impact lives in its completed passive/active (Moonstone chain bounce, Redemption active, IE crit multiplier, Sterak's lifeline), not its raw component stats. However, evaluating a hard step `floor(k) + c * frac(k)` at a deterministic clock timestamp (`15:00`, `25:00`) creates **aliasing noise** (`2.98` vs `3.02` items) because real fight gold fluctuates by `±1,200g`. Averaging a sawtooth over random fight-gold phase yields the clean closed form `k_lin - 0.5 * (1 - c)` (vanishing at full build): zero timestamp aliasing, while preserving exact **dead-component drag** (lower for multiplicative enchanter components like Forbidden Idol `c ≈ 0.70` than flat stat sticks `c ≈ 0.55`, and ~470g lower total uncompleted drag on `2,217g` support items than `3,150g+` carry items).
+- **Keep draft item-economy orthogonal to actual gold diff:** During calibration against fixed Skill+Gold offsets, feeding actual team gold diff into `item_econ_k_eff` injects `2.3×` redundant variance already absorbed by the gold offset and drives the learned weight to zero. Evaluating item-cost completion efficiency at even gold restores a `+4.5σ` to `+5.6σ` signal.
 
 ## 4. Team Gold-Par and Individual Role Gold-Par Answer Different Questions
 A champion's **Team Gold-Par** (`-630g` at 35m) spreads gold across all 5 players. Because 4 teammates still buy standard 3,200g items, team gold-par compresses how much deficit a cheap-economy champion can absorb personally.
@@ -55,4 +55,29 @@ A physically true refinement can fail to improve predictions if pro drafts rarel
 - **Rule:** A/B test every physics change on strict OOS log-loss + LCO. Keep what improves accuracy (sawtooth completions, combat durability/sustain, true damage, defensive no-cross zones); immediately revert what doesn't (defender-aware resistance skew didn't beat the baseline because pro teams almost never draft true mono-damage comps).
 
 ## 10. Audit Weird Boundary Champions to Catch What Aggregate Metrics Hide
-Aggregate metrics (`r`, `ΔLL`, quintiles) are forgiving of canceling errors. The fastest way to uncover broken modeling assumptions is to inspect **archetype-breaking boundary champions** (`Ivern`, `Gwen`, `Ornn`, `Senna`, `Pyke`, `Azir`, `Kayle`, `K'Sante`, `Karthus`) and ask whether their scaling curve, gold-par, item progression, and best/worst partners match domain reality. Every single boundary mismatch almost always traces back to a generalizable missing physical law that improves the entire 173-champion roster once fixed.
+Aggregate metrics (`r`, `ΔLL`, quintiles) are forgiving of canceling errors. The fastest way to uncover broken modeling assumptions is to inspect **archetype-breaking boundary champions** (`Ivern`, `Gwen`, `Ornn`, `Senna`, `Pyke`, `Azir`, `Kayle`, `K'Sante`, `Karthus`, `Kai'Sa`, `Rakan`, `Yuumi`) and ask whether their scaling curve, gold-par, item progression, and best/worst partners match domain reality. Every single boundary mismatch almost always traces back to a generalizable missing physical law that improves the entire 173-champion roster once fixed.
+
+## 11. Fix Kit Classification & Silent Data Bugs Before Adding Complexity
+No downstream physical law can compensate for simulating champions on the wrong items or roles.
+- **Rule:** Audit the entire roster's archetype and role-flag assignments whenever OOS plateaus.
+- **Real bugs that cost massive OOS accuracy:**
+  - Python `ar.get("abilityReliance", 50) or 50` silently converted `0%` ability-reliance pure auto-attackers (`Twitch`, `Vayne`, `Samira`) into `50%` `Trinity + Muramana` casters.
+  - Using post-item Armor (`k3_ar >= 110`) to infer `is_frontliner` leaked `Zhonya's` AP carries (`Sylas`, `Diana`, `Gwen`, `Kassadin`) into tanks — which then masked them out of carry damage shares and triggered fake mono-AD penalties.
+  - Misclassifying `Kai'Sa` as an AP mage (`83%` magic), `Gnar` as a Sunfire tank, `Rakan` as a Nashor's skirmisher, `Azir`/`Kayle` without AA-hypercarry credit, and ranged mages (`Karthus`, `Viktor`, `Taliyah`, `Anivia`) into omnivamp `Riftmaker` bruisers.
+  - Fixing these universal rules alone — without adding a single parameter — cut 2024→2025 validation log-loss by `-0.00118` and drove +60–70% OOS gains.
+- **Rare unique-kit exceptions:** Keep almost all rules universal; reserve individual kit rules strictly for mechanics no other champion shares (e.g., `Yuumi` being permanently attached and untargetable so her personal HP bar is irrelevant in 5v5 targeting).
+
+## 12. Single-Target Burst / Assassins Collapse at Equal Gold in Pro 5v5
+Assassins and low-AoE single-target burst kits (`LeBlanc`, `Akali`, `Ahri`, `Pyke`, `Nocturne`) are **snowball tempo champions**, not equal-gold 5v5 teamfighters.
+- **Rule:** Explicitly model `assassin_burst_tax` (assassin archetype + low-`aoe_splash` single-target burst ratio on non-hypercarries) and wide-area immobilizing CC (`bin_cc_immob` + AoE CC ultimates like `Maokai`, `Orianna`, `Wukong`, `Malphite`).
+- **Effect:** At equal gold (`15m–35m+`), single-target pick kits show a `-5σ` to `-6σ` deficit against organized peel, shields, and AoE CC — adding this single universal law was the largest standalone OOS and Zero-Shot LCO improvement (`LCO25: -0.00107 → -0.00189`).
+
+## 13. Teamfight Auto-Attack Scaling Follows 2D Threat Geometry ($R^2$)
+In 5v5 teamfights, an auto-attack hypercarry's safe DPS uptime and reachable threat zone scale with the **area** of their attack range ($\propto R^2$), not linearly with $R$.
+- **Rule:** Weight sustained AA hypercarry scaling (including magic-damage AA carries like `Azir` and `Kayle`) by `(combat_rng / 600)^2`, cleanly separating 650+ range carries (`Caitlyn`, `Jinx`, `Tristana`, `Kog'Maw`, `Azir`) from 500-range skirmishers (`Lucian`, `Samira`).
+
+## 14. Pro Pregame Drafts Approximate a Nash Equilibrium; Conditioning on Gold Breaks It Open
+Pro teams do not draft randomly: they actively trade early gold generation (`exp_gd15/25`) against late even-gold teamfight scaling (`even25/35`).
+- **Rule:** Never feed season-meta biases (like raw team AP share, which swung between 2024–2025 and 2026) or double-counted comp tags into a pregame combiner. Use a lean, heavily LCO-regularized combiner over pure physics (`even25`, `even35`, `exp_gd15`, `exp_gd25`).
+- **Consequence:** Pregame draft log-loss gain over team skill is naturally tiny (`~-0.00005`), whereas conditioning on actual game gold at `15m–34m+` breaks the early-vs-late equilibrium open and amplifies the same physics signal by **>150×** (`-0.00220` at 15m → `-0.00817` at 34m+).
+- **Tune regularization with LCO:** Selecting L2 regularization via internal **5-fold Leave-Champions-Out** (blended with temporal val) prevents overfitting to small champion subclasses and simultaneously improves both strict 2026 OOS and unseen-champion LCO.
