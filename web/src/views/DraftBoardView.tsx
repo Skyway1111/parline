@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { api, BoardAnalysis, BoardEngineLine, MetaPayload } from "../api";
 import type { BoardHandoff } from "./ProGamesView";
 import { ChampChip, ChampIcon, fmtGold, fmtGoldK, fmtPP, InfoTip, labelRole, labelUnit, ScalingCurve, Side, SIDE_NAME, sideOf, Stat } from "../ui";
@@ -357,7 +357,7 @@ export function DraftBoardView({
       </div>
 
       {showFearless && (
-        <div className="panel stack">
+        <div className="panel stack drawer">
           <div>
             <div className="panel-title">
               <span>Fearless locks</span>
@@ -449,10 +449,10 @@ export function DraftBoardView({
 
       <div className="chess-shell">
         <div className="eval-bar display" role="img" aria-label={`Blue ${evalBlue.toFixed(1)}%, Red ${(100 - evalBlue).toFixed(1)}%`}>
-          <span>{(100 - evalBlue).toFixed(0)}</span>
+          <span style={{ "--n": 100 - Math.round(evalBlue) } as CSSProperties} />
           <div className="eval-bar-blue" style={{ height: `${evalBarPct}%` }} />
           <div className="eval-bar-par" />
-          <span>{evalBlue.toFixed(0)}</span>
+          <span style={{ "--n": Math.round(evalBlue) } as CSSProperties} />
         </div>
 
         <div className="panel board">
@@ -561,7 +561,7 @@ export function DraftBoardView({
           )}
         </div>
 
-        <div className="panel engine">
+        <div className={`panel engine ${busy ? "busy" : ""}`}>
           <div className="panel-title">
             <span>
               Engine lines

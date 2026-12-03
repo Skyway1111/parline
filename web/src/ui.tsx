@@ -1,5 +1,12 @@
 import { createContext, ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { AssetsManifest } from "./api";
+
+/** Runs a state change as a view transition, so the browser cross-fades the page and slides shared marks. */
+export function withTransition(update: () => void) {
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) update();
+  else document.startViewTransition(() => flushSync(update));
+}
 
 export const AssetsContext = createContext<AssetsManifest>({ champions: {}, items: {}, teams: {} });
 
@@ -244,7 +251,7 @@ export function useSplit(y: number, w: number, h: number) {
   };
 }
 
-/** Even-gold win % from 10 to 40 minutes, with the gold par printed under each tick. */
+/** Even-gold win % from 10 to 40 minutes, with the gold par printed under each tick. Marks morph when the position changes. */
 export function ScalingCurve({
   points,
   tone,
@@ -261,29 +268,33 @@ export function ScalingCurve({
   const y50 = y(50);
   const split = useSplit(y50, 540, 178);
   if (points.length < 2) return null;
-  const line = points.map((p) => `${x(p.minute)},${y(p.win)}`).join(" ");
-  const area = `${x(points[0].minute)},${y50} ${line} ${x(points[points.length - 1].minute)},${y50}`;
+  const line = `M${points.map((p) => `${x(p.minute)},${y(p.win)}`).join("L")}`;
+  const area = `${line}L${x(points[points.length - 1].minute)},${y50}L${x(points[0].minute)},${y50}Z`;
 
   return (
     <svg className="chart" viewBox="0 0 540 178" role="img" aria-label="Win rate at even gold by game minute, with gold par">
       {split.defs}
-      <line className="grid" x1="44" x2="528" y1={y(hi)} y2={y(hi)} />
-      <line className="grid" x1="44" x2="528" y1={y(lo)} y2={y(lo)} />
-      <line className="base" x1="44" x2="528" y1={y50} y2={y50} />
+      <line className="grid" x1="44" x2="528" y1="28" y2="28" />
+      <line className="grid" x1="44" x2="528" y1="132" y2="132" />
       <g textAnchor="end">
-        <text x="38" y={y(hi) + 4}>{hi}%</text>
-        <text x="38" y={y50 + 4}>50%</text>
-        <text x="38" y={y(lo) + 4}>{lo}%</text>
+        <text x="38" y="32">{hi}%</text>
+        <text x="38" y="136">{lo}%</text>
         <text className="fill-gold" x="38" y="170">Par</text>
+        <g className="move" style={{ transform: `translateY(${y50}px)` }}>
+          <line className="base" x1="44" x2="528" />
+          <text x="38" y="4">50%</text>
+        </g>
       </g>
-      <polygon className={`fill-${up} wash`} clipPath={split.above} points={area} />
-      <polygon className={`fill-${down} wash`} clipPath={split.below} points={area} />
-      <polyline className="line" points={line} />
-      <g textAnchor="middle">
+      <g className="plot" textAnchor="middle">
+        <path className={`fill-${up} wash`} clipPath={split.above} d={area} />
+        <path className={`fill-${down} wash`} clipPath={split.below} d={area} />
+        <path className="line" d={line} />
         {points.map((p) => (
           <g key={p.minute}>
-            <circle className={`dot fill-${p.win >= 50 ? up : down}`} cx={x(p.minute)} cy={y(p.win)} r="4.5" />
-            <text className="val" x={x(p.minute)} y={y(p.win) - 10}>{p.win.toFixed(1)}</text>
+            <g className="move" style={{ transform: `translate(${x(p.minute)}px, ${y(p.win)}px)` }}>
+              <circle className={`dot fill-${p.win >= 50 ? up : down}`} r="4.5" />
+              <text className="val" y="-10">{p.win.toFixed(1)}</text>
+            </g>
             <text x={x(p.minute)} y="152">{p.minute}m</text>
             <text className={`fill-${p.par <= 0 ? up : down}`} x={x(p.minute)} y="170">{fmtGoldK(p.par)}</text>
           </g>
@@ -304,12 +315,14 @@ export function ParSpark({ gd15, gd25, par25 }: { gd15: number; gd25: number | n
   return (
     <svg className="parspark" width="76" height="30" viewBox="0 0 76 30" aria-hidden="true">
       {split.defs}
-      <polygon className="fill-blue" opacity="0.28" clipPath={split.above} points={area} />
-      <polygon className="fill-red" opacity="0.28" clipPath={split.below} points={area} />
       <line x1="0" x2="76" y1="15" y2="15" stroke="var(--border-strong)" />
-      <polyline points={line} fill="none" stroke="var(--text)" strokeWidth="1.5" strokeLinejoin="round" />
-      {gd25 != null && <line x1="55" x2="74" y1={y(par25)} y2={y(par25)} stroke="var(--gold)" strokeWidth="2.5" strokeLinecap="round" />}
-      <circle className={`fill-${sideOf(end.v)}`} cx={end.x} cy={y(end.v)} r="3" />
+      <g className="plot">
+        <polygon className="fill-blue" opacity="0.28" clipPath={split.above} points={area} />
+        <polygon className="fill-red" opacity="0.28" clipPath={split.below} points={area} />
+        <polyline points={line} fill="none" stroke="var(--text)" strokeWidth="1.5" strokeLinejoin="round" />
+        {gd25 != null && <line x1="55" x2="74" y1={y(par25)} y2={y(par25)} stroke="var(--gold)" strokeWidth="2.5" strokeLinecap="round" />}
+        <circle className={`fill-${sideOf(end.v)}`} cx={end.x} cy={y(end.v)} r="3" />
+      </g>
     </svg>
   );
 }

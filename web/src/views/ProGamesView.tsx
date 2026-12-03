@@ -97,21 +97,23 @@ function GoldChart({ game: g, physics }: { game: ProGameDetail["game"]; physics:
         <text x="42" y="104">0</text>
         <text x="42" y={y(-top) + 4}>−{top / 1000}k</text>
       </g>
-      <polygon className="fill-blue wash" clipPath={split.above} points={area} />
-      <polygon className="fill-red wash" clipPath={split.below} points={area} />
-      <polyline className="exp-line" points={path(exp)} />
-      <polyline className="par-line" points={path(par)} />
-      <polyline className="line" points={line} />
       <g textAnchor="middle">
-        {actual.map((p) => (
-          <g key={p.m}>
-            <circle className={`dot fill-${sideOf(p.v)}`} cx={x(p.m)} cy={y(p.v)} r="4.5" />
-            <text className="val" x={x(p.m)} y={y(p.v) + (p.v >= 0 ? -10 : 18)}>{fmtGoldK(p.v)}</text>
-          </g>
-        ))}
         {mins.map((m) => (
           <text key={m} x={x(m)} y="200">{m}m</text>
         ))}
+        <g className="plot">
+          <polygon className="fill-blue wash" clipPath={split.above} points={area} />
+          <polygon className="fill-red wash" clipPath={split.below} points={area} />
+          <polyline className="exp-line" points={path(exp)} />
+          <polyline className="par-line" points={path(par)} />
+          <polyline className="line" points={line} />
+          {actual.map((p) => (
+            <g key={p.m}>
+              <circle className={`dot fill-${sideOf(p.v)}`} cx={x(p.m)} cy={y(p.v)} r="4.5" />
+              <text className="val" x={x(p.m)} y={y(p.v) + (p.v >= 0 ? -10 : 18)}>{fmtGoldK(p.v)}</text>
+            </g>
+          ))}
+        </g>
       </g>
     </svg>
   );
@@ -140,10 +142,10 @@ function EvalGraph({ audit, onBranch }: { audit: ProGameDetail["draft_audit"]; o
         <text x="42" y={y50 + 4}>50%</text>
         <text x="42" y={y(lo) + 4}>{lo}%</text>
       </g>
-      <polygon className="fill-blue wash" clipPath={split.above} points={area} />
-      <polygon className="fill-red wash" clipPath={split.below} points={area} />
-      <polyline className="line" points={line} />
-      <g textAnchor="middle">
+      <g className="plot" textAnchor="middle">
+        <polygon className="fill-blue wash" clipPath={split.above} points={area} />
+        <polygon className="fill-red wash" clipPath={split.below} points={area} />
+        <polyline className="line" points={line} />
         {pts.map((p, i) => (
           <g key={i} className={i ? "hit" : undefined} onClick={i ? () => onBranch(Math.max(0, p.seq - 1)) : undefined}>
             {i > 0 && <title>{`${p.label} ${p.champion}: Blue ${p.wp.toFixed(1)}%. Open the board before this pick.`}</title>}
@@ -368,7 +370,7 @@ export function ProGamesView({
                   <span><i className="par" />Par</span>
                   <span><i className="exp" />Lead the draft predicted</span>
                 </div>
-                <GoldChart game={g} physics={phys} />
+                <GoldChart key={g.game_id} game={g} physics={phys} />
               </div>
 
               <div className="panel">
@@ -383,7 +385,7 @@ export function ProGamesView({
                   <span><i className="sw red" />{g.red_team} pick</span>
                   <span>Above 50% favours Blue</span>
                 </div>
-                <EvalGraph audit={audit} onBranch={(ply) => openGameInBoard(detail, ply)} />
+                <EvalGraph key={g.game_id} audit={audit} onBranch={(ply) => openGameInBoard(detail, ply)} />
               </div>
             </div>
 
@@ -643,7 +645,7 @@ export function ProGamesView({
       {pager}
 
       {total > 0 && (
-        <div className="panel flush">
+        <div className={`panel flush ${listBusy ? "busy" : ""}`}>
           <div className="ledger-head">
             <span>Date</span>
             <span>Match</span>

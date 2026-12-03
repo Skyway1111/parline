@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, MetaPayload } from "./api";
-import { AssetsContext, labelRole, Stat } from "./ui";
+import { AssetsContext, labelRole, Stat, withTransition } from "./ui";
 import { BoardHandoff, ProGamesView } from "./views/ProGamesView";
 import { ChampionView } from "./views/ChampionView";
 import { DraftBoardView } from "./views/DraftBoardView";
@@ -37,15 +37,19 @@ export function App() {
   }, [tab]);
 
   const switchTab = (next: TabId) => {
-    setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
-    setTab(next);
+    withTransition(() => {
+      setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
+      setTab(next);
+    });
   };
 
   const toggleTheme = () => {
     const root = document.documentElement;
     const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    root.dataset.theme = dark ? "light" : "dark";
-    localStorage.setItem("theme", root.dataset.theme);
+    withTransition(() => {
+      root.dataset.theme = dark ? "light" : "dark";
+    });
+    localStorage.setItem("theme", dark ? "light" : "dark");
   };
 
   const openChampion = (champ: string, role?: string) => {
