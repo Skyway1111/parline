@@ -1494,7 +1494,7 @@ class PurePhysicsEngine:
                     "lane_win_pct": round(float(_sigmoid(sc_m[idx, ri] * 1.1) * 100.0), 1),
                     "delta_win_pp": round(wp25 - 50.0, 2),
                 })
-            matchups.sort(key=lambda x: x["delta_win_pp"], reverse=True)
+            matchups.sort(key=lambda x: x["delta_gd15"], reverse=True)
 
         # Average 2nd-order partner synergy across 3 diverse balanced contexts (mix of tank/playmaker sup & crit/caster ADC)
         syn_contexts = [
