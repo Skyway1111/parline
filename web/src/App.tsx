@@ -280,6 +280,53 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
                 </table>
               </div>
             </div>
+
+            {rep.calibration?.tf_2026_oos && (
+              <div>
+                <div className="sub-title">
+                  Strict 2026 OOS &amp; 20-fold Zero-Shot LCO log-loss (vs. champion-blind skill + gold)
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Horizon</th>
+                      <th>2026 OOS games</th>
+                      <th>Skill + gold LL</th>
+                      <th>+ Pure physics LL</th>
+                      <th>Log-loss Δ</th>
+                      <th>Zero-shot LCO Δ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(["15m", "25m", "30m+", "34m+", "pregame"] as const).map((k) => {
+                      const row = rep.calibration.tf_2026_oos[k];
+                      if (!row) return null;
+                      const lco =
+                        k === "25m"
+                          ? rep.calibration.lco_25m_delta_ll
+                          : k === "34m+"
+                          ? rep.calibration.lco_34m_delta_ll
+                          : null;
+                      return (
+                        <tr key={k}>
+                          <td className="strong">{k === "pregame" ? "Pre-game" : k}</td>
+                          <td className="num muted">{row.n?.toLocaleString()}</td>
+                          <td className="num">{row.base_ll?.toFixed(5)}</td>
+                          <td className="num">{row.plus_phys_ll?.toFixed(5)}</td>
+                          <td className={`num strong ${row.delta_ll < 0 ? "pos" : "neg"}`}>
+                            {row.delta_ll >= 0 ? "+" : ""}
+                            {row.delta_ll?.toFixed(5)}
+                          </td>
+                          <td className={`num ${lco != null && lco < 0 ? "pos strong" : "dim"}`}>
+                            {lco != null ? `${lco >= 0 ? "+" : ""}${lco.toFixed(5)}` : "—"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </>
         )}
       </div>

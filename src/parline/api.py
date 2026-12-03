@@ -393,9 +393,12 @@ async def api_board_analyze(req: BoardAnalyzeRequest) -> dict[str, Any]:
 
 @app.get("/api/validation/summary")
 async def api_validation_summary() -> dict[str, Any]:
-    """Read-only Large-n Pro Validation Bench summary (zero outcome ingestion)."""
+    """Read-only Large-n Pro Validation Bench summary + live calibration OOS/LCO metrics."""
     st = get_store()
-    return st.validation_report
+    return {
+        **st.validation_report,
+        "calibration": st.physics.weights.get("meta", {}),
+    }
 
 
 @app.post("/api/draft/analyze")

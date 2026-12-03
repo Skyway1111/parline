@@ -50,7 +50,8 @@ def _sigmoid(z: np.ndarray) -> np.ndarray:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--save", action="store_true", help="Write validation report JSON for the Parline UI")
+    parser.add_argument("--no-save", action="store_true", help="Skip writing data/physics_validation_report.json")
+    parser.add_argument("--save", action="store_true", help="(Deprecated; saving is now enabled by default)")
     args = parser.parse_args()
 
     t0 = time.perf_counter()
@@ -382,7 +383,7 @@ def main() -> None:
     ms_130 = (time.perf_counter() - t_s) * 1000.0
     print(f"\n[SPEED] 130 counterfactual 5v5 drafts: {ms_130:.1f}ms | Full validation runtime: {time.perf_counter()-t0:.2f}s")
 
-    if args.save:
+    if not args.no_save:
         report = {
             "engine_version": 2,
             "games_evaluated": n_tot,

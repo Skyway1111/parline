@@ -3,7 +3,7 @@
   "games_evaluated": 28431,
   "even15_games": 9480,
   "large_n_1v1_pairs": 607,
-  "lane_1v1_all_spearman": 0.793,
+  "lane_1v1_all_spearman": 0.789,
   "lane_1v1_all_sign_acc": 92.1,
   "lane_1v1_by_role": {
     "top": {
@@ -15,24 +15,24 @@
     },
     "jng": {
       "pairs": 123,
-      "spearman_r": 0.904,
+      "spearman_r": 0.906,
       "sign_acc_100g": 96.4,
       "sig_pairs": 84,
       "mae_gold": 84.0
     },
     "mid": {
       "pairs": 131,
-      "spearman_r": 0.782,
+      "spearman_r": 0.781,
       "sign_acc_100g": 88.8,
       "sig_pairs": 80,
       "mae_gold": 106.0
     },
     "bot": {
       "pairs": 134,
-      "spearman_r": 0.711,
+      "spearman_r": 0.705,
       "sign_acc_100g": 87.9,
       "sig_pairs": 91,
-      "mae_gold": 136.0
+      "mae_gold": 144.0
     },
     "sup": {
       "pairs": 103,
@@ -43,173 +43,173 @@
     }
   },
   "scaling_slope_champions": 122,
-  "scaling_slope_spearman": 0.211,
-  "scaling_slope_sign_acc": 53.4,
-  "team_gd15_spearman": 0.184,
+  "scaling_slope_spearman": 0.188,
+  "scaling_slope_sign_acc": 55.2,
+  "team_gd15_spearman": 0.182,
   "quintiles_all": [
     {
       "q": "Q1",
-      "pred_mean": 47.9,
+      "pred_mean": 47.7,
       "n": 5686,
-      "actual_wr": 49.88,
-      "actual_gd15": 556.0
+      "actual_wr": 50.67,
+      "actual_gd15": 609.0
     },
     {
       "q": "Q2",
-      "pred_mean": 49.2,
+      "pred_mean": 49.1,
       "n": 5686,
-      "actual_wr": 52.0,
-      "actual_gd15": 369.0
+      "actual_wr": 51.39,
+      "actual_gd15": 348.0
     },
     {
       "q": "Q3",
       "pred_mean": 50.0,
       "n": 5686,
-      "actual_wr": 53.64,
-      "actual_gd15": 304.0
+      "actual_wr": 54.41,
+      "actual_gd15": 324.0
     },
     {
       "q": "Q4",
       "pred_mean": 50.9,
       "n": 5686,
-      "actual_wr": 55.28,
-      "actual_gd15": 197.0
+      "actual_wr": 54.47,
+      "actual_gd15": 207.0
     },
     {
       "q": "Q5",
-      "pred_mean": 52.2,
+      "pred_mean": 52.4,
       "n": 5687,
-      "actual_wr": 56.29,
-      "actual_gd15": 47.0
+      "actual_wr": 56.15,
+      "actual_gd15": -15.0
     }
   ],
   "quintiles_even15": [
     {
       "q": "Q1",
-      "pred_mean": 40.1,
+      "pred_mean": 40.0,
       "n": 1896,
-      "actual_wr": 44.25
+      "actual_wr": 44.51
     },
     {
       "q": "Q2",
-      "pred_mean": 46.3,
+      "pred_mean": 46.2,
       "n": 1896,
-      "actual_wr": 47.1
+      "actual_wr": 46.73
     },
     {
       "q": "Q3",
-      "pred_mean": 50.2,
+      "pred_mean": 50.1,
       "n": 1896,
-      "actual_wr": 52.43
+      "actual_wr": 51.42
     },
     {
       "q": "Q4",
       "pred_mean": 54.1,
       "n": 1896,
-      "actual_wr": 52.27
+      "actual_wr": 53.27
     },
     {
       "q": "Q5",
-      "pred_mean": 60.5,
+      "pred_mean": 60.6,
       "n": 1896,
-      "actual_wr": 58.7
+      "actual_wr": 58.81
     }
   ],
   "deconfounded_oos_2026": {
     "oos_2026_late34_quartiles": [
       {
         "q": "Q1",
-        "even35_pct": 40.0,
+        "even35_pct": 39.5,
         "n": 651,
-        "deconf_resid_pp": -7.57
+        "deconf_resid_pp": -7.48
       },
       {
         "q": "Q2",
-        "even35_pct": 47.3,
+        "even35_pct": 47.2,
         "n": 651,
-        "deconf_resid_pp": -3.06
+        "deconf_resid_pp": -2.56
       },
       {
         "q": "Q3",
-        "even35_pct": 52.6,
+        "even35_pct": 52.8,
         "n": 651,
-        "deconf_resid_pp": 2.89
+        "deconf_resid_pp": 1.52
       },
       {
         "q": "Q4",
-        "even35_pct": 60.5,
+        "even35_pct": 61.1,
         "n": 651,
-        "deconf_resid_pp": 7.42
+        "deconf_resid_pp": 8.2
       }
     ],
     "calibration_meta": {
       "lane_2026_oos": {
         "top": {
           "game_r_2026": 0.256,
-          "game_r_lco_2026": 0.207,
+          "game_r_lco_2026": 0.206,
           "pairs_2026": 92,
           "pair_spearman_2026": 0.663,
-          "pair_spearman_lco_2026": 0.534,
-          "pair_sign_acc_2026": 82.9,
+          "pair_spearman_lco_2026": 0.532,
+          "pair_sign_acc_2026": 81.6,
           "pair_mae_2026": 253.0,
           "top_drivers": {
-            "lv3_lanchester_hp": 323.8,
-            "lv6_lanchester_hp": 163.5,
-            "gold_elast": 138.7,
-            "lv6_ult_spike": 68.6,
-            "item_cost_500": 65.3,
-            "lv3_lanchester_poke": -57.2
+            "lv3_lanchester_hp": 327.5,
+            "lv6_lanchester_hp": 165.2,
+            "gold_elast": 139.3,
+            "lv6_ult_spike": 68.4,
+            "item_cost_500": 66.2,
+            "lv3_lanchester_poke": -57.9
           }
         },
         "jng": {
-          "game_r_2026": 0.195,
+          "game_r_2026": 0.196,
           "game_r_lco_2026": 0.192,
           "pairs_2026": 88,
-          "pair_spearman_2026": 0.58,
-          "pair_spearman_lco_2026": 0.575,
+          "pair_spearman_2026": 0.587,
+          "pair_spearman_lco_2026": 0.577,
           "pair_sign_acc_2026": 77.6,
-          "pair_mae_2026": 176.0,
+          "pair_mae_2026": 175.0,
           "top_drivers": {
-            "lv3_lanchester_hp": 271.2,
-            "gold_elast": 201.1,
-            "jg_sust_log": -127.0,
-            "manaless": 121.4,
-            "jg_clear_log": -114.7,
-            "global_reach": 98.2
+            "lv3_lanchester_hp": 281.7,
+            "gold_elast": 201.6,
+            "jg_clear_log": -121.7,
+            "manaless": 121.6,
+            "jg_sust_log": -114.1,
+            "k1_dmg_log": 103.0
           }
         },
         "mid": {
           "game_r_2026": 0.194,
-          "game_r_lco_2026": 0.129,
+          "game_r_lco_2026": 0.128,
           "pairs_2026": 106,
-          "pair_spearman_2026": 0.699,
-          "pair_spearman_lco_2026": 0.465,
+          "pair_spearman_2026": 0.698,
+          "pair_spearman_lco_2026": 0.466,
           "pair_sign_acc_2026": 87.5,
           "pair_mae_2026": 156.0,
           "top_drivers": {
-            "lv6_lanchester_hp": -618.2,
-            "lv3_lanchester_hp": 466.5,
+            "lv6_lanchester_hp": -618.8,
+            "lv3_lanchester_hp": 466.6,
             "lv3_burst_log": 147.6,
-            "is_stacker": -120.2,
-            "lv3_ar_15": 112.9,
-            "lv3_hp_100": 111.9
+            "is_stacker": -120.1,
+            "lv3_ar_15": 112.3,
+            "lv3_hp_100": 111.4
           }
         },
         "bot": {
-          "game_r_2026": 0.104,
-          "game_r_lco_2026": 0.054,
+          "game_r_2026": 0.101,
+          "game_r_lco_2026": 0.056,
           "pairs_2026": 99,
           "pair_spearman_2026": 0.324,
-          "pair_spearman_lco_2026": 0.008,
+          "pair_spearman_lco_2026": 0.012,
           "pair_sign_acc_2026": 69.6,
-          "pair_mae_2026": 174.0,
+          "pair_mae_2026": 177.0,
           "top_drivers": {
-            "lv3_lanchester_hp": -750.3,
-            "gold_elast": -318.4,
-            "senna_fasting": -296.7,
-            "is_stacker": -280.7,
-            "is_tank": -259.1,
-            "is_frontliner": 228.8
+            "lv3_lanchester_hp": -619.4,
+            "senna_fasting": -273.7,
+            "is_tank": -262.1,
+            "lv6_lanchester_hp": -257.0,
+            "is_enchanter": -252.4,
+            "is_stacker": -248.4
           }
         },
         "sup": {
@@ -233,125 +233,125 @@
       "team_gd_2026_oos": {
         "10": {
           "deconf_spearman_2026": 0.158,
-          "raw_spearman_2026": 0.185,
-          "deconf_r2_2026": 0.0261
+          "raw_spearman_2026": 0.184,
+          "deconf_r2_2026": 0.0263
         },
         "15": {
-          "deconf_spearman_2026": 0.153,
-          "raw_spearman_2026": 0.186,
-          "deconf_r2_2026": 0.0235
+          "deconf_spearman_2026": 0.152,
+          "raw_spearman_2026": 0.184,
+          "deconf_r2_2026": 0.0231
         },
         "20": {
-          "deconf_spearman_2026": 0.135,
-          "raw_spearman_2026": 0.165,
-          "deconf_r2_2026": 0.0182
+          "deconf_spearman_2026": 0.132,
+          "raw_spearman_2026": 0.163,
+          "deconf_r2_2026": 0.0174
         },
         "25": {
-          "deconf_spearman_2026": 0.11,
-          "raw_spearman_2026": 0.134,
-          "deconf_r2_2026": 0.012
+          "deconf_spearman_2026": 0.111,
+          "raw_spearman_2026": 0.135,
+          "deconf_r2_2026": 0.0119
         }
       },
       "tf_2026_oos": {
         "15m": {
           "n": 8926,
           "base_ll": 0.48504,
-          "plus_phys_ll": 0.47956,
-          "delta_ll": -0.00548
+          "plus_phys_ll": 0.47928,
+          "delta_ll": -0.00576
         },
         "25m": {
           "n": 7954,
           "base_ll": 0.36263,
-          "plus_phys_ll": 0.35808,
-          "delta_ll": -0.00454
+          "plus_phys_ll": 0.3577,
+          "delta_ll": -0.00493
         },
         "30m+": {
           "n": 5187,
           "base_ll": 0.50786,
-          "plus_phys_ll": 0.49779,
-          "delta_ll": -0.01007
+          "plus_phys_ll": 0.49721,
+          "delta_ll": -0.01065
         },
         "34m+": {
           "n": 2604,
           "base_ll": 0.63772,
-          "plus_phys_ll": 0.6274,
-          "delta_ll": -0.01031
+          "plus_phys_ll": 0.6271,
+          "delta_ll": -0.01062
         },
         "pregame": {
           "n": 9100,
           "base_ll": 0.60367,
-          "plus_phys_ll": 0.6034,
-          "delta_ll": -0.00026
+          "plus_phys_ll": 0.60334,
+          "delta_ll": -0.00033
         }
       },
-      "lco_25m_delta_ll": -0.00354,
-      "lco_34m_delta_ll": -0.00953
+      "lco_25m_delta_ll": -0.0041,
+      "lco_34m_delta_ll": -0.00986
     }
   },
   "sanity_checks": [
     {
       "title": "Worlds G4 \u00b7 Gen.G vs BLG",
-      "blue_win_pct": 50.29,
-      "even_15m": 48.1,
-      "even_25m": 46.6,
-      "even_40m": 44.8,
-      "exp_gd25": 1067.0,
-      "par_25m": 290.0
+      "blue_win_pct": 49.58,
+      "even_15m": 45.2,
+      "even_25m": 43.8,
+      "even_40m": 41.7,
+      "exp_gd25": 1104.0,
+      "par_25m": 536.0
     },
     {
       "title": "Zoe vs Azir Mid (Symmetric Mirror)",
-      "blue_win_pct": 49.34,
-      "even_15m": 44.6,
-      "even_25m": 43.6,
-      "even_40m": 42.6,
-      "exp_gd25": 796.0,
-      "par_25m": 554.0
+      "blue_win_pct": 49.82,
+      "even_15m": 46.7,
+      "even_25m": 45.9,
+      "even_40m": 44.9,
+      "exp_gd25": 791.0,
+      "par_25m": 360.0
     },
     {
       "title": "Ivern + Tank Sup vs Lee Sin",
-      "blue_win_pct": 49.94,
-      "even_15m": 55.9,
-      "even_25m": 58.0,
-      "even_40m": 55.6,
-      "exp_gd25": -1771.0,
-      "par_25m": -694.0
+      "blue_win_pct": 49.72,
+      "even_15m": 54.7,
+      "even_25m": 57.2,
+      "even_40m": 54.4,
+      "exp_gd25": -1881.0,
+      "par_25m": -624.0
     },
     {
       "title": "Ivern + Enchanter Sup (0-Frontline Trap)",
-      "blue_win_pct": 50.42,
-      "even_15m": 53.1,
-      "even_25m": 57.8,
-      "even_40m": 58.1,
-      "exp_gd25": -1555.0,
-      "par_25m": -677.0
+      "blue_win_pct": 50.32,
+      "even_15m": 52.1,
+      "even_25m": 57.4,
+      "even_40m": 57.6,
+      "exp_gd25": -1692.0,
+      "par_25m": -642.0
     },
     {
       "title": "4-AD Comp vs Double-Tank AP",
-      "blue_win_pct": 48.45,
-      "even_15m": 39.2,
-      "even_25m": 36.0,
-      "even_40m": 37.8,
-      "exp_gd25": 1553.0,
-      "par_25m": 1239.0
+      "blue_win_pct": 48.68,
+      "even_15m": 40.4,
+      "even_25m": 38.6,
+      "even_40m": 38.9,
+      "exp_gd25": 1489.0,
+      "par_25m": 993.0
     },
     {
       "title": "Topside 3-AP Tax vs Balanced Dive",
-      "blue_win_pct": 51.69,
-      "even_15m": 53.0,
-      "even_25m": 54.4,
-      "even_40m": 57.3,
-      "exp_gd25": 153.0,
+      "blue_win_pct": 51.79,
+      "even_15m": 53.6,
+      "even_25m": 54.5,
+      "even_40m": 57.2,
+      "exp_gd25": 181.0,
       "par_25m": -378.0
     },
     {
       "title": "Scaling Clock \u00b7 Jinx/Lulu vs Dive",
-      "blue_win_pct": 48.59,
-      "even_15m": 42.9,
-      "even_25m": 40.5,
-      "even_40m": 39.1,
-      "exp_gd25": 872.0,
-      "par_25m": 835.0
+      "blue_win_pct": 49.15,
+      "even_15m": 45.9,
+      "even_25m": 43.3,
+      "even_40m": 42.0,
+      "exp_gd25": 879.0,
+      "par_25m": 571.0
     }
   ],
-  "ms_per_130_drafts": 103.5
+  "ms_per_130_drafts": 108.5
 }
