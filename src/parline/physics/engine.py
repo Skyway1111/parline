@@ -400,7 +400,18 @@ class PurePhysicsEngine:
                     continue
                 self.attr["af_terrain"][i] = 1.0 if any(float(afd.get(f"{s}_has_terrain", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
                 self.attr["af_persistent_aoe"][i] = 1.0 if any(float(afd.get(f"{s}_has_persistent_aoe", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
-                u_cnt = sum(float(afd.get(f"{s}_has_untargetable", 0.0) or 0.0) + float(afd.get(f"{s}_has_invulnerable", 0.0) or 0.0) for s in ("P", "Q", "W", "E", "R"))
+                # Exclude non-revive ally-removal/stasis ultimates (Kalista R, Tahm Kench R, Galio R, Ryze R):
+                # pulling an ally out of combat is not a combat-active target-acquisition reset like Gwen W / Xayah R / Zaahen P.
+                u_cnt = sum(
+                    float(afd.get(f"{s}_has_untargetable", 0.0) or 0.0) + float(afd.get(f"{s}_has_invulnerable", 0.0) or 0.0)
+                    for s in ("P", "Q", "W", "E", "R")
+                    if not (
+                        s == "R"
+                        and float(afd.get("R_affects_allies", 0.0) or 0.0) > 0.5
+                        and float(afd.get("R_has_untargetable", 0.0) or 0.0) > 0.5
+                        and float(afd.get("R_has_revive", 0.0) or 0.0) < 0.5
+                    )
+                )
                 if ch == "Yuumi":
                     u_cnt = max(u_cnt, 1.0)
                 self.attr["af_untargetable"][i] = min(u_cnt, 2.0)
