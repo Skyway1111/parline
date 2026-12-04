@@ -843,7 +843,6 @@ export function VisualizerView({
                           const bv = Number(b[k] ?? 0);
                           return expChart === "bar" && expBarDir === "desc" ? bv - av : av - bv;
                         })
-                        .slice(0, 30)
                         .map((r) => (
                           <tr
                             key={`${r.champion}-${r.role}`}
