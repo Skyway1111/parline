@@ -327,6 +327,49 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
                 </table>
               </div>
             )}
+
+            {Array.isArray(rep.calibration?.feature_snr) && rep.calibration.feature_snr.length > 0 && (
+              <details>
+                <summary className="sub-title" style={{ cursor: "pointer", userSelect: "none" }}>
+                  Variable signal-to-noise audit ({rep.calibration.feature_snr.length} active physics laws — click to expand)
+                </summary>
+                <div style={{ marginTop: 8, maxHeight: 320, overflowY: "auto" }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Variable</th>
+                        <th>25m OOS (mN)</th>
+                        <th>34m+ OOS (mN)</th>
+                        <th>OOS / Train</th>
+                        <th>Champ agree</th>
+                        <th>VIF</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rep.calibration.feature_snr.map((row: any) => (
+                        <tr key={row.feature}>
+                          <td className="strong xs" style={{ fontFamily: "ui-monospace, monospace" }}>{row.feature}</td>
+                          <td className={`num ${row.oos25_mn >= 0 ? "pos" : "neg"}`}>
+                            {row.oos25_mn >= 0 ? "+" : ""}
+                            {row.oos25_mn.toFixed(2)}
+                          </td>
+                          <td className={`num ${row.oos34_mn >= 0 ? "pos" : "neg"}`}>
+                            {row.oos34_mn >= 0 ? "+" : ""}
+                            {row.oos34_mn.toFixed(2)}
+                          </td>
+                          <td className={`num ${row.oos_train_ratio >= 0.5 ? "pos" : row.oos_train_ratio < 0.2 ? "neg" : "muted"}`}>
+                            {row.oos_train_ratio >= 0 ? "+" : ""}
+                            {row.oos_train_ratio.toFixed(2)}×
+                          </td>
+                          <td className="num muted">{row.champ_agree_pct.toFixed(0)}%</td>
+                          <td className="num dim">{row.vif.toFixed(1)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
           </>
         )}
       </div>

@@ -104,7 +104,6 @@ TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "sim_hp_margin",        # 5v5 spatial-temporal Lanchester survivability + DPS margin
     "sim_surv_diff",        # 5v5 survivor fraction diff
     "sim_poke_edge",        # Pre-engage 2.1s poke/range edge
-    "pierce_vs_block",      # Team piercing/zone reliability minus stops_first into enemy frontline
     "team_aoe_cc",          # Team AoE hard CC sum (engage & peel reliability)
     "frontline_arch",       # Concave frontline physics (0-fl collapse, 3+ tank tempo tax, dbl-ench trap)
     "ench_fl_synergy",      # Enchanter x (Real Frontline + Hypercarry) scaling protection synergy
@@ -126,18 +125,17 @@ TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "team_aoe_ap_dps",      # Sustained multi-target AoE AP teamfight damage (Orianna, Rumble, Cassio, ASol, Viktor, Hwei)
     "ranged_top_tax",       # Ranged top laner sacrifices solo-lane frontline/sidelane body at equal gold
     "bot_ap_carry_tax",     # AP mage in Bot slot sacrifices sustained physical Baron/tower DPS at equal gold
-    "team_untargetable",    # True untargetable/invulnerable target-acquisition resets in 5v5 (Gwen, Xayah, Maokai, Kindred, Yuumi)
-    "team_ms_kite",         # Movement-speed repositioning & kiting buffs in teamfights
+    "team_untargetable",    # Live-combat untargetable/invulnerable focus-fire resets (excludes ally-removal R & post-death P)
     "dash_budget_tax",      # High-dash power-budget kits trade raw 5v5 scaling for mobility
     "high_cd_ult_budget",   # Riot high-CD objective-fight ultimate power budget (up for every 2-3m Dragon/Baron fight!)
     "team_utility_budget",  # Team utility/peel/buff power budget (Riot official utility rating)
-    "team_stealth",         # Riot Trait_Invisibility target-acquisition drops in 5v5
-    "max_lockdown_cc",      # Strongest single-target lockdown/peel threat on the team
+    "team_stealth",         # Non-assassin combat stealth target-acquisition drops (Vayne, Kai'Sa, Wukong, Neeko)
     "dmg_overinvest_tax",   # Drafting too many glass-cannon pure-damage kits (Riot attr_dmg over-investment tax)
     "zero_crit_hyper_tax",  # Concave penalty for drafting zero sustained AA/crit hypercarries on the 5-man team
     "sup_is_tank_sup",      # Dedicated engage/peel tank-support body in the Support slot
     "assassin_vs_def_wall", # Late AD/burst assassin decay vs enemy carry armor growth, support shields/heals & Zhonya/GA capstones
 )
+_TF_IDX: dict[str, int] = {nm: i for i, nm in enumerate(TF5V5_FEATURE_NAMES)}
 
 TEAM_GD_FEATURE_NAMES: tuple[str, ...] = (
     "sum_lane_gd15",
@@ -400,8 +398,9 @@ class PurePhysicsEngine:
                     continue
                 self.attr["af_terrain"][i] = 1.0 if any(float(afd.get(f"{s}_has_terrain", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
                 self.attr["af_persistent_aoe"][i] = 1.0 if any(float(afd.get(f"{s}_has_persistent_aoe", 0.0)) > 0.5 for s in ("P", "Q", "W", "E", "R")) else 0.0
-                # Exclude non-revive ally-removal/stasis ultimates (Kalista R, Tahm Kench R, Galio R, Ryze R):
-                # pulling an ally out of combat is not a combat-active target-acquisition reset like Gwen W / Xayah R / Zaahen P.
+                # Exclude:
+                # 1. Non-revive ally-removal/stasis ultimates (Kalista R, Tahm Kench R, Galio R, Ryze R)
+                # 2. Immobile post-death passives (Karthus P, Kog'Maw P, Zac P: untargetable corpse/blobs after dying)
                 u_cnt = sum(
                     float(afd.get(f"{s}_has_untargetable", 0.0) or 0.0) + float(afd.get(f"{s}_has_invulnerable", 0.0) or 0.0)
                     for s in ("P", "Q", "W", "E", "R")
@@ -410,6 +409,12 @@ class PurePhysicsEngine:
                         and float(afd.get("R_affects_allies", 0.0) or 0.0) > 0.5
                         and float(afd.get("R_has_untargetable", 0.0) or 0.0) > 0.5
                         and float(afd.get("R_has_revive", 0.0) or 0.0) < 0.5
+                    )
+                    and not (
+                        s == "P"
+                        and float(afd.get("P_has_untargetable", 0.0) or 0.0) > 0.5
+                        and float(afd.get("P_has_invulnerable", 0.0) or 0.0) < 0.5
+                        and float(afd.get("P_has_dash", 0.0) or 0.0) < 0.5
                     )
                 )
                 if ch == "Yuumi":
@@ -979,11 +984,6 @@ class PurePhysicsEngine:
 
         hp_margin, surv_diff, poke_edge = _run_teamfight_sim(sb, sr, n_steps=24, dt=0.40, raw_window=10.0)
 
-        # Piercing/zone reliability minus bodyblockable stops_first into enemy frontline
-        b_rel = (a["bin_piercing"][ib] + 0.6 * a["bin_zone"][ib]).sum(axis=1) - 0.45 * a["bin_stops_first"][ib].sum(axis=1) * np.minimum(sr["fl_count"], 2.0) / 2.0
-        r_rel = (a["bin_piercing"][ir] + 0.6 * a["bin_zone"][ir]).sum(axis=1) - 0.45 * a["bin_stops_first"][ir].sum(axis=1) * np.minimum(sb["fl_count"], 2.0) / 2.0
-        pierce_vs_block = (b_rel - r_rel) / 3.0
-
         team_aoe_cc = (
             (a["aoe_cc"][ib] + 0.65 * a["bin_cc_immob"][ib] + 0.85 * a["af_r_aoe_cc"][ib]).sum(axis=1)
             - (a["aoe_cc"][ir] + 0.65 * a["bin_cc_immob"][ir] + 0.85 * a["af_r_aoe_cc"][ir]).sum(axis=1)
@@ -1096,14 +1096,15 @@ class PurePhysicsEngine:
         # Role-slot structural laws: ranged top sacrifices melee frontline/sidelane; AP bot sacrifices physical objective DPS
         ranged_top_tax = (1.0 - a["is_melee"][ir[:, 0]]) - (1.0 - a["is_melee"][ib[:, 0]])
         bot_ap_carry_tax = (a["mag_share"][ir[:, 3]] > 0.65).astype(np.float64) - (a["mag_share"][ib[:, 3]] > 0.65).astype(np.float64)
-        # True untargetable/invulnerable focus-fire resets, team MS kiting, and dash power-budget tax
+        # Live-combat untargetability, dash power-budget tax, and non-assassin combat stealth
         team_untargetable = a["af_untargetable"][ib].sum(axis=1) - a["af_untargetable"][ir].sum(axis=1)
-        team_ms_kite = (a["af_ms_boost"][ib].sum(axis=1) - a["af_ms_boost"][ir].sum(axis=1)) / 3.0
         dash_budget_tax = (a["bin_dash"][ir].sum(axis=1) - a["bin_dash"][ib].sum(axis=1)) / 3.0
         high_cd_ult_budget = (a["af_r_cd"][ib].sum(axis=1) - a["af_r_cd"][ir].sum(axis=1)) / 120.0
         team_utility_budget = (a["attr_util"][ib].sum(axis=1) - a["attr_util"][ir].sum(axis=1)) / 3.0
-        team_stealth = np.minimum(a["bin_stealth"][ib], 1.0).sum(axis=1) - np.minimum(a["bin_stealth"][ir], 1.0).sum(axis=1)
-        max_lockdown_cc = (a["single_cc"][ib].max(axis=1) - a["single_cc"][ir].max(axis=1)) / 2.0
+        team_stealth = (
+            (np.minimum(a["bin_stealth"][ib], 1.0) * (1.0 - a["is_assassin"][ib])).sum(axis=1)
+            - (np.minimum(a["bin_stealth"][ir], 1.0) * (1.0 - a["is_assassin"][ir])).sum(axis=1)
+        )
         dmg_overinvest_tax = (a["attr_dmg"][ir].sum(axis=1) - a["attr_dmg"][ib].sum(axis=1)) / 3.0
         zero_crit_hyper_tax = (r_hyper < 0.5).astype(np.float64) - (b_hyper < 0.5).astype(np.float64)
         sup_is_tank_sup = a["is_tank_sup"][ib[:, 4]] - a["is_tank_sup"][ir[:, 4]]
@@ -1131,7 +1132,6 @@ class PurePhysicsEngine:
             hp_margin,
             surv_diff,
             poke_edge,
-            pierce_vs_block,
             team_aoe_cc,
             frontline_arch,
             ench_fl_syn,
@@ -1154,12 +1154,10 @@ class PurePhysicsEngine:
             ranged_top_tax,
             bot_ap_carry_tax,
             team_untargetable,
-            team_ms_kite,
             dash_budget_tax,
             high_cd_ult_budget,
             team_utility_budget,
             team_stealth,
-            max_lockdown_cc,
             dmg_overinvest_tax,
             zero_crit_hyper_tax,
             sup_is_tank_sup,
@@ -1234,11 +1232,11 @@ class PurePhysicsEngine:
             "poke_edge": aux["poke_edge"],
             "combat_logit": combat_logit,
             "macro_logit": macro_logit,
-            "macro_global": X[:, 12] * w[12],
-            "macro_engage_cc": X[:, 4] * w[4],
-            "macro_frontline": X[:, 5] * w[5],
-            "macro_damage_mix": X[:, 7] * w[7],
-            "macro_aa_scaling": X[:, 9] * w[9],
+            "macro_global": X[:, _TF_IDX["global_reach"]] * w[_TF_IDX["global_reach"]],
+            "macro_engage_cc": X[:, _TF_IDX["team_aoe_cc"]] * w[_TF_IDX["team_aoe_cc"]],
+            "macro_frontline": X[:, _TF_IDX["frontline_arch"]] * w[_TF_IDX["frontline_arch"]],
+            "macro_damage_mix": X[:, _TF_IDX["carry_mono_dmg_tax"]] * w[_TF_IDX["carry_mono_dmg_tax"]],
+            "macro_aa_scaling": X[:, _TF_IDX["aa_carry_scaling"]] * w[_TF_IDX["aa_carry_scaling"]],
         }
 
     def pregame_features(

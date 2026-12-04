@@ -558,6 +558,66 @@ def main() -> None:
     print(f"    25m LCO (n={int(m25_lco.sum()):5,}): base={ll25_lco_b:.5f} -> +ZeroShotPhys={ll25_lco_p:.5f} (Δ={ll25_lco_p-ll25_lco_b:+.5f})")
     print(f"    34m LCO (n={int(m34_lco.sum()):5,}): base={ll34_lco_b:.5f} -> +ZeroShotPhys={ll34_lco_p:.5f} (Δ={ll34_lco_p-ll34_lco_b:+.5f})")
 
+    # Compute per-feature Signal-to-Noise & Contamination Diagnostics (OOS mN, OOS/Train retention, VIF, Champion Purity)
+    w25_f = tf_w0 + 0.5 * tf_w1
+    w35_f = tf_w0 + tf_w1
+    X25_tr = X_tf25[is_train]
+    sd25 = np.maximum(X25_tr.std(axis=0), 1e-6)
+    Z25 = (X25_tr - X25_tr.mean(axis=0)) / sd25
+    vifs = np.diag(np.linalg.pinv(np.corrcoef(Z25.T) + 1e-6 * np.eye(D)))
+    m25_tr = is_train & (~np.isnan(eta25))
+    m25_te = is_test & (~np.isnan(eta25))
+    m34_te = is_test & (~np.isnan(eta34))
+    z25_all = np.nan_to_num(eta25) + X_tf25 @ w25_f
+    z34_all = np.nan_to_num(eta34) + X_tf35 @ w35_f
+    ll25_te_f = logloss(y_win[m25_te], z25_all[m25_te])
+    ll34_te_f = logloss(y_win[m34_te], z34_all[m34_te])
+
+    p0_25 = 1.0 / (1.0 + np.exp(-np.clip(np.nan_to_num(eta25), -35.0, 35.0)))
+    v25_any = ~np.isnan(eta25)
+    ch_n = np.zeros(len(eng.champions), dtype=np.float64)
+    ch_res = np.zeros(len(eng.champions), dtype=np.float64)
+    ch_f = np.zeros((len(eng.champions), D), dtype=np.float64)
+    for i_g in np.flatnonzero(v25_any):
+        r0 = float(y_win[i_g] - p0_25[i_g])
+        xi = X_tf25[i_g]
+        for sl in range(5):
+            cb, cr = int(ib[i_g, sl]), int(ir[i_g, sl])
+            ch_n[cb] += 1.0; ch_res[cb] += r0; ch_f[cb] += xi
+            ch_n[cr] += 1.0; ch_res[cr] -= r0; ch_f[cr] -= xi
+    ch_v = ch_n >= 150
+    ch_mr = ch_res[ch_v] / ch_n[ch_v]
+    ch_mf = ch_f[ch_v] / ch_n[ch_v, None]
+
+    feature_snr: list[dict[str, Any]] = []
+    for j, nm in enumerate(TF5V5_FEATURE_NAMES):
+        eff_sd = float(w25_f[j] * sd25[j])
+        h25 = (logloss(y_win[m25_te], z25_all[m25_te] - X_tf25[m25_te, j] * w25_f[j]) - ll25_te_f) * 1000.0
+        h34 = (logloss(y_win[m34_te], z34_all[m34_te] - X_tf35[m34_te, j] * w35_f[j]) - ll34_te_f) * 1000.0
+        if abs(eff_sd) < 1e-4 and abs(h25) < 1e-4 and abs(h34) < 1e-4:
+            continue
+        r_tr = y_win[m25_tr] - 1.0 / (1.0 + np.exp(-np.clip(z25_all[m25_tr] - X_tf25[m25_tr, j] * w25_f[j], -35.0, 35.0)))
+        r_te = y_win[m25_te] - 1.0 / (1.0 + np.exp(-np.clip(z25_all[m25_te] - X_tf25[m25_te, j] * w25_f[j], -35.0, 35.0)))
+        x_tr = X_tf25[m25_tr, j] / sd25[j]
+        x_te = X_tf25[m25_te, j] / sd25[j]
+        s_tr = float(np.dot(x_tr, r_tr) / max(float(np.dot(x_tr, x_tr)), 1e-6))
+        s_te = float(np.dot(x_te, r_te) / max(float(np.dot(x_te, x_te)), 1e-6))
+        rat = (s_te / s_tr) if abs(s_tr) > 1e-4 else 0.0
+        sgn_w = float(np.sign(w25_f[j]) if abs(w25_f[j]) > 1e-6 else np.sign(w35_f[j]))
+        fj = ch_mf[:, j]
+        hi = np.abs(fj) >= np.percentile(np.abs(fj), 75)
+        agree = float(np.mean(np.sign(fj[hi] * sgn_w) == np.sign(ch_mr[hi])) * 100.0) if (abs(sgn_w) > 0 and hi.any()) else 0.0
+        feature_snr.append({
+            "feature": nm,
+            "w25_sd": round(eff_sd, 3),
+            "oos25_mn": round(h25, 3),
+            "oos34_mn": round(h34, 3),
+            "oos_train_ratio": round(rat, 2),
+            "champ_agree_pct": round(agree, 1),
+            "vif": round(float(vifs[j]), 1),
+        })
+    feature_snr.sort(key=lambda r: -(r["oos25_mn"] + r["oos34_mn"]))
+
     # Save compact universal physical weights JSON (ZERO champion IDs!)
     out_payload = {
         "version": 2,
@@ -579,6 +639,7 @@ def main() -> None:
             "tf_2026_oos": tf_oos_summary,
             "lco_25m_delta_ll": round(ll25_lco_p - ll25_lco_b, 5),
             "lco_34m_delta_ll": round(ll34_lco_p - ll34_lco_b, 5),
+            "feature_snr": feature_snr,
         },
     }
     OUT_WEIGHTS.write_text(json.dumps(out_payload, indent=2), encoding="utf-8")
