@@ -365,6 +365,19 @@ class PurePhysicsEngine:
             for f in float_fields:
                 self.attr[f][i] = float(row.get(f, 0.0) or 0.0)
 
+        # Override Riot's legacy client attributeRatings with Parline's 2026 kit-rubric attributes
+        ca_path = self.data_dir / "champion_attributes.json"
+        if ca_path.exists():
+            ca_champs = json.loads(ca_path.read_text(encoding="utf-8")).get("champions", {})
+            for i, ch in enumerate(self.champions):
+                entry = ca_champs.get(ch)
+                if not entry:
+                    continue
+                if "damage_budget" in entry:
+                    self.attr["attr_dmg"][i] = float(entry["damage_budget"])
+                if "team_utility" in entry:
+                    self.attr["attr_util"][i] = float(entry["team_utility"])
+
         for f in float_fields:
             self.attr[f][n] = float(np.median(self.attr[f][:n]))
 

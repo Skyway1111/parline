@@ -43,103 +43,103 @@
     }
   },
   "scaling_slope_champions": 122,
-  "scaling_slope_spearman": 0.102,
-  "scaling_slope_sign_acc": 43.1,
+  "scaling_slope_spearman": 0.067,
+  "scaling_slope_sign_acc": 44.8,
   "team_gd15_spearman": 0.182,
   "quintiles_all": [
     {
       "q": "Q1",
-      "pred_mean": 47.6,
+      "pred_mean": 47.5,
       "n": 5686,
-      "actual_wr": 50.56,
-      "actual_gd15": 589.0
+      "actual_wr": 50.09,
+      "actual_gd15": 580.0
     },
     {
       "q": "Q2",
       "pred_mean": 49.1,
       "n": 5686,
-      "actual_wr": 52.2,
-      "actual_gd15": 401.0
+      "actual_wr": 52.06,
+      "actual_gd15": 411.0
     },
     {
       "q": "Q3",
       "pred_mean": 50.0,
       "n": 5686,
-      "actual_wr": 53.13,
-      "actual_gd15": 272.0
+      "actual_wr": 53.94,
+      "actual_gd15": 275.0
     },
     {
       "q": "Q4",
       "pred_mean": 51.0,
       "n": 5686,
-      "actual_wr": 55.07,
-      "actual_gd15": 216.0
+      "actual_wr": 54.78,
+      "actual_gd15": 201.0
     },
     {
       "q": "Q5",
-      "pred_mean": 52.4,
+      "pred_mean": 52.6,
       "n": 5687,
-      "actual_wr": 56.13,
-      "actual_gd15": -5.0
+      "actual_wr": 56.22,
+      "actual_gd15": 6.0
     }
   ],
   "quintiles_even15": [
     {
       "q": "Q1",
-      "pred_mean": 39.8,
+      "pred_mean": 39.5,
       "n": 1896,
-      "actual_wr": 44.36
+      "actual_wr": 42.83
     },
     {
       "q": "Q2",
-      "pred_mean": 46.1,
+      "pred_mean": 45.9,
       "n": 1896,
-      "actual_wr": 46.94
+      "actual_wr": 48.0
     },
     {
       "q": "Q3",
-      "pred_mean": 50.0,
+      "pred_mean": 50.1,
       "n": 1896,
-      "actual_wr": 51.48
+      "actual_wr": 52.37
     },
     {
       "q": "Q4",
-      "pred_mean": 54.2,
+      "pred_mean": 54.3,
       "n": 1896,
-      "actual_wr": 53.64
+      "actual_wr": 53.69
     },
     {
       "q": "Q5",
-      "pred_mean": 60.7,
+      "pred_mean": 61.0,
       "n": 1896,
-      "actual_wr": 58.33
+      "actual_wr": 57.86
     }
   ],
   "deconfounded_oos_2026": {
     "oos_2026_late34_quartiles": [
       {
         "q": "Q1",
-        "even35_pct": 39.4,
+        "even35_pct": 39.2,
         "n": 651,
-        "deconf_resid_pp": -7.87
+        "deconf_resid_pp": -7.88
       },
       {
         "q": "Q2",
         "even35_pct": 47.3,
         "n": 651,
-        "deconf_resid_pp": -2.64
+        "deconf_resid_pp": -1.94
       },
       {
         "q": "Q3",
-        "even35_pct": 52.9,
+        "even35_pct": 53.1,
         "n": 651,
-        "deconf_resid_pp": 1.04
+        "deconf_resid_pp": -0.15
       },
       {
         "q": "Q4",
-        "even35_pct": 61.2,
+        "even35_pct": 61.4,
         "n": 651,
-        "deconf_resid_pp": 9.15
+        "deconf_resid_pp": 9.64
       }
     ],
     "calibration_meta": {
@@ -256,277 +256,259 @@
         "15m": {
           "n": 8926,
           "base_ll": 0.48504,
-          "plus_phys_ll": 0.4795,
-          "delta_ll": -0.00554
+          "plus_phys_ll": 0.47818,
+          "delta_ll": -0.00686
         },
         "25m": {
           "n": 7954,
           "base_ll": 0.36263,
-          "plus_phys_ll": 0.35757,
-          "delta_ll": -0.00506
+          "plus_phys_ll": 0.3568,
+          "delta_ll": -0.00583
         },
         "30m+": {
           "n": 5187,
           "base_ll": 0.50786,
-          "plus_phys_ll": 0.49652,
-          "delta_ll": -0.01133
+          "plus_phys_ll": 0.49562,
+          "delta_ll": -0.01224
         },
         "34m+": {
           "n": 2604,
           "base_ll": 0.63772,
-          "plus_phys_ll": 0.62548,
-          "delta_ll": -0.01224
+          "plus_phys_ll": 0.62518,
+          "delta_ll": -0.01254
         },
         "pregame": {
           "n": 9100,
           "base_ll": 0.60367,
-          "plus_phys_ll": 0.6034,
-          "delta_ll": -0.00026
+          "plus_phys_ll": 0.60318,
+          "delta_ll": -0.00049
         }
       },
-      "lco_25m_delta_ll": -0.00444,
-      "lco_34m_delta_ll": -0.01121,
+      "lco_25m_delta_ll": -0.00488,
+      "lco_34m_delta_ll": -0.01112,
       "feature_snr": [
         {
+          "feature": "team_utility_budget",
+          "w25_sd": 0.107,
+          "oos25_mn": 1.443,
+          "oos34_mn": 2.89,
+          "oos_train_ratio": 1.14,
+          "champ_agree_pct": 71.9,
+          "vif": 1.9
+        },
+        {
           "feature": "item_econ_k_eff",
-          "w25_sd": 0.058,
-          "oos25_mn": 0.445,
-          "oos34_mn": 3.522,
-          "oos_train_ratio": 0.95,
+          "w25_sd": 0.046,
+          "oos25_mn": 0.309,
+          "oos34_mn": 2.585,
+          "oos_train_ratio": 0.97,
           "champ_agree_pct": 65.6,
-          "vif": 3.5
+          "vif": 3.6
         },
         {
           "feature": "dmg_overinvest_tax",
-          "w25_sd": 0.074,
-          "oos25_mn": 0.883,
-          "oos34_mn": 1.727,
-          "oos_train_ratio": 1.58,
-          "champ_agree_pct": 59.4,
-          "vif": 2.4
-        },
-        {
-          "feature": "team_utility_budget",
-          "w25_sd": 0.069,
-          "oos25_mn": 0.502,
-          "oos34_mn": 1.262,
-          "oos_train_ratio": 1.28,
-          "champ_agree_pct": 53.1,
-          "vif": 1.5
-        },
-        {
-          "feature": "bot_ap_carry_tax",
-          "w25_sd": 0.045,
-          "oos25_mn": 0.38,
-          "oos34_mn": 1.082,
-          "oos_train_ratio": 1.22,
-          "champ_agree_pct": 56.2,
-          "vif": 1.2
+          "w25_sd": 0.064,
+          "oos25_mn": 0.729,
+          "oos34_mn": 1.209,
+          "oos_train_ratio": 1.48,
+          "champ_agree_pct": 75.0,
+          "vif": 2.9
         },
         {
           "feature": "global_reach",
           "w25_sd": -0.035,
-          "oos25_mn": 0.558,
-          "oos34_mn": 0.714,
-          "oos_train_ratio": 1.57,
+          "oos25_mn": 0.588,
+          "oos34_mn": 0.856,
+          "oos_train_ratio": 1.62,
           "champ_agree_pct": 59.4,
-          "vif": 1.7
+          "vif": 1.6
+        },
+        {
+          "feature": "bot_ap_carry_tax",
+          "w25_sd": 0.046,
+          "oos25_mn": 0.368,
+          "oos34_mn": 1.017,
+          "oos_train_ratio": 1.18,
+          "champ_agree_pct": 56.2,
+          "vif": 1.2
         },
         {
           "feature": "team_gold_elast",
-          "w25_sd": -0.089,
-          "oos25_mn": -0.211,
-          "oos34_mn": 1.35,
-          "oos_train_ratio": 0.19,
+          "w25_sd": -0.093,
+          "oos25_mn": -0.179,
+          "oos34_mn": 1.504,
+          "oos_train_ratio": 0.25,
           "champ_agree_pct": 62.5,
           "vif": 1.8
         },
         {
           "feature": "ranged_top_tax",
-          "w25_sd": 0.063,
-          "oos25_mn": 0.005,
-          "oos34_mn": 0.974,
-          "oos_train_ratio": 0.48,
+          "w25_sd": 0.068,
+          "oos25_mn": 0.047,
+          "oos34_mn": 1.136,
+          "oos_train_ratio": 0.53,
           "champ_agree_pct": 62.5,
           "vif": 1.4
         },
         {
           "feature": "assassin_burst_tax",
-          "w25_sd": 0.048,
-          "oos25_mn": 0.548,
-          "oos34_mn": 0.336,
-          "oos_train_ratio": 1.11,
+          "w25_sd": 0.042,
+          "oos25_mn": 0.427,
+          "oos34_mn": 0.23,
+          "oos_train_ratio": 1.08,
           "champ_agree_pct": 75.0,
-          "vif": 5.0
+          "vif": 4.9
         },
         {
           "feature": "high_cd_ult_budget",
-          "w25_sd": 0.08,
-          "oos25_mn": 0.03,
-          "oos34_mn": 0.85,
-          "oos_train_ratio": 0.39,
+          "w25_sd": 0.067,
+          "oos25_mn": -0.026,
+          "oos34_mn": 0.625,
+          "oos_train_ratio": 0.33,
           "champ_agree_pct": 62.5,
           "vif": 1.8
         },
         {
+          "feature": "team_true_dmg",
+          "w25_sd": 0.033,
+          "oos25_mn": 0.169,
+          "oos34_mn": 0.311,
+          "oos_train_ratio": 1.5,
+          "champ_agree_pct": 59.4,
+          "vif": 1.5
+        },
+        {
           "feature": "team_aoe_ap_dps",
-          "w25_sd": 0.056,
-          "oos25_mn": 0.422,
-          "oos34_mn": -0.008,
+          "w25_sd": 0.058,
+          "oos25_mn": 0.434,
+          "oos34_mn": 0.006,
           "oos_train_ratio": 0.85,
           "champ_agree_pct": 62.5,
           "vif": 2.5
         },
         {
-          "feature": "team_true_dmg",
-          "w25_sd": 0.03,
-          "oos25_mn": 0.157,
-          "oos34_mn": 0.255,
-          "oos_train_ratio": 1.6,
-          "champ_agree_pct": 59.4,
-          "vif": 1.5
-        },
-        {
-          "feature": "sim_poke_edge",
-          "w25_sd": 0.028,
-          "oos25_mn": 0.095,
-          "oos34_mn": 0.24,
-          "oos_train_ratio": 0.76,
-          "champ_agree_pct": 62.5,
-          "vif": 13.6
-        },
-        {
-          "feature": "tank_shred_vs_fl",
-          "w25_sd": 0.022,
-          "oos25_mn": -0.003,
-          "oos34_mn": 0.311,
-          "oos_train_ratio": 0.45,
-          "champ_agree_pct": 37.5,
-          "vif": 2.4
+          "feature": "team_summon_body",
+          "w25_sd": 0.014,
+          "oos25_mn": 0.148,
+          "oos34_mn": 0.156,
+          "oos_train_ratio": 4.64,
+          "champ_agree_pct": 65.6,
+          "vif": 1.4
         },
         {
           "feature": "late_capstone",
-          "w25_sd": 0.022,
-          "oos25_mn": 0.176,
-          "oos34_mn": 0.044,
+          "w25_sd": 0.025,
+          "oos25_mn": 0.206,
+          "oos34_mn": 0.073,
           "oos_train_ratio": 1.49,
           "champ_agree_pct": 62.5,
           "vif": 1.0
         },
         {
-          "feature": "team_summon_body",
-          "w25_sd": 0.007,
-          "oos25_mn": 0.067,
-          "oos34_mn": 0.087,
-          "oos_train_ratio": 9.48,
-          "champ_agree_pct": 65.6,
-          "vif": 1.4
-        },
-        {
-          "feature": "assassin_vs_def_wall",
-          "w25_sd": 0.004,
-          "oos25_mn": 0.017,
-          "oos34_mn": 0.117,
-          "oos_train_ratio": 0.45,
+          "feature": "sim_poke_edge",
+          "w25_sd": 0.024,
+          "oos25_mn": 0.08,
+          "oos34_mn": 0.198,
+          "oos_train_ratio": 0.76,
           "champ_agree_pct": 62.5,
-          "vif": 4.1
+          "vif": 13.1
         },
         {
-          "feature": "ench_fl_synergy",
-          "w25_sd": 0.01,
-          "oos25_mn": 0.003,
-          "oos34_mn": 0.095,
-          "oos_train_ratio": 0.22,
-          "champ_agree_pct": 65.6,
-          "vif": 4.1
+          "feature": "tank_shred_vs_fl",
+          "w25_sd": 0.018,
+          "oos25_mn": -0.013,
+          "oos34_mn": 0.249,
+          "oos_train_ratio": 0.27,
+          "champ_agree_pct": 37.5,
+          "vif": 2.5
         },
         {
           "feature": "frontline_arch",
           "w25_sd": 0.016,
-          "oos25_mn": 0.064,
+          "oos25_mn": 0.071,
           "oos34_mn": 0.0,
-          "oos_train_ratio": 0.75,
+          "oos_train_ratio": 0.76,
           "champ_agree_pct": 56.2,
-          "vif": 1.1
+          "vif": 1.2
         },
         {
-          "feature": "team_aoe_cc",
-          "w25_sd": 0.0,
-          "oos25_mn": 0.0,
-          "oos34_mn": -0.003,
-          "oos_train_ratio": -1.08,
-          "champ_agree_pct": 40.6,
-          "vif": 1.9
+          "feature": "assassin_vs_def_wall",
+          "w25_sd": 0.002,
+          "oos25_mn": 0.008,
+          "oos34_mn": 0.054,
+          "oos_train_ratio": 0.38,
+          "champ_agree_pct": 62.5,
+          "vif": 4.2
+        },
+        {
+          "feature": "sup_is_tank_sup",
+          "w25_sd": 0.038,
+          "oos25_mn": 0.135,
+          "oos34_mn": -0.145,
+          "oos_train_ratio": 1.26,
+          "champ_agree_pct": 50.0,
+          "vif": 2.1
         },
         {
           "feature": "combat_dur_sust",
-          "w25_sd": 0.014,
-          "oos25_mn": 0.046,
-          "oos34_mn": -0.086,
-          "oos_train_ratio": 3.16,
+          "w25_sd": 0.012,
+          "oos25_mn": 0.041,
+          "oos34_mn": -0.056,
+          "oos_train_ratio": 5.26,
           "champ_agree_pct": 53.1,
           "vif": 1.6
         },
         {
+          "feature": "team_untargetable",
+          "w25_sd": 0.115,
+          "oos25_mn": 0.23,
+          "oos34_mn": -0.292,
+          "oos_train_ratio": 0.46,
+          "champ_agree_pct": 62.5,
+          "vif": 1.7
+        },
+        {
           "feature": "zero_crit_hyper_tax",
-          "w25_sd": 0.03,
-          "oos25_mn": 0.041,
-          "oos34_mn": -0.109,
-          "oos_train_ratio": 0.42,
+          "w25_sd": 0.031,
+          "oos25_mn": 0.036,
+          "oos34_mn": -0.134,
+          "oos_train_ratio": 0.4,
           "champ_agree_pct": 65.6,
           "vif": 2.1
         },
         {
           "feature": "aa_carry_scaling",
-          "w25_sd": 0.025,
-          "oos25_mn": 0.024,
-          "oos34_mn": -0.141,
-          "oos_train_ratio": 0.48,
+          "w25_sd": 0.022,
+          "oos25_mn": 0.014,
+          "oos34_mn": -0.148,
+          "oos_train_ratio": 0.41,
           "champ_agree_pct": 65.6,
-          "vif": 2.3
-        },
-        {
-          "feature": "team_untargetable",
-          "w25_sd": 0.117,
-          "oos25_mn": 0.215,
-          "oos34_mn": -0.341,
-          "oos_train_ratio": 0.45,
-          "champ_agree_pct": 62.5,
-          "vif": 1.7
-        },
-        {
-          "feature": "sup_is_tank_sup",
-          "w25_sd": 0.026,
-          "oos25_mn": 0.053,
-          "oos34_mn": -0.194,
-          "oos_train_ratio": 1.28,
-          "champ_agree_pct": 50.0,
-          "vif": 2.1
+          "vif": 2.2
         },
         {
           "feature": "dash_budget_tax",
-          "w25_sd": 0.065,
-          "oos25_mn": 0.053,
-          "oos34_mn": -0.211,
-          "oos_train_ratio": 0.38,
+          "w25_sd": 0.063,
+          "oos25_mn": -0.001,
+          "oos34_mn": -0.325,
+          "oos_train_ratio": 0.3,
           "champ_agree_pct": 53.1,
           "vif": 1.4
         },
         {
           "feature": "team_zone_control",
-          "w25_sd": 0.011,
-          "oos25_mn": -0.091,
-          "oos34_mn": -0.276,
-          "oos_train_ratio": -13.39,
+          "w25_sd": 0.019,
+          "oos25_mn": -0.162,
+          "oos34_mn": -0.434,
+          "oos_train_ratio": -4.33,
           "champ_agree_pct": 43.8,
           "vif": 1.3
         },
         {
           "feature": "team_stealth",
-          "w25_sd": 0.099,
-          "oos25_mn": -0.117,
-          "oos34_mn": -0.991,
-          "oos_train_ratio": 0.36,
+          "w25_sd": 0.102,
+          "oos25_mn": -0.055,
+          "oos34_mn": -0.888,
+          "oos_train_ratio": 0.41,
           "champ_agree_pct": 59.4,
           "vif": 1.2
         }
@@ -536,67 +518,67 @@
   "sanity_checks": [
     {
       "title": "Worlds G4 \u00b7 Gen.G vs BLG",
-      "blue_win_pct": 50.96,
-      "even_15m": 51.2,
-      "even_25m": 49.6,
-      "even_40m": 47.3,
+      "blue_win_pct": 50.73,
+      "even_15m": 50.2,
+      "even_25m": 48.6,
+      "even_40m": 46.6,
       "exp_gd25": 1104.0,
-      "par_25m": 44.0
+      "par_25m": 114.0
     },
     {
       "title": "Zoe vs Azir Mid (Symmetric Mirror)",
-      "blue_win_pct": 49.94,
-      "even_15m": 47.1,
-      "even_25m": 46.3,
-      "even_40m": 45.5,
+      "blue_win_pct": 49.85,
+      "even_15m": 46.8,
+      "even_25m": 46.0,
+      "even_40m": 45.2,
       "exp_gd25": 791.0,
-      "par_25m": 308.0
+      "par_25m": 343.0
     },
     {
       "title": "Ivern + Tank Sup vs Lee Sin",
-      "blue_win_pct": 49.18,
-      "even_15m": 52.1,
-      "even_25m": 55.0,
-      "even_40m": 52.1,
+      "blue_win_pct": 48.79,
+      "even_15m": 51.1,
+      "even_25m": 53.3,
+      "even_40m": 50.8,
       "exp_gd25": -1881.0,
-      "par_25m": -431.0
+      "par_25m": -272.0
     },
     {
       "title": "Ivern + Enchanter Sup (0-Frontline Trap)",
-      "blue_win_pct": 49.98,
-      "even_15m": 49.7,
-      "even_25m": 55.8,
-      "even_40m": 56.5,
+      "blue_win_pct": 49.74,
+      "even_15m": 48.7,
+      "even_25m": 54.5,
+      "even_40m": 56.0,
       "exp_gd25": -1692.0,
-      "par_25m": -501.0
+      "par_25m": -378.0
     },
     {
       "title": "4-AD Comp vs Double-Tank AP",
-      "blue_win_pct": 48.84,
-      "even_15m": 41.5,
-      "even_25m": 39.4,
-      "even_40m": 39.6,
+      "blue_win_pct": 48.66,
+      "even_15m": 40.9,
+      "even_25m": 38.8,
+      "even_40m": 38.6,
       "exp_gd25": 1489.0,
-      "par_25m": 923.0
+      "par_25m": 976.0
     },
     {
       "title": "Topside 3-AP Tax vs Balanced Dive",
-      "blue_win_pct": 51.36,
-      "even_15m": 52.6,
-      "even_25m": 52.8,
-      "even_40m": 55.2,
+      "blue_win_pct": 51.9,
+      "even_15m": 55.1,
+      "even_25m": 55.2,
+      "even_40m": 57.1,
       "exp_gd25": 181.0,
-      "par_25m": -237.0
+      "par_25m": -448.0
     },
     {
       "title": "Scaling Clock \u00b7 Jinx/Lulu vs Dive",
-      "blue_win_pct": 49.2,
+      "blue_win_pct": 49.35,
       "even_15m": 45.3,
-      "even_25m": 43.3,
-      "even_40m": 42.6,
+      "even_25m": 43.8,
+      "even_40m": 43.3,
       "exp_gd25": 879.0,
-      "par_25m": 571.0
+      "par_25m": 536.0
     }
   ],
-  "ms_per_130_drafts": 103.9
+  "ms_per_130_drafts": 104.4
 }

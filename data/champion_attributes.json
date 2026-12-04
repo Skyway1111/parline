@@ -1,0 +1,712 @@
+{
+  "schema_version": 1,
+  "description": "Parline-owned 2026 kit-based champion power-budget attributes replacing Riot's stale client attributeRatings. Strictly derived from each champion's 2026 kit mechanics (zero empirical winrate fitting).",
+  "rubric": {
+    "damage_budget": {
+      "1.0": "Pure support or pure frontline tank whose personal damage is secondary",
+      "2.0": "Engage bruiser, damage tank, or utility hybrid with moderate damage budget",
+      "3.0": "Primary damage carry, assassin, mage, or skirmisher"
+    },
+    "team_utility": {
+      "3.0": "Dedicated ally-enabling / saving kit (2+ ally heal/shield/MS/save/portal/revive tools)",
+      "2.5": "Strong multi-tool non-CC team utility (upgrades, invuln/save, ally shield+MS)",
+      "2.0": "Clear non-CC team utility (ally buff/heal/MS, global vision/engage/TP, major terrain)",
+      "1.5": "Situational non-CC team utility (single ally shield/MS/terrain/vision/wall)",
+      "1.0": "Selfish damage/dueling kit or pure-CC-only kit (CC is already scored in team_aoe_cc)"
+    }
+  },
+  "champions": {
+    "Aatrox": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Ahri": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Akali": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Akshan": {
+      "damage_budget": 3.0,
+      "team_utility": 1.5
+    },
+    "Alistar": {
+      "damage_budget": 1.0,
+      "team_utility": 2.0
+    },
+    "Ambessa": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Amumu": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Anivia": {
+      "damage_budget": 3.0,
+      "team_utility": 2.0
+    },
+    "Annie": {
+      "damage_budget": 3.0,
+      "team_utility": 1.5
+    },
+    "Aphelios": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Ashe": {
+      "damage_budget": 2.0,
+      "team_utility": 2.0
+    },
+    "Aurelion Sol": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Aurora": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Azir": {
+      "damage_budget": 3.0,
+      "team_utility": 1.5
+    },
+    "Bard": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Bel'Veth": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Blitzcrank": {
+      "damage_budget": 1.0,
+      "team_utility": 1.0
+    },
+    "Brand": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Braum": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Briar": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Caitlyn": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Camille": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Cassiopeia": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Cho'Gath": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Corki": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Darius": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Diana": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Dr. Mundo": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Draven": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Ekko": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Elise": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Evelynn": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Ezreal": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Fiddlesticks": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Fiora": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Fizz": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Galio": {
+      "damage_budget": 2.0,
+      "team_utility": 2.0
+    },
+    "Gangplank": {
+      "damage_budget": 3.0,
+      "team_utility": 1.5
+    },
+    "Garen": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Gnar": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Gragas": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Graves": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Gwen": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Hecarim": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Heimerdinger": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Hwei": {
+      "damage_budget": 3.0,
+      "team_utility": 2.0
+    },
+    "Illaoi": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Irelia": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Ivern": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Janna": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Jarvan IV": {
+      "damage_budget": 2.0,
+      "team_utility": 2.0
+    },
+    "Jax": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Jayce": {
+      "damage_budget": 3.0,
+      "team_utility": 1.5
+    },
+    "Jhin": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Jinx": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "K'Sante": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Kai'Sa": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Kalista": {
+      "damage_budget": 3.0,
+      "team_utility": 2.0
+    },
+    "Karma": {
+      "damage_budget": 2.0,
+      "team_utility": 2.5
+    },
+    "Karthus": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Kassadin": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Katarina": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Kayle": {
+      "damage_budget": 3.0,
+      "team_utility": 2.5
+    },
+    "Kayn": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Kennen": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Kha'Zix": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Kindred": {
+      "damage_budget": 3.0,
+      "team_utility": 2.5
+    },
+    "Kled": {
+      "damage_budget": 3.0,
+      "team_utility": 2.0
+    },
+    "Kog'Maw": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "LeBlanc": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Lee Sin": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Leona": {
+      "damage_budget": 1.0,
+      "team_utility": 1.0
+    },
+    "Lillia": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Lissandra": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Locke": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Lucian": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Lulu": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Lux": {
+      "damage_budget": 3.0,
+      "team_utility": 2.0
+    },
+    "Malphite": {
+      "damage_budget": 1.0,
+      "team_utility": 1.0
+    },
+    "Malzahar": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Maokai": {
+      "damage_budget": 1.0,
+      "team_utility": 2.0
+    },
+    "Master Yi": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Mel": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Milio": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Miss Fortune": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Mordekaiser": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Morgana": {
+      "damage_budget": 2.0,
+      "team_utility": 2.0
+    },
+    "Naafiri": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Nami": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Nasus": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Nautilus": {
+      "damage_budget": 1.0,
+      "team_utility": 1.0
+    },
+    "Neeko": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Nidalee": {
+      "damage_budget": 3.0,
+      "team_utility": 1.5
+    },
+    "Nilah": {
+      "damage_budget": 3.0,
+      "team_utility": 1.5
+    },
+    "Nocturne": {
+      "damage_budget": 3.0,
+      "team_utility": 1.5
+    },
+    "Nunu & Willump": {
+      "damage_budget": 1.0,
+      "team_utility": 2.0
+    },
+    "Olaf": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Orianna": {
+      "damage_budget": 2.0,
+      "team_utility": 2.5
+    },
+    "Ornn": {
+      "damage_budget": 1.0,
+      "team_utility": 2.5
+    },
+    "Pantheon": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Poppy": {
+      "damage_budget": 2.0,
+      "team_utility": 1.5
+    },
+    "Pyke": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Qiyana": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Quinn": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Rakan": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Rammus": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Rek'Sai": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Rell": {
+      "damage_budget": 1.0,
+      "team_utility": 2.0
+    },
+    "Renata Glasc": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Renekton": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Rengar": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Riven": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Rumble": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Ryze": {
+      "damage_budget": 3.0,
+      "team_utility": 2.0
+    },
+    "Samira": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Sejuani": {
+      "damage_budget": 2.0,
+      "team_utility": 1.5
+    },
+    "Senna": {
+      "damage_budget": 2.0,
+      "team_utility": 3.0
+    },
+    "Seraphine": {
+      "damage_budget": 2.0,
+      "team_utility": 3.0
+    },
+    "Sett": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Shaco": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Shen": {
+      "damage_budget": 2.0,
+      "team_utility": 3.0
+    },
+    "Shyvana": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Singed": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Sion": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Sivir": {
+      "damage_budget": 3.0,
+      "team_utility": 2.0
+    },
+    "Skarner": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Smolder": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Sona": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Soraka": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Swain": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Sylas": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Syndra": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Tahm Kench": {
+      "damage_budget": 2.0,
+      "team_utility": 2.5
+    },
+    "Taliyah": {
+      "damage_budget": 3.0,
+      "team_utility": 2.0
+    },
+    "Talon": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Taric": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Teemo": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Thresh": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Tristana": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Trundle": {
+      "damage_budget": 2.0,
+      "team_utility": 1.5
+    },
+    "Tryndamere": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Twisted Fate": {
+      "damage_budget": 3.0,
+      "team_utility": 2.0
+    },
+    "Twitch": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Udyr": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Urgot": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Varus": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Vayne": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Veigar": {
+      "damage_budget": 3.0,
+      "team_utility": 1.5
+    },
+    "Vel'Koz": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Vex": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Vi": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Viego": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Viktor": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Vladimir": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Volibear": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Warwick": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Wukong": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Xayah": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Xerath": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Xin Zhao": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Yasuo": {
+      "damage_budget": 3.0,
+      "team_utility": 1.5
+    },
+    "Yone": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Yorick": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Yunara": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Yuumi": {
+      "damage_budget": 1.0,
+      "team_utility": 3.0
+    },
+    "Zaahen": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Zac": {
+      "damage_budget": 2.0,
+      "team_utility": 1.0
+    },
+    "Zed": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Zeri": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Ziggs": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Zilean": {
+      "damage_budget": 2.0,
+      "team_utility": 3.0
+    },
+    "Zoe": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    },
+    "Zyra": {
+      "damage_budget": 3.0,
+      "team_utility": 1.0
+    }
+  }
+}
