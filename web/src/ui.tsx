@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { AssetsManifest } from "./api";
 
@@ -6,6 +6,19 @@ import { AssetsManifest } from "./api";
 export function withTransition(update: () => void) {
   if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) update();
   else document.startViewTransition(() => flushSync(update));
+}
+
+/** Live pixel width of whatever the returned ref is attached to, so charts draw at 1:1 and type never scales. */
+export function useWidth(fallback = 960) {
+  const [width, setWidth] = useState(fallback);
+  const observer = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: Element | null) => {
+    observer.current?.disconnect();
+    if (!el) return;
+    observer.current = new ResizeObserver(([e]) => e.contentRect.width > 0 && setWidth(Math.round(e.contentRect.width)));
+    observer.current.observe(el);
+  }, []);
+  return [ref, width] as const;
 }
 
 export const AssetsContext = createContext<AssetsManifest>({ champions: {}, items: {}, teams: {} });
