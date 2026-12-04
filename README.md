@@ -52,7 +52,7 @@ cd web && npm install && npm run dev
 
 ## Validation Summary
 
-Fitted strictly on 2024–2025 skill-deconfounded pro data and tested out-of-sample on unseen 2026 games and unseen champions (Leave-Champions-Out). See [lessons.md](lessons.md) for the modeling principles behind each law.
+Fitted strictly on 2024–2025 skill-deconfounded pro data and tested out-of-sample on unseen 2026 games and unseen champions (Leave-Champions-Out). See [docs/methodology.md](docs/methodology.md), [docs/validation.md](docs/validation.md), and [lessons.md](lessons.md) for the full equations, benchmarks, and modeling lessons.
 
 | Benchmark | Result |
 |---|---|
