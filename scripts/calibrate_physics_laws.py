@@ -1,17 +1,14 @@
-"""Calibrate Universal First-Principles Physical Law Weights on Skill-Deconfounded Pro Reality.
+"""Calibrate the universal physics weights (zero champion-ID parameters, zero matchup tables).
 
-Fits ZERO champion-ID parameters and ZERO matchup lookup tables. Estimates ONLY the
-compact, strictly antisymmetric universal physical weights governing:
-  A. 1v1/2v2 Role Lane Physics (GD15 per role, e.g. gold value of +150 range, waveclear, Lv3/Lv6 duel)
-  B. 5v5 Team Gold Trajectory Physics (10m -> 15m -> 20m -> 25m)
-  C. 5v5 Spatial-Temporal Lanchester Teamfight & Even-Gold Scaling Physics (10m -> 40m)
+  A. lane GD15 per role            ridge on skill-deconfounded role gold
+  B. team gold at 10/15/20/25m     ridge on skill-deconfounded team gold
+  C. 5v5 win given the gold state  joint sign-constrained logit, w(t) = w0 + tau(t) * w1
+  D. pre-game win                  ridge logit on the even-gold 25m fight features
 
-Strictly fits on 2024-2025 deconfounded data and proves generalization via:
-  1. Strict 2026 Temporal Holdout (~9,000 unseen future pro games)
-  2. 5-Fold Zero-Shot Leave-Champions-Out CV (unseen champions held out completely during fitting!)
+Every fit weights games by recency (HALF_LIFE_D). Validation is walk-forward: each quarter from 2025 on is
+scored with weights fitted only on earlier games. The shipped weights are fitted on every game.
 
-Run with predictor venv (needs scipy + sklearn):
-    PYTHONPATH=src ../lol-match-predictor/.venv/bin/python scripts/calibrate_physics_laws.py
+    ../lol-match-predictor/.venv/bin/python scripts/calibrate_physics_laws.py
 """
 
 from __future__ import annotations
@@ -20,6 +17,7 @@ import json
 import sys
 import time
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +31,7 @@ if str(ROOT / "src") not in sys.path:
 
 from parline.physics.engine import (  # noqa: E402
     LANE_COMMON_FEATURES,
+    LANE_GD15_CAPS,
     LANE_EXTRA_FEATURES,
     TEAM_GD_FEATURE_NAMES,
     TF5V5_FEATURE_NAMES,
@@ -43,607 +42,495 @@ from parline.roles import ROLE_ORDER  # noqa: E402
 DECONF_NPZ = ROOT / ".cache" / "deconfounded_pro_2024_2026.npz"
 OUT_WEIGHTS = ROOT / "data" / "physics_weights_v2.json"
 
+HALF_LIFE_D = 180.0
+REFIT_MONTHS = 3
+MINUTES = (10, 15, 20, 25)
+# (horizon, tau, loss weight) of the joint 5v5 fit; the offset is the champion-blind skill + gold baseline
+SLICES = (("15m", 0.0, 0.45), ("25m", 0.5, 0.90), ("30m+", 0.8, 0.85), ("34m+", 1.0, 1.15))
+MANUAL_RUBRIC = ("team_utility_budget", "dmg_overinvest_tax")  # fed by champion_attributes.json
+FREE_SIGN = {"global_reach", "team_gold_elast"}
+ZERO_EARLY = {"ornn_masterwork", "assassin_vs_def_wall"}
+NO_SMOOTH = {"global_reach", "assassin_vs_def_wall"}
 
-def spearman(x: np.ndarray, y: np.ndarray) -> float:
-    m = (~np.isnan(x)) & (~np.isnan(y))
+
+def _rank_corr(x: np.ndarray, y: np.ndarray, *, rank: bool) -> float:
+    m = np.isfinite(x) & np.isfinite(y)
     x, y = x[m], y[m]
     if len(x) < 3:
         return 0.0
-    rx = np.argsort(np.argsort(x)).astype(np.float64)
-    ry = np.argsort(np.argsort(y)).astype(np.float64)
-    rx -= rx.mean()
-    ry -= ry.mean()
-    den = float(np.sqrt((rx * rx).sum() * (ry * ry).sum()))
-    return float((rx * ry).sum() / den) if den > 1e-12 else 0.0
-
-
-def pearson(x: np.ndarray, y: np.ndarray) -> float:
-    m = (~np.isnan(x)) & (~np.isnan(y))
-    x, y = x[m], y[m]
-    if len(x) < 3:
-        return 0.0
-    x = x - x.mean()
-    y = y - y.mean()
+    if rank:
+        x, y = np.argsort(np.argsort(x)).astype(np.float64), np.argsort(np.argsort(y)).astype(np.float64)
+    x, y = x - x.mean(), y - y.mean()
     den = float(np.sqrt((x * x).sum() * (y * y).sum()))
     return float((x * y).sum() / den) if den > 1e-12 else 0.0
 
 
-def logloss(y: np.ndarray, eta: np.ndarray) -> float:
-    return float(np.mean(np.logaddexp(0.0, eta) - y * eta))
+def spearman(x: np.ndarray, y: np.ndarray) -> float:
+    return _rank_corr(x, y, rank=True)
+
+
+def pearson(x: np.ndarray, y: np.ndarray) -> float:
+    return _rank_corr(x, y, rank=False)
+
+
+def nll(y: np.ndarray, z: np.ndarray) -> np.ndarray:
+    return np.logaddexp(0.0, z) - y * z
+
+
+def sigmoid(z: np.ndarray) -> np.ndarray:
+    return 1.0 / (1.0 + np.exp(-np.clip(z, -35.0, 35.0)))
+
+
+def fit_logit(X: np.ndarray, y: np.ndarray, off: np.ndarray, sw: np.ndarray, l2: float) -> np.ndarray:
+    def obj(w: np.ndarray) -> tuple[float, np.ndarray]:
+        z = off + X @ w
+        return float(np.sum(sw * nll(y, z)) + 0.5 * l2 * (w @ w)), X.T @ (sw * (sigmoid(z) - y)) + l2 * w
+
+    return minimize(obj, np.zeros(X.shape[1]), jac=True, method="L-BFGS-B").x
 
 
 def main() -> None:
     t0 = time.perf_counter()
     eng = PurePhysicsEngine(ROOT / "data", weights_path=ROOT / "data" / "__nonexistent__.json")
     data = np.load(DECONF_NPZ, allow_pickle=False)
-
-    blue_champs = data["blue_champs"]
-    red_champs = data["red_champs"]
-    N = len(blue_champs)
+    blue_champs, red_champs = data["blue_champs"], data["red_champs"]
+    N, NC, D = len(blue_champs), len(eng.champions), len(TF5V5_FEATURE_NAMES)
     ib, ir = eng._encode_batch(blue_champs.tolist(), red_champs.tolist())
-    # Filter rows where all 10 champions are known in calc_physics_v2
-    known_10 = np.all(ib < eng.unknown_id, axis=1) & np.all(ir < eng.unknown_id, axis=1)
-    is_train = data["is_train"].astype(bool) & known_10
-    is_test = data["is_test"].astype(bool) & known_10
+    date_ord = data["date_ord"].astype(np.int64)
+    use = (data["is_train"] | data["is_test"]).astype(bool) & np.all(ib < eng.unknown_id, axis=1) & np.all(ir < eng.unknown_id, axis=1)
+    Y25, Y26 = date(2025, 1, 1).toordinal(), date(2026, 1, 1).toordinal()
+    end = int(date_ord[use].max()) + 1
+    pre25, in25, in26 = use & (date_ord < Y25), use & (date_ord >= Y25) & (date_ord < Y26), use & (date_ord >= Y26)
+    pre26 = pre25 | in25
+    y_win = data["blue_won"].astype(np.float64)
+    ones, z0 = np.ones(N), np.zeros(N)
 
-    print("=" * 80)
-    print("PARLINE UNIVERSAL FIRST-PRINCIPLES PHYSICS CALIBRATION (ZERO CHAMPION-ID MEMORY)")
-    print(f"Total games: {N:,} | Known-10 Train (2024-25): {int(is_train.sum()):,} | Test (2026): {int(is_test.sum()):,}")
-    print("=" * 80)
+    print(f"PARLINE PHYSICS CALIBRATION | {int(use.sum()):,} games {date.fromordinal(int(date_ord[use].min()))} -> {date.fromordinal(end - 1)} "
+          f"| half-life {HALF_LIFE_D:.0f}d, refit every {REFIT_MONTHS} months")
 
-    # Deterministic champion fold partitions for Zero-Shot Leave-Champions-Out proofs!
     rng = np.random.default_rng(42)
-    champ_folds_5 = rng.integers(0, 5, size=len(eng.champions) + 1)
-    champ_folds_20 = rng.integers(0, 20, size=len(eng.champions) + 1)
+    champ_folds_5 = rng.integers(0, 5, size=NC + 1)
+    champ_folds_20 = rng.integers(0, 20, size=NC + 1)
+    has5 = [np.any(champ_folds_5[ib] == k, axis=1) | np.any(champ_folds_5[ir] == k, axis=1) for k in range(5)]
 
-    # ------------------------------------------------------------------
-    # SUBSYSTEM A: 1v1 / 2v2 Role Lane Physics (Deconfounded GD15!)
-    # ------------------------------------------------------------------
-    print("\n[A] 1v1 / 2v2 LANE PHYSICS CALIBRATION (LCO-Selected Ridge on Deconfounded GD15)")
-    deconf_gd15 = data["deconf_gd15"].astype(np.float64)
+    # ---------------- weight-independent features and targets ----------------
     gp_diff = eng.gold_passive_15m[ib] - eng.gold_passive_15m[ir]
+    deconf_gd15 = data["deconf_gd15"].astype(np.float64)
+    X_lane = [eng.lane_physics_features(ib, ir, ri) for ri in range(5)]
+    y_lane = deconf_gd15 - gp_diff
+    units = eng.evaluate_units_skirmish(ib, ir)
+    X_tg_static = eng.team_gold_static_features(ib, ir, units)
+    y_tgd = {m: data[f"deconf_team_gd{m}"].astype(np.float64) for m in MINUTES}
 
-    lane_w: dict[str, np.ndarray] = {}
-    lane_pred_gd15 = np.zeros((N, 5), dtype=np.float64)
-    lane_lco_pred = np.full((N, 5), np.nan, dtype=np.float64)
-    lane_summary: dict[str, Any] = {}
+    tgd15 = np.nan_to_num(data["team_gd15"].astype(np.float64))
+    tgd25 = np.nan_to_num(data["team_gd25"].astype(np.float64))
+    X_tf15 = eng.teamfight_5v5_physics_features(ib, ir, 15, tgd15)[0]
+    X_tf25 = eng.teamfight_5v5_physics_features(ib, ir, 25, tgd25)[0]
+    X_tf35 = eng.teamfight_5v5_physics_features(ib, ir, 35, tgd25)[0]
+    X_ev25 = eng.teamfight_5v5_physics_features(ib, ir, 25, z0)[0]
+    X_ev35 = eng.teamfight_5v5_physics_features(ib, ir, 35, z0)[0]
+    X_at = {"15m": X_tf15, "25m": X_tf25, "30m+": X_tf35, "34m+": X_tf35}
+    eta = {
+        "15m": data["eta_win_role_15m"], "25m": data["eta_win_role_25m"],
+        "30m+": data["eta_win_late30"], "34m+": data["eta_win_late34"], "pregame": data["eta_pregame"],
+    }
+    eta = {k: v.astype(np.float64) for k, v in eta.items()}
+
+    # Column scales are fixed on 2024-25 so the L2 strengths mean the same thing in every refit
+    col_sd = np.maximum(np.maximum(X_tf15[pre26].std(axis=0), X_tf25[pre26].std(axis=0)), np.maximum(X_tf35[pre26].std(axis=0), 1e-4))
+    pre_sd = np.maximum(X_ev25[pre26].std(axis=0), 1e-4)
+    scale_2d = np.concatenate([col_sd, col_sd])
+    smooth = np.array([0.0 if nm in NO_SMOOTH else 1.0 for nm in TF5V5_FEATURE_NAMES])
+
+    def recency(mask: np.ndarray, cut: int) -> np.ndarray:
+        """Recency weights summing to the effective sample size, so a fixed L2 keeps its strength per independent game."""
+        sw = 2.0 ** ((date_ord - cut) / HALF_LIFE_D)
+        return sw * (sw[mask].sum() / (sw[mask] ** 2).sum())
+
+    # ---------------- A: lanes ----------------
     alphas_lane = np.logspace(2.0, 5.2, 20)
 
-    def _fit_ridge_lco(X: np.ndarray, y: np.ndarray, mask: np.ndarray, f_b: np.ndarray, f_r: np.ndarray) -> tuple[np.ndarray, float]:
-        """Select Ridge alpha by 5-fold Leave-Champions-Out CV on training split -> forces universal laws!"""
-        X_m, y_m, fb_m, fr_m = X[mask], y[mask], f_b[mask], f_r[mask]
-        sd = np.maximum(X_m.std(axis=0), 1e-4)
-        Xs = X_m / sd[None, :]
-        best_a, best_mse = float(alphas_lane[len(alphas_lane) // 2]), float("inf")
-        # Precompute fold Gram matrices for instant O(D^3) sweep
-        fold_data = []
-        for fk in range(5):
-            tr_f = (fb_m != fk) & (fr_m != fk)
-            va_f = (fb_m == fk) | (fr_m == fk)
-            if tr_f.sum() < 400 or va_f.sum() < 100:
-                continue
-            Xtr, ytr = Xs[tr_f], y_m[tr_f]
-            fold_data.append((Xtr.T @ Xtr, Xtr.T @ ytr, Xs[va_f], y_m[va_f]))
-        I_d = np.eye(Xs.shape[1])
-        for a in alphas_lane:
-            se_sum, n_sum = 0.0, 0
-            for G, g, Xva, yva in fold_data:
-                w = np.linalg.solve(G + a * I_d, g)
-                err = yva - Xva @ w
-                se_sum += float(np.dot(err, err))
-                n_sum += len(yva)
-            mse = se_sum / max(1, n_sum)
-            if mse < best_mse:
-                best_mse, best_a = mse, float(a)
-        w_full = np.linalg.solve(Xs.T @ Xs + best_a * I_d, Xs.T @ y_m) / sd
-        return w_full, best_a
+    def fit_lane(ri: int, mask: np.ndarray, sw: np.ndarray, alpha: float | None = None) -> tuple[np.ndarray, float]:
+        """Weighted ridge; alpha chosen by 5-fold leave-champions-out inside the fit window."""
+        m = mask & np.isfinite(y_lane[:, ri])
+        X, yv, w = X_lane[ri][m], y_lane[m, ri], sw[m]
+        sd = np.maximum(X.std(axis=0), 1e-4)
+        Xs, eye = X / sd, np.eye(X.shape[1])
+        if alpha is None:
+            fb, fr = champ_folds_5[ib[m, ri]], champ_folds_5[ir[m, ri]]
+            folds = []
+            for fk in range(5):
+                tr, va = (fb != fk) & (fr != fk), (fb == fk) | (fr == fk)
+                if tr.sum() >= 400 and va.sum() >= 100:
+                    folds.append((Xs[tr].T @ (Xs[tr] * w[tr, None]), Xs[tr].T @ (w[tr] * yv[tr]), Xs[va], yv[va], w[va]))
+            mse = [sum(float(wv @ (yva - Xva @ np.linalg.solve(G + a * eye, g)) ** 2) for G, g, Xva, yva, wv in folds) for a in alphas_lane]
+            alpha = float(alphas_lane[int(np.argmin(mse))])
+        return np.linalg.solve(Xs.T @ (Xs * w[:, None]) + alpha * eye, Xs.T @ (w * yv)) / sd, alpha
 
-    for ri, rname in enumerate(ROLE_ORDER):
-        fnames = LANE_COMMON_FEATURES + LANE_EXTRA_FEATURES[rname]
-        X_r = eng.lane_physics_features(ib, ir, ri)
-        y_dec = deconf_gd15[:, ri] - gp_diff[:, ri]
-        valid = ~np.isnan(y_dec)
-
-        tr = is_train & valid
-        te = is_test & valid
-        cb_f = champ_folds_5[ib[:, ri]]
-        cr_f = champ_folds_5[ir[:, ri]]
-
-        w_r, best_a = _fit_ridge_lco(X_r, y_dec, tr, cb_f, cr_f)
-        lane_w[rname] = w_r
-
-        pred_all = X_r @ w_r + gp_diff[:, ri]
-        lane_pred_gd15[:, ri] = pred_all
-
-        # 5-fold Zero-Shot Leave-Champions-Out (LCO) proof on 2026 test games!
-        lco_preds = np.full(N, np.nan, dtype=np.float64)
-        for fk in range(5):
-            tr_fk = tr & (cb_f != fk) & (cr_f != fk)
-            te_fk = te & ((cb_f == fk) | (cr_f == fk))
-            if tr_fk.sum() < 500 or te_fk.sum() < 50:
-                continue
-            sd_k = np.maximum(X_r[tr_fk].std(axis=0), 1e-4)
-            Xs_k = X_r[tr_fk] / sd_k[None, :]
-            w_fk = np.linalg.solve(Xs_k.T @ Xs_k + best_a * np.eye(X_r.shape[1]), Xs_k.T @ y_dec[tr_fk]) / sd_k
-            p_fk = X_r[te_fk] @ w_fk + gp_diff[te_fk, ri]
-            unset = np.isnan(lco_preds[te_fk])
-            idx_te = np.flatnonzero(te_fk)
-            lco_preds[idx_te[unset]] = p_fk[unset]
-        lane_lco_pred[:, ri] = lco_preds
-
-        # Per-game correlation on unseen 2026 (deconfounded)
-        r_game_26 = pearson(pred_all[te], deconf_gd15[te, ri])
-        r_lco_26 = pearson(lco_preds[te], deconf_gd15[te, ri])
-
-        # Large-n 1v1 matchup pairs (n>=25 in 2026 unseen, and n>=50 across all 2024-26)
-        def _pair_metrics(mask: np.ndarray, min_n: int, preds_vec: np.ndarray) -> tuple[int, float, float, float]:
-            acc: dict[tuple[str, str], list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
-            for idx in np.flatnonzero(mask):
-                ca, cb = str(blue_champs[idx, ri]), str(red_champs[idx, ri])
-                val = float(deconf_gd15[idx, ri])
-                pv = float(preds_vec[idx])
-                if np.isnan(pv):
-                    continue
-                if ca < cb:
-                    a = acc[(ca, cb)]
-                    a[0] += 1.0
-                    a[1] += val
-                    a[2] += pv
-                elif cb < ca:
-                    a = acc[(cb, ca)]
-                    a[0] += 1.0
-                    a[1] -= val
-                    a[2] -= pv
-            emp_l, prd_l = [], []
-            for cnt, se, sp in acc.values():
-                if cnt >= min_n:
-                    emp_l.append(se / cnt)
-                    prd_l.append(sp / cnt)
-            if len(emp_l) < 5:
-                return 0, 0.0, 0.0, 0.0
-            ea, pa = np.array(emp_l), np.array(prd_l)
-            sig = np.abs(ea) >= 100.0
-            sacc = float(np.mean(np.sign(pa[sig]) == np.sign(ea[sig])) * 100.0) if sig.any() else 0.0
-            return len(emp_l), spearman(pa, ea), sacc, float(np.mean(np.abs(pa - ea)))
-
-        n26, sp26, sa26, mae26 = _pair_metrics(te, 20, pred_all)
-        n26_lco, sp26_lco, sa26_lco, _ = _pair_metrics(te, 20, lco_preds)
-        print(
-            f"  {rname.upper():3s} | 2026 game r={r_game_26:+.3f} (LCO unseen-champ r={r_lco_26:+.3f}) | "
-            f"2026 pairs(n>=20, k={n26:3d}): Sp={sp26:+.3f} Sign={sa26:4.1f}% MAE={mae26:3.0f}g "
-            f"[LCO Sp={sp26_lco:+.3f}] | alpha_lco={best_a:.0f}"
-        )
-        # Print top 6 learned physical drivers for this role
-        top_idx = np.argsort(np.abs(w_r))[::-1][:6]
-        drv = ", ".join(f"{fnames[j]}={w_r[j]:+.0f}g" for j in top_idx)
-        print(f"        Drivers: {drv}")
-        lane_summary[rname] = {
-            "game_r_2026": round(r_game_26, 3),
-            "game_r_lco_2026": round(r_lco_26, 3),
-            "pairs_2026": n26,
-            "pair_spearman_2026": round(sp26, 3),
-            "pair_spearman_lco_2026": round(sp26_lco, 3),
-            "pair_sign_acc_2026": round(sa26, 1),
-            "pair_mae_2026": round(mae26, 0),
-            "top_drivers": {fnames[j]: round(float(w_r[j]), 1) for j in top_idx},
-        }
-
-    # Inject calibrated lane_w into engine for Subsystem B
-    eng.weights["lane_w"] = lane_w
-
-    # ------------------------------------------------------------------
-    # SUBSYSTEM B: Coupled 5v5 Team Gold Trajectory (10m -> 25m)
-    # ------------------------------------------------------------------
-    print("\n[B] 5v5 TEAM GOLD TRAJECTORY CALIBRATION (Deconfounded Team GD10/15/20/25)")
-    units = eng.evaluate_units_skirmish(ib, ir)
-    X_tg = eng.team_gold_physics_features(ib, ir, lane_pred_gd15, units)
-    team_gd_w: dict[int, np.ndarray] = {}
-    exp_gd_pred: dict[int, np.ndarray] = {}
-    alphas_tg = np.logspace(2.0, 5.5, 16)
-    tgd_summary: dict[str, Any] = {}
-
-    for m in (10, 15, 20, 25):
-        y_tgd = data[f"deconf_team_gd{m}"].astype(np.float64)
-        valid = ~np.isnan(y_tgd)
-        tr = is_train & valid
-        te = is_test & valid
-        reg = RidgeCV(alphas=alphas_tg, fit_intercept=False)
-        reg.fit(X_tg[tr], y_tgd[tr])
-        team_gd_w[m] = reg.coef_.astype(np.float64)
-        pred = X_tg @ team_gd_w[m]
-        exp_gd_pred[m] = pred
-        sp_dec = spearman(pred[te], y_tgd[te])
-        sp_raw = spearman(pred[te], data[f"team_gd{m}"][te].astype(np.float64))
-        r2_dec = float(1.0 - np.sum((y_tgd[te] - pred[te]) ** 2) / np.sum((y_tgd[te] - y_tgd[te].mean()) ** 2))
-        print(
-            f"  Team GD@{m:2d}m (2026 OOS) | Deconf Spearman={sp_dec:+.3f} (R²={r2_dec:+.4f}) | "
-            f"Raw Spearman={sp_raw:+.3f} | std(pred)={pred[te].std():.0f}g"
-        )
-        tgd_summary[str(m)] = {
-            "deconf_spearman_2026": round(sp_dec, 3),
-            "raw_spearman_2026": round(sp_raw, 3),
-            "deconf_r2_2026": round(r2_dec, 4),
-        }
-
-    eng.weights["team_gd_w"] = team_gd_w
-
-    # ------------------------------------------------------------------
-    # SUBSYSTEM C: 5v5 Spatial-Temporal Lanchester Teamfight & Scaling Physics
-    # ------------------------------------------------------------------
-    print("\n[C] 5v5 EVEN-GOLD SCALING & TEAMFIGHT PHYSICS CALIBRATION (Fixed Skill+Gold Offsets!)")
-    y_win = data["blue_won"].astype(np.float64)
-    dur_s = data["duration_s"].astype(np.float64)
-    z0 = np.zeros(N, dtype=np.float64)
-
-    # Compute 20D pure-physics 5v5 features at 15m, 25m, and 35m (at actual gold for 15/25m, even/gd25 for late!)
-    t_f0 = time.perf_counter()
-    tgd15_act = np.nan_to_num(data["team_gd15"].astype(np.float64), nan=0.0)
-    tgd25_act = np.nan_to_num(data["team_gd25"].astype(np.float64), nan=0.0)
-    X_tf15, _ = eng.teamfight_5v5_physics_features(ib, ir, 15, tgd15_act)
-    X_tf25, _ = eng.teamfight_5v5_physics_features(ib, ir, 25, tgd25_act)
-    X_tf35, _ = eng.teamfight_5v5_physics_features(ib, ir, 35, tgd25_act)
-    # Also even-gold features for pure scaling evaluation
-    X_ev15, _ = eng.teamfight_5v5_physics_features(ib, ir, 15, z0)
-    X_ev25, _ = eng.teamfight_5v5_physics_features(ib, ir, 25, z0)
-    X_ev35, _ = eng.teamfight_5v5_physics_features(ib, ir, 35, z0)
-    print(f"  Computed 5v5 spatial-temporal Lanchester features for {N:,} games in {time.perf_counter()-t_f0:.1f}s")
-
-    # Joint multi-horizon fit of (w0, w1) where w(t) = w0 + tau(t) * w1:
-    #   - 15m games (tau=0.0): offset = eta_win_role_15m (Skill + Side + RoleGD15 + RoleXP15)
-    #   - 25m games (tau=0.5): offset = eta_win_role_25m (Skill + Side + RoleGD25 + RoleXP25)
-    #   - Late >=30m (tau=0.8): offset = eta_win_late30 (Skill + Side + GD25)
-    #   - Late >=34m (tau=1.0): offset = eta_win_late34 (Skill + Side + GD25)
-    D = len(TF5V5_FEATURE_NAMES)
-    eta15 = data["eta_win_role_15m"].astype(np.float64)
-    eta25 = data["eta_win_role_25m"].astype(np.float64)
-    eta30 = data["eta_win_late30"].astype(np.float64)
-    eta34 = data["eta_win_late34"].astype(np.float64)
-    eta_pre = data["eta_pregame"].astype(np.float64)
-
-    slices_def = [
-        ("15m", 0.0, X_tf15, eta15, 0.45),
-        ("25m", 0.5, X_tf25, eta25, 0.90),
-        ("30m+", 0.80, X_tf35, eta30, 0.85),
-        ("34m+", 1.0, X_tf35, eta34, 1.15),
-    ]
-
-    def _build_joint(mask_base: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        Xs, ys, offs, sws = [], [], [], []
-        for _nm, tau, Xm, etam, wgt in slices_def:
-            m = mask_base & (~np.isnan(etam))
-            Xm_s = Xm[m]
-            # Parameterize directly in [w_early (tau=0), w_late (tau=1)]:
-            #   w(tau) = (1 - tau) * w_early + tau * w_late
-            # so physical non-negativity bounds apply cleanly at BOTH early and late horizons!
-            Xs.append(np.hstack([(1.0 - tau) * Xm_s, tau * Xm_s]))
+    # ---------------- C: joint 5v5 fit ----------------
+    def joint_rows(mask: np.ndarray, sw: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Stack the horizons, parameterized as [w_early (tau=0), w_late (tau=1)] so sign bounds hold at both ends."""
+        Xs, ys, offs, ws = [], [], [], []
+        for nm, tau, wgt in SLICES:
+            m = mask & np.isfinite(eta[nm])
+            Xs.append(np.hstack([(1.0 - tau) * X_at[nm][m], tau * X_at[nm][m]]) / scale_2d)
             ys.append(y_win[m])
-            offs.append(etam[m])
-            sws.append(np.full(int(m.sum()), wgt, dtype=np.float64))
-        return np.vstack(Xs), np.concatenate(ys), np.concatenate(offs), np.concatenate(sws)
+            offs.append(eta[nm][m])
+            ws.append(wgt * sw[m])
+        return np.vstack(Xs), np.concatenate(ys), np.concatenate(offs), np.concatenate(ws)
 
-    X_jtr, y_jtr, off_jtr, sw_jtr = _build_joint(is_train)
-    X_jte, y_jte, off_jte, sw_jte = _build_joint(is_test)
+    def joint_bounds(zero: tuple[str, ...] = ()) -> list[tuple[float | None, float | None]]:
+        early, late = [], []
+        for j, nm in enumerate(TF5V5_FEATURE_NAMES):
+            if nm in zero:
+                lo_hi = ((0.0, 0.0), (0.0, 0.0))
+            elif nm in FREE_SIGN:
+                lo_hi = ((None, None), (None, None))
+            elif nm == "team_summon_body":  # few champions share the trait: cap it
+                lo_hi = ((0.0, 0.14 * float(col_sd[j])),) * 2
+            elif nm in ZERO_EARLY:
+                lo_hi = ((0.0, 0.0), (0.0, None))
+            else:
+                lo_hi = ((0.0, None), (0.0, None))
+            early.append(lo_hi[0])
+            late.append(lo_hi[1])
+        return early + late
 
-    # Standardize columns using max std across 15m/25m/35m so late-ramping features (e.g. ornn_masterwork)
-    # are never over-penalized by 2.8x relative to 25m std!
-    col_sd = np.maximum(
-        np.maximum(X_tf15[is_train].std(axis=0), X_tf25[is_train].std(axis=0)),
-        np.maximum(X_tf35[is_train].std(axis=0), 1e-4),
-    )
-    scale_2d = np.concatenate([col_sd, col_sd])
-    X_jtr_s = X_jtr / scale_2d[None, :]
-    X_jte_s = X_jte / scale_2d[None, :]
+    bounds_full = joint_bounds()
 
-    # Strict physical sign constraints: every positive-causal mechanism must have w >= 0
-    # (prevents collinear ridge sign inversions like rewarding mono-damage or dual-enchanter!).
-    # Only genuinely two-sided tradeoffs (global_reach, team_gold_elast) are unconstrained.
-    _FREE_SIGN = {"global_reach", "team_gold_elast"}
-    _ZERO_EARLY = {"ornn_masterwork", "assassin_vs_def_wall"}
-    _NO_SMOOTH = {"global_reach", "assassin_vs_def_wall"}
-    smooth_mask = np.array([0.0 if nm in _NO_SMOOTH else 1.0 for nm in TF5V5_FEATURE_NAMES], dtype=np.float64)
-    bounds_early, bounds_late = [], []
-    for j, nm in enumerate(TF5V5_FEATURE_NAMES):
-        if nm in _FREE_SIGN:
-            bounds_early.append((None, None))
-            bounds_late.append((None, None))
-        elif nm == "team_summon_body":
-            # Riot Trait_Pet combat summon signal: keep modest cap to preserve LCO stability
-            bounds_early.append((0.0, 0.14 * float(col_sd[j])))
-            bounds_late.append((0.0, 0.14 * float(col_sd[j])))
-        elif nm in _ZERO_EARLY:
-            # Late-activating mechanisms (Ornn Masterwork Lv13+, Carry Armor/Support/Zhonya wall >15m)
-            bounds_early.append((0.0, 0.0))
-            bounds_late.append((0.0, None))
-        else:
-            bounds_early.append((0.0, None))
-            bounds_late.append((0.0, None))
-    bounds_2d = bounds_early + bounds_late
+    def fit_joint(rows, lam0: float, lam1: float, bounds=bounds_full) -> np.ndarray:
+        """Scaled theta = [w_early, w_late]; lam0 shrinks magnitude, lam1 shrinks the early->late slope."""
+        X, yy, off, sw = rows
 
-    def _fit_joint_w(X_tr_s: np.ndarray, y_tr: np.ndarray, off_tr: np.ndarray, sw_tr: np.ndarray, lam0: float, lam1: float) -> np.ndarray:
-        # Penalize both overall magnitude (lam0) and early->late slope smoothness (lam1 * ||w_late - w_early||^2)
         def obj(theta: np.ndarray) -> tuple[float, np.ndarray]:
-            z = off_tr + X_tr_s @ theta
-            nll = float(np.sum(sw_tr * (np.logaddexp(0.0, z) - y_tr * z)))
-            p = 1.0 / (1.0 + np.exp(-np.clip(z, -35.0, 35.0)))
-            grad = X_tr_s.T @ (sw_tr * (p - y_tr))
+            z = off + X @ theta
+            grad = X.T @ (sw * (sigmoid(z) - yy))
             we, wl = theta[:D], theta[D:]
-            diff = (wl - we) * smooth_mask
-            reg_val = 0.5 * lam0 * float(np.dot(we, we) + np.dot(wl, wl)) + 0.5 * lam1 * float(np.dot(diff, diff))
-            grad[:D] += lam0 * we - lam1 * diff * smooth_mask
-            grad[D:] += lam0 * wl + lam1 * diff * smooth_mask
-            return nll + reg_val, grad
+            diff = (wl - we) * smooth
+            grad[:D] += lam0 * we - lam1 * diff
+            grad[D:] += lam0 * wl + lam1 * diff
+            return float(np.sum(sw * nll(yy, z)) + 0.5 * lam0 * (we @ we + wl @ wl) + 0.5 * lam1 * (diff @ diff)), grad
 
-        res = minimize(obj, np.zeros(2 * D), jac=True, method="L-BFGS-B", bounds=bounds_2d, options={"maxiter": 400})
-        return res.x / scale_2d
+        return minimize(obj, np.zeros(2 * D), jac=True, method="L-BFGS-B", bounds=bounds, options={"maxiter": 400}).x
 
-    # Select regularization strictly via 2024->2025 temporal split + 5-fold LCO inside 2024-2025 (NEVER peeks at 2026!)
-    date_ord = data["date_ord"]
-    is_tr_24 = is_train & (date_ord < 739252)   # < 2025-01-01
-    is_va_25 = is_train & (date_ord >= 739252)  # 2025
-    X_24, y_24, off_24, sw_24 = _build_joint(is_tr_24)
-    X_25, y_25, off_25, sw_25 = _build_joint(is_va_25)
-    X_24_s = X_24 / scale_2d[None, :]
+    def joint_val(theta: np.ndarray, rows) -> tuple[float, float]:
+        X, yy, off, sw = rows
+        return float(np.sum(sw * nll(yy, off + X @ theta))), float(sw.sum())
 
-    # Prebuild 5 internal LCO folds on 2024->2025 so regularization directly rewards zero-shot champion generalization!
-    lco_val_folds = []
-    for fk in range(5):
-        has_fk = np.any(champ_folds_5[ib] == fk, axis=1) | np.any(champ_folds_5[ir] == fk, axis=1)
-        tr_fk = is_tr_24 & (~has_fk)
-        va_fk = is_va_25 & has_fk
-        if tr_fk.sum() < 1500 or va_fk.sum() < 200:
-            continue
-        Xfk_tr, yfk_tr, ofk_tr, swfk_tr = _build_joint(tr_fk)
-        Xfk_va, yfk_va, ofk_va, swfk_va = _build_joint(va_fk)
-        lco_val_folds.append((Xfk_tr / scale_2d[None, :], yfk_tr, ofk_tr, swfk_tr, Xfk_va, yfk_va, ofk_va, swfk_va))
-
-    best_lams = (600.0, 600.0)
-    best_va_ll = float("inf")
+    # L2 strengths: 2024 -> 2025, half plain temporal and half on 2025 games containing champions hidden from the 2024 fit
+    t_sel = time.perf_counter()
+    tr24, va25 = joint_rows(pre25, ones), joint_rows(in25, ones)
+    lco_rows = [(joint_rows(pre25 & ~h, ones), joint_rows(in25 & h, ones)) for h in has5]
+    best = (float("inf"), 600.0, 250.0)
     for l0 in (150.0, 300.0, 600.0, 1200.0, 2500.0):
         for l1 in (250.0, 600.0, 1500.0, 4000.0):
-            w_cand = _fit_joint_w(X_24_s, y_24, off_24, sw_24, l0, l1)
-            z_va = off_25 + X_25 @ w_cand
-            ll_temp = float(np.average(np.logaddexp(0.0, z_va) - y_25 * z_va, weights=sw_25))
-            # Blend 50% temporal 2024->2025 val + 50% internal LCO val
-            lco_sum, lco_wsum = 0.0, 0.0
-            for Xftr, yftr, oftr, swftr, Xfva, yfva, ofva, swfva in lco_val_folds:
-                wf_c = _fit_joint_w(Xftr, yftr, oftr, swftr, l0, l1)
-                zf_v = ofva + Xfva @ wf_c
-                lco_sum += float(np.sum(swfva * (np.logaddexp(0.0, zf_v) - yfva * zf_v)))
-                lco_wsum += float(np.sum(swfva))
-            ll_lco = lco_sum / max(1.0, lco_wsum)
-            ll_va = 0.5 * ll_temp + 0.5 * ll_lco
-            if ll_va < best_va_ll:
-                best_va_ll = ll_va
-                best_lams = (l0, l1)
+            s, n = joint_val(fit_joint(tr24, l0, l1), va25)
+            parts = [joint_val(fit_joint(tr, l0, l1), va) for tr, va in lco_rows]
+            best = min(best, (0.5 * s / n + 0.5 * sum(p[0] for p in parts) / sum(p[1] for p in parts), l0, l1))
+    lam0, lam1 = best[1], best[2]
 
-    w_joint = _fit_joint_w(X_jtr_s, y_jtr, off_jtr, sw_jtr, best_lams[0], best_lams[1])
-    w_early = w_joint[:D]
-    w_late = w_joint[D:]
-    # Convert (w_early, w_late) back into engine's w(tau) = tf_w0 + tau * tf_w1 format
-    tf_w0 = w_early
-    tf_w1 = w_late - w_early
-    print(f"  Selected L2=(lam0={best_lams[0]:.0f}, lam1={best_lams[1]:.0f}) on 2024->2025 split")
+    def lco_pre(lam: float) -> float:
+        tot, n = 0.0, 0
+        for h in has5:
+            tr, va = pre25 & ~h, in25 & h
+            w = fit_logit(X_ev25[tr] / pre_sd, y_win[tr], eta["pregame"][tr], ones[tr], lam) / pre_sd
+            tot += float(nll(y_win[va], eta["pregame"][va] + X_ev25[va] @ w).sum())
+            n += int(va.sum())
+        return tot / n
 
-    # Derive late-game beta_gold (30m/35m/40m) empirically from 2024-2025 training games (zero magic constants, zero 2026 leakage!)
-    sf_logit = data["sf_logit"].astype(np.float64)
-    def _fit_train_beta_gold(min_dur_s: float) -> float:
-        m = is_train & np.isfinite(data["team_gd25"]) & (dur_s >= min_dur_s)
-        gm = data["team_gd25"][m].astype(np.float64) / 1000.0
-        ym = y_win[m]
-        sfm = sf_logit[m]
-        def _nll(p: np.ndarray) -> float:
-            z = p[0] + p[1] * gm + p[2] * sfm
-            return float(np.mean(np.logaddexp(0.0, z) - ym * z))
-        r = minimize(_nll, np.array([0.0, 0.3, 1.0]), method="BFGS")
-        return float(max(0.05, r.x[1]))
+    lam_pre = min((300.0, 1000.0, 3000.0, 10000.0), key=lco_pre)
+    print(f"L2 selected on 2024->2025: joint lam0={lam0:.0f} lam1={lam1:.0f}, pre-game lam={lam_pre:.0f} ({time.perf_counter() - t_sel:.1f}s)")
 
-    b30_emp = _fit_train_beta_gold(1800.0)
-    b35_emp = _fit_train_beta_gold(2040.0)
-    b40_raw = _fit_train_beta_gold(2280.0)
-    # Floor 40m against 15-minute measurement attenuation between GD25 and 40m (keeps 40m par realistic near item cap)
-    b40_emp = max(b40_raw, 0.65 * b35_emp)
+    # ---------------- one full fit ----------------
+    def fit(mask: np.ndarray, cut: int) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+        """Fit A-D on ``mask`` with recency weights anchored at ``cut``; returns weights and all-game predictions."""
+        sw = recency(mask, cut)
+        lane_fits = [fit_lane(ri, mask, sw) for ri in range(5)]
+        lane = np.clip(np.column_stack([X_lane[ri] @ lane_fits[ri][0] for ri in range(5)]) + gp_diff, -LANE_GD15_CAPS, LANE_GD15_CAPS)
+        X_tg = eng.team_gold_physics_features(ib, ir, lane, units, X_tg_static)
+        team_gd_w = {}
+        for m in MINUTES:
+            mm = mask & np.isfinite(y_tgd[m])
+            team_gd_w[m] = RidgeCV(alphas=np.logspace(2.0, 5.5, 16), fit_intercept=False).fit(X_tg[mm], y_tgd[m][mm], sample_weight=sw[mm]).coef_
+        theta = fit_joint(joint_rows(mask, sw), lam0, lam1) / scale_2d
+        theta_auto = fit_joint(joint_rows(mask, sw), lam0, lam1, joint_bounds(MANUAL_RUBRIC)) / scale_2d
+        w0, w1 = theta[:D], theta[D:] - theta[:D]
+        pregame_w = fit_logit(X_ev25[mask] / pre_sd, y_win[mask], eta["pregame"][mask], sw[mask], lam_pre) / pre_sd
+        W = {
+            "lane_w": {rn: lane_fits[ri][0] for ri, rn in enumerate(ROLE_ORDER)}, "lane_alpha": [a for _, a in lane_fits], "team_gd_w": team_gd_w,
+            "tf_w0": w0, "tf_w1": w1, "pregame_w": pregame_w,
+        }
+        P = {"lane": lane, "ev35": X_ev35 @ (w0 + w1), "pregame": X_ev25 @ pregame_w}
+        for m in MINUTES:
+            P[f"gd{m}"] = X_tg @ team_gd_w[m]
+        for nm, tau, _ in SLICES:
+            P[nm] = X_at[nm] @ (w0 + tau * w1)
+            P[f"auto {nm}"] = X_at[nm] @ ((1.0 - tau) * theta_auto[:D] + tau * theta_auto[D:])
+        return W, P
 
-    beta_g_arr = data["beta_gold_10_15_20_25"]
-    beta_gold = {
-        10: round(float(beta_g_arr[0]), 4),
-        15: round(float(beta_g_arr[1]), 4),
-        20: round(float(beta_g_arr[2]), 4),
-        25: round(float(beta_g_arr[3]), 4),
-        30: round(b30_emp, 4),
-        35: round(b35_emp, 4),
-        40: round(b40_emp, 4),
-    }
-    print(f"  Empirically derived late beta_gold (2024-25 train): 30m={beta_gold[30]:.4f}, 35m={beta_gold[35]:.4f}, 40m={beta_gold[40]:.4f} (raw38m={b40_raw:.4f})")
-    eng.weights["tf_w0"] = tf_w0
-    eng.weights["tf_w1"] = tf_w1
-    eng.weights["beta_gold"] = beta_gold
-    eng.weights["calibrated"] = True
+    # ---------------- walk-forward ----------------
+    starts, yy, mm = [], 2025, 1
+    while date(yy, mm, 1).toordinal() < end:
+        starts.append(date(yy, mm, 1).toordinal())
+        mm += REFIT_MONTHS
+        yy, mm = yy + (mm > 12), (mm - 1) % 12 + 1
+    WF: dict[str, np.ndarray] = {}
+    pre_w_by_q: dict[int, np.ndarray] = {}
+    for q0, q1 in zip(starts, starts[1:] + [end]):
+        W, P = fit(use & (date_ord < q0), q0)
+        te = use & (date_ord >= q0) & (date_ord < q1)
+        for k, v in P.items():
+            WF.setdefault(k, np.full(v.shape, np.nan))[te] = v[te]
+        pre_w_by_q[q0] = W["pregame_w"]
+        if q0 == Y26:
+            W26, P26 = W, P  # the fit a team would have carried into 2026 with no further refits
 
-    print("\n  STRICT 2026 OOS LOG-LOSS IMPROVEMENT OVER CHAMPION-BLIND SKILL+GOLD OFFSETS:")
-    tf_oos_summary: dict[str, Any] = {}
-    for nm, tau, Xm, etam, _ in slices_def:
-        m26 = is_test & (~np.isnan(etam))
-        w_t = tf_w0 + tau * tf_w1
-        s_phys = Xm[m26] @ w_t
-        ll_base = logloss(y_win[m26], etam[m26])
-        ll_plus = logloss(y_win[m26], etam[m26] + s_phys)
-        print(f"    {nm:5s} (n={int(m26.sum()):5,}): Skill+Gold={ll_base:.5f} -> +PurePhysics={ll_plus:.5f} (Δ={ll_plus-ll_base:+.5f})")
-        tf_oos_summary[nm] = {"n": int(m26.sum()), "base_ll": round(ll_base, 5), "plus_phys_ll": round(ll_plus, 5), "delta_ll": round(ll_plus - ll_base, 5)}
+    def gain(key: str, phys: np.ndarray, mask: np.ndarray) -> dict[str, Any]:
+        off = eta[key.removeprefix("auto ")]
+        m = mask & np.isfinite(off) & np.isfinite(phys)
+        dv = nll(y_win[m], off[m] + phys[m]) - nll(y_win[m], off[m])
+        base = float(nll(y_win[m], off[m]).mean())
+        return {
+            "n": int(m.sum()), "base_ll": round(base, 5), "plus_phys_ll": round(base + float(dv.mean()), 5),
+            "delta_ll": round(float(dv.mean()), 5), "z": round(float(dv.mean() / (dv.std(ddof=1) / np.sqrt(len(dv)))), 2),
+        }
 
-    # Pre-game calibrated 6D physics combiner (select L2 strictly on 2024->2025 split, FIXED eta_pregame offset!)
-    ev25_all, _ = eng.simulate_5v5_win_logit(ib, ir, 25, z0)
-    ev35_all, _ = eng.simulate_5v5_win_logit(ib, ir, 35, z0)
-    X_pre_all = eng.pregame_features(ib, ir, ev25_all, ev35_all, exp_gd_pred[15], exp_gd_pred[25])
-    pre_sd = np.maximum(X_pre_all[is_train].std(axis=0), 1e-4)
+    print("\nWIN PROBABILITY: log-loss change vs the champion-blind skill(+gold) baseline (negative = better)")
+    print(f"  {'horizon':8s} {'n 2026':>7s} | {'2026 walk-fwd':>13s} {'z':>6s} | {'2026 frozen':>11s} | {'2026 no rubric':>14s} | {'2025 walk-fwd':>13s}")
+    tf_oos: dict[str, Any] = {}
+    for nm in ("pregame", *(s[0] for s in SLICES)):
+        row = gain(nm, WF[nm], in26)
+        row["frozen_delta_ll"] = gain(nm, P26[nm], in26)["delta_ll"]
+        row["delta_ll_2025"] = gain(nm, WF[nm], in25)["delta_ll"]
+        if nm != "pregame":
+            row["auto_delta_ll"] = gain(f"auto {nm}", WF[f"auto {nm}"], in26)["delta_ll"]
+        tf_oos[nm] = row
+        auto = f"{row['auto_delta_ll']:+.5f}" if "auto_delta_ll" in row else "-"
+        print(f"  {nm:8s} {row['n']:7,} | {row['delta_ll']:+13.5f} {row['z']:+6.2f} | {row['frozen_delta_ll']:+11.5f} | {auto:>14s} | {row['delta_ll_2025']:+13.5f}")
 
-    pre_bounds = [(0.0, None)] * X_pre_all.shape[1]
-    def _fit_pre(mask_tr: np.ndarray, lam_pre: float) -> np.ndarray:
-        Xs = X_pre_all[mask_tr] / pre_sd[None, :]
-        yy, oo = y_win[mask_tr], eta_pre[mask_tr]
-        def _obj(w_s: np.ndarray) -> tuple[float, np.ndarray]:
-            z = oo + Xs @ w_s
-            nll = float(np.sum(np.logaddexp(0.0, z) - yy * z))
-            p = 1.0 / (1.0 + np.exp(-np.clip(z, -35.0, 35.0)))
-            grad = Xs.T @ (p - yy) + lam_pre * w_s
-            return nll + 0.5 * lam_pre * float(np.dot(w_s, w_s)), grad
-        return minimize(_obj, np.zeros(Xs.shape[1]), jac=True, method="L-BFGS-B", bounds=pre_bounds).x / pre_sd
-
-    best_lam_pre, best_pre_va = 8000.0, float("inf")
-    for lp in (6000.0, 10000.0, 16000.0, 24000.0, 40000.0):
-        # Select via 5-fold internal LCO on 2024->2025 so pregame weights respect pro-draft Nash equilibrium
-        lco_ll, lco_n = 0.0, 0
-        for fk in range(5):
-            has_fk = np.any(champ_folds_5[ib] == fk, axis=1) | np.any(champ_folds_5[ir] == fk, axis=1)
-            tr_fk = is_tr_24 & (~has_fk)
-            va_fk = is_va_25 & has_fk
-            if tr_fk.sum() < 1500 or va_fk.sum() < 200:
-                continue
-            wc = _fit_pre(tr_fk, lp)
-            z_v = eta_pre[va_fk] + X_pre_all[va_fk] @ wc
-            lco_ll += float(np.sum(np.logaddexp(0.0, z_v) - y_win[va_fk] * z_v))
-            lco_n += int(va_fk.sum())
-        ll_v = lco_ll / max(1, lco_n)
-        if ll_v < best_pre_va:
-            best_pre_va, best_lam_pre = ll_v, lp
-
-    pregame_w = _fit_pre(is_train, best_lam_pre)
-    eng.weights["pregame_w"] = pregame_w
-    phys_pre_26 = X_pre_all[is_test] @ pregame_w
-    ll_pre_base = logloss(y_win[is_test], eta_pre[is_test])
-    ll_pre_plus = logloss(y_win[is_test], eta_pre[is_test] + phys_pre_26)
-    print(
-        f"    PREGAME (n={int(is_test.sum()):5,}, lam={best_lam_pre:.0f}): Skill+Side={ll_pre_base:.5f} -> +PurePhysics={ll_pre_plus:.5f} "
-        f"(Δ={ll_pre_plus-ll_pre_base:+.5f}) | w_pre={np.round(pregame_w, 3).tolist()}"
-    )
-    tf_oos_summary["pregame"] = {
-        "n": int(is_test.sum()),
-        "base_ll": round(ll_pre_base, 5),
-        "plus_phys_ll": round(ll_pre_plus, 5),
-        "delta_ll": round(ll_pre_plus - ll_pre_base, 5),
-    }
-
-    # Print learned universal 5v5 physical law weights (at 15m vs 35m!)
-    print("\n  LEARNED UNIVERSAL 5v5 PHYSICAL LAW WEIGHTS (Zero Champion IDs!):")
-    print(f"    {'Mechanism':22s} | {'w(15m)':>8s} | {'w(25m)':>8s} | {'w(35m)':>8s} | {'Δ(35-15)':>9s}")
-    for j, nm in enumerate(TF5V5_FEATURE_NAMES):
-        w15 = float(tf_w0[j])
-        w25 = float(tf_w0[j] + 0.5 * tf_w1[j])
-        w35 = float(tf_w0[j] + tf_w1[j])
-        if max(abs(w15), abs(w25), abs(w35)) >= 0.010:
-            print(f"    {nm:22s} | {w15:+8.3f} | {w25:+8.3f} | {w35:+8.3f} | {w35-w15:+9.3f}")
-
-    # 20-Fold Zero-Shot Leave-Champions-Out proof on 5v5 scaling (~9 unseen champs/fold -> ~10k clean train games!)
-    lco_s25 = np.full(N, np.nan, dtype=np.float64)
-    lco_s34 = np.full(N, np.nan, dtype=np.float64)
+    # ---------------- held-out champions (fit through 2025, score 2026 games containing a hidden champion) ----------------
+    sw26 = recency(pre26, Y26)
+    lco25, lco34 = np.full(N, np.nan), np.full(N, np.nan)
     for fk in range(20):
-        has_fk = np.any(champ_folds_20[ib] == fk, axis=1) | np.any(champ_folds_20[ir] == fk, axis=1)
-        tr_fk = is_train & (~has_fk)
-        te_fk = is_test & has_fk
-        if tr_fk.sum() < 3000 or te_fk.sum() < 100:
-            continue
-        Xf, yf, of, swf = _build_joint(tr_fk)
-        wf = _fit_joint_w(Xf / scale_2d[None, :], yf, of, swf, best_lams[0], best_lams[1])
-        s25_f = X_tf25[te_fk] @ (0.5 * wf[:D] + 0.5 * wf[D:])
-        s34_f = X_tf35[te_fk] @ wf[D:]
-        idx_te = np.flatnonzero(te_fk)
-        u25 = np.isnan(lco_s25[idx_te])
-        lco_s25[idx_te[u25]] = s25_f[u25]
-        lco_s34[idx_te[u25]] = s34_f[u25]
+        has = np.any(champ_folds_20[ib] == fk, axis=1) | np.any(champ_folds_20[ir] == fk, axis=1)
+        th = fit_joint(joint_rows(pre26 & ~has, sw26), lam0, lam1) / scale_2d
+        te = in26 & has & np.isnan(lco25)
+        lco25[te] = X_tf25[te] @ (0.5 * th[:D] + 0.5 * th[D:])
+        lco34[te] = X_tf35[te] @ th[D:]
+    lco_25, lco_34 = gain("25m", lco25, in26), gain("34m+", lco34, in26)
+    print(f"\nHELD-OUT CHAMPIONS (20 folds; 2026 games with >=1 champion hidden from the fit): "
+          f"25m {lco_25['delta_ll']:+.5f} (n={lco_25['n']:,}) | 34m+ {lco_34['delta_ll']:+.5f} (n={lco_34['n']:,})")
 
-    m25_lco = is_test & (~np.isnan(eta25)) & (~np.isnan(lco_s25))
-    m34_lco = is_test & (~np.isnan(eta34)) & (~np.isnan(lco_s34))
-    ll25_lco_b, ll25_lco_p = logloss(y_win[m25_lco], eta25[m25_lco]), logloss(y_win[m25_lco], eta25[m25_lco] + lco_s25[m25_lco])
-    ll34_lco_b, ll34_lco_p = logloss(y_win[m34_lco], eta34[m34_lco]), logloss(y_win[m34_lco], eta34[m34_lco] + lco_s34[m34_lco])
-    print("\n  ZERO-SHOT 20-FOLD LEAVE-CHAMPIONS-OUT 5v5 PROOF (Drafts with UNSEEN champions!):")
-    print(f"    25m LCO (n={int(m25_lco.sum()):5,}): base={ll25_lco_b:.5f} -> +ZeroShotPhys={ll25_lco_p:.5f} (Δ={ll25_lco_p-ll25_lco_b:+.5f})")
-    print(f"    34m LCO (n={int(m34_lco.sum()):5,}): base={ll34_lco_b:.5f} -> +ZeroShotPhys={ll34_lco_p:.5f} (Δ={ll34_lco_p-ll34_lco_b:+.5f})")
+    # ---------------- late-game quartiles (walk-forward even-gold 35m rating vs skill+gold residual) ----------------
+    m34 = in26 & np.isfinite(eta["34m+"])
+    res34 = (y_win - sigmoid(eta["34m+"]))[m34] * 100.0
+    q_idx = np.minimum(np.searchsorted(np.quantile(WF["ev35"][m34], [0.25, 0.5, 0.75]), WF["ev35"][m34]), 3)
+    late_q = [{"q": f"Q{q + 1}", "even35_pct": round(float(sigmoid(WF["ev35"][m34][q_idx == q]).mean() * 100.0), 1),
+               "n": int((q_idx == q).sum()), "deconf_resid_pp": round(float(res34[q_idx == q].mean()), 2)} for q in range(4)]
+    spread = float(res34[q_idx == 3].mean() - res34[q_idx == 0].mean())
+    spread_se = float(np.sqrt(res34[q_idx == 3].var() / (q_idx == 3).sum() + res34[q_idx == 0].var() / (q_idx == 0).sum()))
+    print("LATE GAME 2026 (>=34m), by even-gold 35m rating: " + " | ".join(f"{r['q']} {r['even35_pct']:.1f}% -> {r['deconf_resid_pp']:+.2f}pp" for r in late_q)
+          + f" | Q4-Q1 {spread:+.2f} +- {spread_se:.2f}pp")
 
-    # Compute per-feature Signal-to-Noise & Contamination Diagnostics (OOS mN, OOS/Train retention, VIF, Champion Purity)
-    w25_f = tf_w0 + 0.5 * tf_w1
-    w35_f = tf_w0 + tf_w1
-    X25_tr = X_tf25[is_train]
-    sd25 = np.maximum(X25_tr.std(axis=0), 1e-6)
-    Z25 = (X25_tr - X25_tr.mean(axis=0)) / sd25
-    vifs = np.diag(np.linalg.pinv(np.corrcoef(Z25.T) + 1e-6 * np.eye(D)))
-    m25_tr = is_train & (~np.isnan(eta25))
-    m25_te = is_test & (~np.isnan(eta25))
-    m34_te = is_test & (~np.isnan(eta34))
-    z25_all = np.nan_to_num(eta25) + X_tf25 @ w25_f
-    z34_all = np.nan_to_num(eta34) + X_tf35 @ w35_f
-    ll25_te_f = logloss(y_win[m25_te], z25_all[m25_te])
-    ll34_te_f = logloss(y_win[m34_te], z34_all[m34_te])
+    # ---------------- pick ratings: does the engine's rating of a pick predict how that pick does? ----------------
+    # Rating = mean pre-game logit change when the champion replaces the blue pick of that role in sampled real drafts.
+    S = 150
+    idx = np.random.default_rng(0).choice(np.flatnonzero(use), S, replace=False)
+    b0, r0 = ib[idx], ir[idx]
+    F = np.zeros((NC, 5, D))
+    base_x = eng.teamfight_5v5_physics_features(b0, r0, 25, np.zeros(S))[0]
+    for ri in range(5):
+        B = np.repeat(b0[None], NC, axis=0)
+        B[:, :, ri] = np.arange(NC)[:, None]
+        Xs = eng.teamfight_5v5_physics_features(B.reshape(-1, 5), np.tile(r0, (NC, 1)), 25, np.zeros(NC * S))[0].reshape(NC, S, D)
+        others = np.concatenate([np.delete(b0, ri, axis=1), r0], axis=1)
+        valid = ~(np.arange(NC)[:, None, None] == others[None]).any(axis=2)  # skip drafts already containing the champion
+        F[:, ri] = ((Xs - base_x[None]) * valid[:, :, None]).sum(axis=1) / np.maximum(valid.sum(axis=1), 1)[:, None]
 
-    p0_25 = 1.0 / (1.0 + np.exp(-np.clip(np.nan_to_num(eta25), -35.0, 35.0)))
-    v25_any = ~np.isnan(eta25)
-    ch_n = np.zeros(len(eng.champions), dtype=np.float64)
-    ch_res = np.zeros(len(eng.champions), dtype=np.float64)
-    ch_f = np.zeros((len(eng.champions), D), dtype=np.float64)
-    for i_g in np.flatnonzero(v25_any):
-        r0 = float(y_win[i_g] - p0_25[i_g])
-        xi = X_tf25[i_g]
+    rows26 = np.flatnonzero(in26)
+    cr_b, cr_r = ib[rows26] * 5 + np.arange(5), ir[rows26] * 5 + np.arange(5)
+    A = np.zeros((len(rows26), (NC + 1) * 5))
+    np.add.at(A, (np.arange(len(rows26))[:, None], cr_b), 1.0)
+    np.add.at(A, (np.arange(len(rows26))[:, None], cr_r), -1.0)
+    p_base = sigmoid(eta["pregame"][rows26])
+    var = p_base * (1.0 - p_base)
+    effect = np.linalg.solve(A.T @ (A * var[:, None]) + 15.0 * np.eye(A.shape[1]), A.T @ (y_win[rows26] - p_base))  # logit vs skill expectation
+    picks = np.abs(A).sum(axis=0)
+    keep = np.flatnonzero((picks >= 80) & (np.arange(A.shape[1]) < NC * 5))
+    k_ch, k_role, k_n = keep // 5, keep % 5, picks[keep]
+    q_of_game = np.searchsorted(np.array(starts), date_ord[rows26], side="right") - 1
+    rate_wf = np.zeros(len(keep))  # the rating each pick carried on the day it was played
+    for qi in np.unique(q_of_game):
+        T = F @ pre_w_by_q[starts[qi]]
+        g = q_of_game == qi
+        rate_wf += T[k_ch, k_role] * (np.abs(A[g][:, keep]).sum(axis=0) / k_n)
+    rate_frozen = (F @ W26["pregame_w"])[k_ch, k_role]
+
+    def centered(v: np.ndarray) -> np.ndarray:  # compare within role
+        out = v.copy()
+        for ri in range(5):
+            out[k_role == ri] -= np.average(v[k_role == ri], weights=k_n[k_role == ri])
+        return out
+
+    def wcorr(a: np.ndarray, b: np.ndarray, w: np.ndarray) -> float:
+        a, b = a - np.average(a, weights=w), b - np.average(b, weights=w)
+        return float((w * a * b).sum() / np.sqrt((w * a * a).sum() * (w * b * b).sum()))
+
+    eff_c = centered(effect[keep])
+    boot = np.random.default_rng(1).integers(0, len(keep), (2000, len(keep)))
+    pick_rating: dict[str, Any] = {"champion_roles": len(keep)}
+    for tag, rate in (("walk_forward", centered(rate_wf)), ("frozen", centered(rate_frozen))):
+        bs = [wcorr(rate[j], eff_c[j], k_n[j]) for j in boot]
+        order = np.argsort(-rate)
+        pick_rating[tag] = {
+            "r": round(wcorr(rate, eff_c, k_n), 3), "ci95": [round(float(np.percentile(bs, 2.5)), 3), round(float(np.percentile(bs, 97.5)), 3)],
+            "top10_pp": round(float(np.average(eff_c[order[:10]], weights=k_n[order[:10]]) * 25.0), 2),
+            "bottom10_pp": round(float(np.average(eff_c[order[-10:]], weights=k_n[order[-10:]]) * 25.0), 2),
+        }
+    print(f"PICK RATINGS 2026 ({len(keep)} champion-roles with >=80 picks; rating vs win rate over skill expectation, within role):")
+    for tag in ("walk_forward", "frozen"):
+        r = pick_rating[tag]
+        print(f"  {tag:12s} r={r['r']:+.3f} (95% CI {r['ci95'][0]:+.3f} to {r['ci95'][1]:+.3f}) | top-10 rated {r['top10_pp']:+.2f}pp, bottom-10 {r['bottom10_pp']:+.2f}pp")
+
+    # ---------------- lanes and team gold on 2026 ----------------
+    def pair_metrics(ri: int, pred: np.ndarray, min_n: int = 20) -> tuple[int, float, float, float]:
+        acc: dict[tuple[str, str], list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0])
+        for i in np.flatnonzero(in26 & np.isfinite(pred) & np.isfinite(deconf_gd15[:, ri])):
+            ca, cb = str(blue_champs[i, ri]), str(red_champs[i, ri])
+            if ca == cb:
+                continue
+            sgn = 1.0 if ca < cb else -1.0
+            a = acc[(min(ca, cb), max(ca, cb))]
+            a[0] += 1.0
+            a[1] += sgn * deconf_gd15[i, ri]
+            a[2] += sgn * pred[i]
+        emp = np.array([se / n for n, se, _ in acc.values() if n >= min_n])
+        prd = np.array([sp / n for n, _, sp in acc.values() if n >= min_n])
+        if len(emp) < 5:
+            return 0, 0.0, 0.0, 0.0
+        big = np.abs(emp) >= 100.0
+        return len(emp), spearman(prd, emp), float(np.mean(np.sign(prd[big]) == np.sign(emp[big])) * 100.0), float(np.mean(np.abs(prd - emp)))
+
+    print("\nLANE GD15 on 2026 (walk-forward; 'hidden' = that role's champion hidden from a fit through 2025)")
+    lane_summary: dict[str, Any] = {}
+    for ri, rn in enumerate(ROLE_ORDER):
+        hidden = np.full(N, np.nan)
+        fb, fr = champ_folds_5[ib[:, ri]], champ_folds_5[ir[:, ri]]
+        for fk in range(5):
+            w_fk, _ = fit_lane(ri, pre26 & (fb != fk) & (fr != fk), sw26, W26["lane_alpha"][ri])
+            te = in26 & ((fb == fk) | (fr == fk)) & np.isnan(hidden)
+            hidden[te] = X_lane[ri][te] @ w_fk + gp_diff[te, ri]
+        m = in26 & np.isfinite(deconf_gd15[:, ri])
+        n_p, sp, sign, mae = pair_metrics(ri, WF["lane"][:, ri])
+        lane_summary[rn] = {
+            "game_r_2026": round(pearson(WF["lane"][m, ri], deconf_gd15[m, ri]), 3),
+            "game_r_lco_2026": round(pearson(hidden[m], deconf_gd15[m, ri]), 3),
+            "pairs_2026": n_p, "pair_spearman_2026": round(sp, 3), "pair_spearman_lco_2026": round(pair_metrics(ri, hidden)[1], 3),
+            "pair_sign_acc_2026": round(sign, 1), "pair_mae_2026": round(mae, 0),
+        }
+        s = lane_summary[rn]
+        print(f"  {rn.upper():3s} game r={s['game_r_2026']:+.3f} (hidden {s['game_r_lco_2026']:+.3f}) | {n_p} pairs n>=20: "
+              f"Spearman {sp:+.3f} (hidden {s['pair_spearman_lco_2026']:+.3f}), sign {sign:.1f}%, MAE {mae:.0f}g")
+
+    tgd_summary: dict[str, Any] = {}
+    for m in MINUTES:
+        te = in26 & np.isfinite(y_tgd[m])
+        pred, yv = WF[f"gd{m}"][te], y_tgd[m][te]
+        tgd_summary[str(m)] = {
+            "deconf_spearman_2026": round(spearman(pred, yv), 3),
+            "raw_spearman_2026": round(spearman(pred, data[f"team_gd{m}"][te].astype(np.float64)), 3),
+            "deconf_r2_2026": round(float(1.0 - np.sum((yv - pred) ** 2) / np.sum((yv - yv.mean()) ** 2)), 4),
+        }
+    print("TEAM GOLD on 2026 (walk-forward, deconfounded Spearman): " + " | ".join(f"{m}m {tgd_summary[str(m)]['deconf_spearman_2026']:+.3f}" for m in MINUTES))
+
+    # ---------------- per-feature audit of the fit through 2025 on 2026 ----------------
+    w25, w35 = W26["tf_w0"] + 0.5 * W26["tf_w1"], W26["tf_w0"] + W26["tf_w1"]
+    sd25 = np.maximum(X_tf25[pre26].std(axis=0), 1e-6)
+    vifs = np.diag(np.linalg.pinv(np.corrcoef(((X_tf25[pre26] - X_tf25[pre26].mean(axis=0)) / sd25).T) + 1e-6 * np.eye(D)))
+    ok25 = np.isfinite(eta["25m"])
+    m25_tr, m25_te, m34_te = pre26 & ok25, in26 & ok25, in26 & np.isfinite(eta["34m+"])
+    z25, z34 = np.nan_to_num(eta["25m"]) + X_tf25 @ w25, np.nan_to_num(eta["34m+"]) + X_tf35 @ w35
+    # champion-level mean residual and mean feature exposure at 25m
+    g = np.flatnonzero(use & ok25)
+    r0_25 = y_win[g] - sigmoid(eta["25m"][g])
+    ch_n, ch_res, ch_f = np.zeros(NC), np.zeros(NC), np.zeros((NC, D))
+    for ids, sgn in ((ib[g], 1.0), (ir[g], -1.0)):
         for sl in range(5):
-            cb, cr = int(ib[i_g, sl]), int(ir[i_g, sl])
-            ch_n[cb] += 1.0; ch_res[cb] += r0; ch_f[cb] += xi
-            ch_n[cr] += 1.0; ch_res[cr] -= r0; ch_f[cr] -= xi
-    ch_v = ch_n >= 150
-    ch_mr = ch_res[ch_v] / ch_n[ch_v]
-    ch_mf = ch_f[ch_v] / ch_n[ch_v, None]
+            np.add.at(ch_n, ids[:, sl], 1.0)
+            np.add.at(ch_res, ids[:, sl], sgn * r0_25)
+            np.add.at(ch_f, ids[:, sl], sgn * X_tf25[g])
+    big = ch_n >= 150
+    ch_mr, ch_mf = ch_res[big] / ch_n[big], ch_f[big] / ch_n[big, None]
 
     feature_snr: list[dict[str, Any]] = []
     for j, nm in enumerate(TF5V5_FEATURE_NAMES):
-        eff_sd = float(w25_f[j] * sd25[j])
-        h25 = (logloss(y_win[m25_te], z25_all[m25_te] - X_tf25[m25_te, j] * w25_f[j]) - ll25_te_f) * 1000.0
-        h34 = (logloss(y_win[m34_te], z34_all[m34_te] - X_tf35[m34_te, j] * w35_f[j]) - ll34_te_f) * 1000.0
+        eff_sd = float(w25[j] * sd25[j])
+        h25 = float(nll(y_win[m25_te], z25[m25_te] - X_tf25[m25_te, j] * w25[j]).mean() - nll(y_win[m25_te], z25[m25_te]).mean()) * 1000.0
+        h34 = float(nll(y_win[m34_te], z34[m34_te] - X_tf35[m34_te, j] * w35[j]).mean() - nll(y_win[m34_te], z34[m34_te]).mean()) * 1000.0
         if abs(eff_sd) < 1e-4 and abs(h25) < 1e-4 and abs(h34) < 1e-4:
             continue
-        r_tr = y_win[m25_tr] - 1.0 / (1.0 + np.exp(-np.clip(z25_all[m25_tr] - X_tf25[m25_tr, j] * w25_f[j], -35.0, 35.0)))
-        r_te = y_win[m25_te] - 1.0 / (1.0 + np.exp(-np.clip(z25_all[m25_te] - X_tf25[m25_te, j] * w25_f[j], -35.0, 35.0)))
-        x_tr = X_tf25[m25_tr, j] / sd25[j]
-        x_te = X_tf25[m25_te, j] / sd25[j]
-        s_tr = float(np.dot(x_tr, r_tr) / max(float(np.dot(x_tr, x_tr)), 1e-6))
-        s_te = float(np.dot(x_te, r_te) / max(float(np.dot(x_te, x_te)), 1e-6))
-        rat = (s_te / s_tr) if abs(s_tr) > 1e-4 else 0.0
-        sgn_w = float(np.sign(w25_f[j]) if abs(w25_f[j]) > 1e-6 else np.sign(w35_f[j]))
-        fj = ch_mf[:, j]
-        hi = np.abs(fj) >= np.percentile(np.abs(fj), 75)
-        agree = float(np.mean(np.sign(fj[hi] * sgn_w) == np.sign(ch_mr[hi])) * 100.0) if (abs(sgn_w) > 0 and hi.any()) else 0.0
+        slope = []
+        for m in (m25_tr, m25_te):
+            x = X_tf25[m, j] / sd25[j]
+            slope.append(float(x @ (y_win[m] - sigmoid(z25[m] - X_tf25[m, j] * w25[j])) / max(float(x @ x), 1e-6)))
+        sgn_w = float(np.sign(w25[j]) if abs(w25[j]) > 1e-6 else np.sign(w35[j]))
+        hi = np.abs(ch_mf[:, j]) >= np.percentile(np.abs(ch_mf[:, j]), 75)
         feature_snr.append({
-            "feature": nm,
-            "w25_sd": round(eff_sd, 3),
-            "oos25_mn": round(h25, 3),
-            "oos34_mn": round(h34, 3),
-            "oos_train_ratio": round(rat, 2),
-            "champ_agree_pct": round(agree, 1),
+            "feature": nm, "w25_sd": round(eff_sd, 3), "oos25_mn": round(h25, 3), "oos34_mn": round(h34, 3),
+            "oos_train_ratio": round(slope[1] / slope[0] if abs(slope[0]) > 1e-4 else 0.0, 2),
+            "champ_agree_pct": round(float(np.mean(np.sign(ch_mf[hi, j] * sgn_w) == np.sign(ch_mr[hi])) * 100.0) if sgn_w and hi.any() else 0.0, 1),
             "vif": round(float(vifs[j]), 1),
         })
     feature_snr.sort(key=lambda r: -(r["oos25_mn"] + r["oos34_mn"]))
 
-    # Save compact universal physical weights JSON (ZERO champion IDs!)
-    out_payload = {
+    # ---------------- shipped weights: every game ----------------
+    W, _ = fit(use, end)
+    sw_all = recency(use, end)
+    sf_logit = data["sf_logit"].astype(np.float64)
+
+    def late_beta_gold(min_dur_s: float) -> float:
+        """Win logit per +1000g of 25m gold among games lasting at least ``min_dur_s``."""
+        m = use & np.isfinite(data["team_gd25"]) & (data["duration_s"] >= min_dur_s)
+        X = np.column_stack([np.ones(int(m.sum())), data["team_gd25"][m].astype(np.float64) / 1000.0, sf_logit[m]])
+        return float(max(0.05, fit_logit(X, y_win[m], np.zeros(int(m.sum())), sw_all[m], 0.0)[1]))
+
+    b35 = late_beta_gold(2040.0)
+    beta_gold = dict(zip(MINUTES, data["beta_gold_10_15_20_25"].tolist())) | {30: late_beta_gold(1800.0), 35: b35, 40: max(late_beta_gold(2280.0), 0.65 * b35)}
+
+    print(f"\nSHIPPED 5v5 WEIGHTS (fit through {date.fromordinal(end - 1)})")
+    print(f"  {'mechanism':22s} | {'w(15m)':>8s} | {'w(35m)':>8s} | {'pre-game':>8s}")
+    for j, nm in enumerate(TF5V5_FEATURE_NAMES):
+        w15, w35j, wp = float(W["tf_w0"][j]), float(W["tf_w0"][j] + W["tf_w1"][j]), float(W["pregame_w"][j])
+        if max(abs(w15), abs(w35j), abs(wp)) >= 0.010:
+            print(f"  {nm:22s} | {w15:+8.3f} | {w35j:+8.3f} | {wp:+8.3f}")
+
+    payload = {
         "version": 2,
         "zero_champion_id_params": True,
-        "train_window": "2024-04-01 -> 2025-12-31 (strictly skill-deconfounded OOF)",
-        "holdout_window": "2026-01-01 -> 2026-11-28",
+        "fit_window": f"{date.fromordinal(int(date_ord[use].min()))} -> {date.fromordinal(end - 1)}",
+        "half_life_days": HALF_LIFE_D,
         "lane_feature_names": {r: list(LANE_COMMON_FEATURES + LANE_EXTRA_FEATURES[r]) for r in ROLE_ORDER},
-        "lane_w": {r: np.round(lane_w[r], 4).tolist() for r in ROLE_ORDER},
+        "lane_w": {r: np.round(W["lane_w"][r], 4).tolist() for r in ROLE_ORDER},
         "team_gd_feature_names": list(TEAM_GD_FEATURE_NAMES),
-        "team_gd_w": {str(m): np.round(team_gd_w[m], 5).tolist() for m in (10, 15, 20, 25)},
+        "team_gd_w": {str(m): np.round(W["team_gd_w"][m], 5).tolist() for m in MINUTES},
         "tf_feature_names": list(TF5V5_FEATURE_NAMES),
-        "tf_w0": np.round(tf_w0, 5).tolist(),
-        "tf_w1": np.round(tf_w1, 5).tolist(),
-        "pregame_w": np.round(pregame_w, 5).tolist(),
-        "beta_gold": {str(k): v for k, v in beta_gold.items()},
+        "tf_w0": np.round(W["tf_w0"], 5).tolist(),
+        "tf_w1": np.round(W["tf_w1"], 5).tolist(),
+        "pregame_w": np.round(W["pregame_w"], 5).tolist(),
+        "beta_gold": {str(k): round(float(v), 4) for k, v in beta_gold.items()},
         "meta": {
             "lane_2026_oos": lane_summary,
             "team_gd_2026_oos": tgd_summary,
-            "tf_2026_oos": tf_oos_summary,
-            "lco_25m_delta_ll": round(ll25_lco_p - ll25_lco_b, 5),
-            "lco_34m_delta_ll": round(ll34_lco_p - ll34_lco_b, 5),
+            "tf_2026_oos": tf_oos,
+            "lco_25m_delta_ll": lco_25["delta_ll"],
+            "lco_34m_delta_ll": lco_34["delta_ll"],
+            "late34_quartiles_2026": {"quartiles": late_q, "q4_minus_q1_pp": round(spread, 2), "se_pp": round(spread_se, 2)},
+            "pick_rating_2026": pick_rating,
             "feature_snr": feature_snr,
         },
     }
-    OUT_WEIGHTS.write_text(json.dumps(out_payload, indent=2), encoding="utf-8")
-    print(f"\nSaved universal physics weights -> {OUT_WEIGHTS} ({OUT_WEIGHTS.stat().st_size/1024:.1f} KB) in {time.perf_counter()-t0:.1f}s")
+    OUT_WEIGHTS.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    print(f"\nSaved {OUT_WEIGHTS} ({OUT_WEIGHTS.stat().st_size / 1024:.1f} KB) in {time.perf_counter() - t0:.1f}s")
 
 
 if __name__ == "__main__":

@@ -2,14 +2,14 @@
 
 Parline is a **mechanistic combat simulator paired with a domain-informed, regularized statistical model** for League of Legends drafting, lane gold trajectories, and 5v5 scaling.
 
-For empirical validation, confidence intervals, automated-only ablations, and limitations, see [validation.md](validation.md). For iterative engineering notes, see [../lessons.md](../lessons.md).
+For empirical validation, the manual-rubric ablation, and limitations, see [validation.md](validation.md). For iterative engineering notes, see [../lessons.md](../lessons.md).
 
 ---
 
 ## 1. Core Design Choices & Scope
 
 1. **Kit-feature representation (no empirical win-rate lookup tables).** Regression models have zero fitted champion-ID dummy parameters (`β_champ = 0`) and zero historical matchup lookup tables. **Important disclosure:** two high-leverage inputs do incorporate human domain knowledge:
-   - [champion_attributes.json](../data/champion_attributes.json): 346 human-authored ratings (`damage_budget` and `team_utility` for all 173 champions) scored from 2026 kit mechanics. An ablation removing these manual ratings completely is reported in [validation.md](validation.md#3-automated-kit-features-only-ablation).
+   - [champion_attributes.json](../data/champion_attributes.json): 346 human-authored ratings (`damage_budget` and `team_utility` for all 173 champions) scored from 2026 kit mechanics. An ablation removing these manual ratings is reported in [validation.md](validation.md#2-win-probability-on-2026).
    - Five explicit champion-rule handlers for mechanics a stationary combat dummy cannot capture (`Ornn` Masterwork ally upgrades, `Yuumi` untargetable attachment, `Fiora` directional vitals, `Dr. Mundo` CC-immunity canister, and `Senna` fasting bot-lane economy).
 2. **Strict antisymmetry.** Every subsystem is evaluated on `Blue − Red` feature differences with zero intercept, guaranteeing `f(Blue, Red) = -f(Red, Blue)` and `P(Blue beats Red) + P(Red beats Blue) = 1`.
 3. **Skill-deconfounded calibration.** Raw pro win rates and gold diffs confound draft strength with team/player skill and side advantage. Weights are fitted against fixed champion-blind skill/side/gold offsets so the model estimates conditional draft effects rather than which champions top teams pick.
@@ -49,16 +49,18 @@ Implemented in [src/parline/physics/engine.py](../src/parline/physics/engine.py)
 
 *Note on constants:* spatial parameters in `_run_teamfight_sim` (e.g., `0.11` peel uptime factor, `0.48` CC cap, `195.0` range falloff, `0.055` bodyblock penalty) are hand-set engineering approximations rather than fitted constants; downstream regression weights absorb their aggregate scale (and `sim_hp_margin` / `sim_surv_diff` are shrunk to `0.000` by L2/bounds in 5v5 while `sim_poke_edge` and Lv3/Lv6 1v1 margins carry positive weight).
 
-### Four Calibrated Subsystems (275 Subsystem Weights + 7 `beta_gold` Slopes = 282 Total)
+### Four Calibrated Subsystems (304 Subsystem Weights + 7 `beta_gold` Slopes)
 
 | Subsystem | Inputs | Output | Parameters |
 |---|---|---|---|
 | **A. 1v1 / 2v2 Role Lane Models** | 24 common + 3–5 role-specific kit/trade features per role | Predicted role `GD@15m` | 141 (`27–29` per role) |
 | **B. 5v5 Team Gold Trajectory** | 5 predicted lane `GD@15m`, 2v2/3v3 skirmish margins, global reach, waveclear, mobility, early 5v5 HP/poke, 15m item economy | Expected team gold diff at `10m, 15m, 20m, 25m` | 64 (`16 × 4`) |
-| **C. 5v5 Scaling & Teamfight Model** | 33 antisymmetric teamfight, economy, role-slot, and kit-budget features | 5v5 win logit at `(minute, gold_diff)` | 66 (`33 × 2` endpoints; 25 non-zero) |
-| **D. Pre-Game Combiner** | `[even25, even35, exp_gd15 / 1000, exp_gd25 / 1000]` | Pre-game draft win logit | 4 |
+| **C. 5v5 Scaling & Teamfight Model** | 33 antisymmetric teamfight, economy, role-slot, and kit-budget features | 5v5 win logit at `(minute, gold_diff)` | 66 (`33 × 2` endpoints) |
+| **D. Pre-Game Model** | The same 33 features evaluated at even gold, 25m | Pre-game draft win logit | 33 |
 
 Plus 7 empirically fitted gold-leverage slopes `beta_gold(t)` at `10m–40m`.
+
+C and D share features but answer different questions. C prices a feature **given the gold state** and is sign-constrained. D prices it **marginally**, including the gold a draft tends to earn or give up, so its weights are free-signed (sign-constraining D loses most of its signal).
 
 ### Time-Varying 5v5 Logit & Gold-Par Equations
 
@@ -80,21 +82,22 @@ $$\text{eff\_gold\_k}(g) = \frac{g^\top r}{(s^\top r)\cdot 1000}$$
 
 ---
 
-## 4. Layer 3: Calibration & Validation Split Hygiene
+## 4. Layer 3: Calibration & Validation
 
 Implemented in [scripts/build_deconfounded_dataset.py](../scripts/build_deconfounded_dataset.py) and [scripts/calibrate_physics_laws.py](../scripts/calibrate_physics_laws.py).
 
-1. **Temporal split & selection caveat:**
-   - **Training set:** `2024-04-01 → 2025-12-31` (`19,331` pro games; deconfounders fitted strictly out-of-fold via temporal block CV).
-   - **Temporal validation set:** `2026-01-01 → 2026-11-28` (`9,100` pro games). Regression weights and L2 hyperparameters $(\lambda_0, \lambda_1)$ are fitted exclusively on 2024–2025. **However**, iterative feature engineering across development rounds (documented in [../lessons.md](../lessons.md)) repeatedly evaluated candidate features against this 2026 split. Accordingly, 2026 is a **temporal validation set** with model-selection optimism, *not* a blind test set. True untouched OOS evaluation requires games played after `2026-11-28`.
-2. **Champion-blind offsets ($\eta$):** pre-game team/player skill, side, and (for in-game horizons) actual role/team gold & XP produce fixed logistic offsets $\eta_{\text{15m}}, \eta_{\text{25m}}, \eta_{\text{30m+}}, \eta_{\text{34m+}}, \eta_{\text{pregame}}$. Champion identities never enter $\eta$.
-3. **Joint multi-horizon sign-constrained L-BFGS-B:**
+1. **Champion-blind offsets ($\eta$):** pre-game team/player skill, side, and (for in-game horizons) actual role/team gold & XP produce fixed logistic offsets $\eta_{\text{15m}}, \eta_{\text{25m}}, \eta_{\text{30m+}}, \eta_{\text{34m+}}, \eta_{\text{pregame}}$. Champion identities never enter $\eta$. The skill models behind them are fitted on 2024–2025 (out-of-fold there) and applied to 2026.
+2. **Recency-weighted fits:** every subsystem weights game $i$ by $2^{-(t_{\text{cut}} - t_i)/180\text{d}}$, scaled to sum to the effective sample size $(\sum \omega)^2 / \sum \omega^2$ so a fixed L2 penalty keeps its strength per independent game.
+3. **Walk-forward validation:** weights are refit every 3 months from 2025-01-01 on the games before the cutoff, and each quarter is scored by the refit that precedes it. The shipped weights are the same fit on every game. Features were selected across development rounds with 2026 in view ([../lessons.md](../lessons.md)), so absolute 2026 numbers carry selection optimism.
+4. **A/B (gold):** ridge regressions on skill-deconfounded role and team gold; lane ridge strength is chosen by 5-fold leave-champions-out inside the fit window.
+5. **C (joint multi-horizon sign-constrained L-BFGS-B):**
    - Minimizes weighted logistic loss across four slices (`15m` $\tau=0$, `25m` $\tau=0.5$, `30m+` $\tau=0.8$, `34m+` $\tau=1.0$) with fixed offset $\eta$:
      $$\mathcal{L}(w_e, w_l) = \sum_{i} \omega_i \log\!\left(1 + e^{-y_i(\eta_i + x_i^\top w(\tau_i))}\right) + \frac{\lambda_0}{2}\left(\|w_e\|_2^2 + \|w_l\|_2^2\right) + \frac{\lambda_1}{2}\|(w_l - w_e) \odot m\|_2^2$$
-   - Columns are standardized by $\max_{t \in \{15,25,35\}} \operatorname{std}(X_t)$.
-   - **Sign bounds:** `w >= 0` on domain features whose direction is constrained (preventing collinear sign inversions); free sign on two-sided tradeoffs (`global_reach`, `team_gold_elast`); `w_early = 0` on late-only mechanisms (`ornn_masterwork`, `assassin_vs_def_wall`).
-   - **Regularization tuning:** $(\lambda_0, \lambda_1)$ is selected inside 2024–2025 via a 50/50 blend of `2024 → 2025` temporal validation and internal **5-fold Leave-Champions-Out (LCO)** log-loss.
-4. **Empirical late gold dilution:** `beta_gold` at `30m`, `35m`, and `40m` is fitted on 2024–2025 training games reaching those durations.
+   - Columns are standardized by $\max_{t \in \{15,25,35\}} \operatorname{std}(X_t)$ on 2024–2025.
+   - **Sign bounds:** `w >= 0` on features whose direction is known (preventing collinear sign inversions); free sign on two-sided tradeoffs (`global_reach`, `team_gold_elast`); `w_early = 0` on late-only mechanisms (`ornn_masterwork`, `assassin_vs_def_wall`).
+   - $(\lambda_0, \lambda_1)$ is selected once, fitting 2024 and scoring 2025: half plain temporal log-loss, half on 2025 games containing champions hidden from the 2024 fit.
+6. **D (pre-game):** ridge logistic regression on the even-gold 25m features with offset $\eta_{\text{pregame}}$; L2 strength selected like C's.
+7. **Late gold dilution:** `beta_gold` at `30m`, `35m`, and `40m` is a logistic fit of win on 25m gold among games reaching those durations.
 
 ---
 
@@ -105,4 +108,4 @@ Implemented in [scripts/build_deconfounded_dataset.py](../scripts/build_deconfou
   - Steps through the Season 2026 objective schedule (`Drake #1–#7`, `Void Grubs`, `First Tower`, `Rift Herald`, `Baron #1–#3`, Dragon Soul, Elder) with fight-contest probabilities, gold/buff payoffs, and a late-game Nexus closing hazard.
   - **What-If scenarios:** baseline and intervened runs share **Common Random Numbers (CRN)** and **antithetic variates** to minimize Monte Carlo variance and preserve Blue↔Red antisymmetry. These deltas represent **model-implied counterfactual sensitivity** inside the simulator — not empirically identified real-world causal effects.
 - **Draft Analysis Board & Fearless Bo5** ([src/parline/engine/draft_analysis_board.py](../src/parline/engine/draft_analysis_board.py), [draft_copilot.py](../src/parline/engine/draft_copilot.py), [fearless_bo5.py](../src/parline/engine/fearless_bo5.py)):
-  - Scores full or partial drafts in milliseconds (~104 ms per 130 counterfactual drafts), runs multi-ply minimax search over candidate picks/bans, prices flex-pick ambiguity, and models Fearless Bo5 pool attrition across Games 1–5. Pick-by-pick shifts compare each pick against the model's highest-scored legal alternative in the same role; because pre-game draft signal is small, these should be read as heuristic scaling/tempo estimates rather than definitive verdicts.
+  - Scores full or partial drafts in milliseconds (~0.9 ms per counterfactual draft), runs multi-ply minimax search over candidate picks/bans, prices flex-pick ambiguity, and models Fearless Bo5 pool attrition across Games 1–5. Pick-by-pick shifts compare each pick against the model's highest-scored legal alternative in the same role; pre-game draft signal is real but small (see [validation.md](validation.md#3-pick-ratings-on-2026)), so read these as estimates, not verdicts.

@@ -13,7 +13,6 @@ antisymmetric under Blue <-> Red swap.
 
 from __future__ import annotations
 
-import math
 from typing import Any, Sequence
 
 import numpy as np
@@ -283,11 +282,7 @@ class DraftGameContext:
         r_plate = float((a["bin_attack_reset"][self.ir[0]] + 2.0 * np.maximum(0.0, a["as_base"][self.ir[0]] - 0.625)).sum())
         self.plate_edge = float(np.clip((b_plate - r_plate) * 0.08, -0.45, 0.45))
 
-        pre_l = engine.predict_pregame_win_logit(
-            self.ib, self.ir,
-            np.array([even_l[3]]), np.array([even_l[5]]),
-            np.array([self.exp_team_gold[15]]), np.array([self.exp_team_gold[25]]),
-        )
+        pre_l = engine.predict_pregame_win_logit(self.ib, self.ir)
         self.pregame_blue_wp = float(_sigmoid(pre_l[0]) * 100.0)
 
     def fight_logit_fast(

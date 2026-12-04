@@ -207,9 +207,9 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
           <button className="btn-ghost" onClick={onClose}>Close</button>
         </div>
         <p className="muted" style={{ maxWidth: "70ch" }}>
-          Parameters and regularization are fitted strictly on 2024–2025 pro games with team and player skill removed, then evaluated on 2026
-          games and 20-fold Leave-Champions-Out splits. Note: iterative feature engineering used the 2026 split as a temporal validation set,
-          and pre-game draft signal is small; the strongest validated signal is conditional 15m–34m+ scaling.
+          Weights are fitted on pro games with team and player skill removed, weighting recent games more. Each 2026 game below is scored by
+          weights refit only on earlier games. Features were chosen with 2026 in view, so the numbers are somewhat optimistic. The strongest
+          signal is conditional 15m–34m+ scaling; pre-game draft value is real but small and drifts with the meta.
         </p>
 
         {!rep ? (
@@ -288,22 +288,23 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
             {rep.calibration?.tf_2026_oos && (
               <div>
                 <div className="sub-title">
-                  2026 temporal validation &amp; 20-fold Leave-Champions-Out log-loss (vs. champion-blind skill + gold)
+                  2026 log-loss vs. champion-blind skill + gold, weights refit each quarter on earlier games only
                 </div>
                 <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
                       <th>Horizon</th>
-                      <th>2026 OOS games</th>
+                      <th>2026 games</th>
                       <th>Skill + gold LL</th>
-                      <th>+ Pure physics LL</th>
                       <th>Log-loss Δ</th>
-                      <th>Zero-shot LCO Δ</th>
+                      <th>z</th>
+                      <th>Δ never refit after 2025</th>
+                      <th>Δ with a hidden champion</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {(["15m", "25m", "30m+", "34m+", "pregame"] as const).map((k) => {
+                    {(["pregame", "15m", "25m", "30m+", "34m+"] as const).map((k) => {
                       const row = rep.calibration.tf_2026_oos[k];
                       if (!row) return null;
                       const lco =
@@ -317,10 +318,14 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
                           <td className="strong">{k === "pregame" ? "Pre-game" : k}</td>
                           <td className="num muted">{row.n?.toLocaleString()}</td>
                           <td className="num">{row.base_ll?.toFixed(5)}</td>
-                          <td className="num">{row.plus_phys_ll?.toFixed(5)}</td>
                           <td className={`num strong ${row.delta_ll < 0 ? "pos" : "neg"}`}>
                             {row.delta_ll >= 0 ? "+" : ""}
                             {row.delta_ll?.toFixed(5)}
+                          </td>
+                          <td className="num muted">{row.z?.toFixed(1)}</td>
+                          <td className="num muted">
+                            {row.frozen_delta_ll >= 0 ? "+" : ""}
+                            {row.frozen_delta_ll?.toFixed(5)}
                           </td>
                           <td className={`num ${lco != null && lco < 0 ? "pos strong" : "dim"}`}>
                             {lco != null ? `${lco >= 0 ? "+" : ""}${lco.toFixed(5)}` : "—"}
@@ -331,6 +336,16 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
                   </tbody>
                 </table>
                 </div>
+                {rep.calibration.pick_rating_2026?.walk_forward && (
+                  <div className="muted xs" style={{ marginTop: 8 }}>
+                    Pick ratings vs. how each pick did in 2026 against skill expectation, within role (
+                    {rep.calibration.pick_rating_2026.champion_roles} champion-roles): r = +
+                    {rep.calibration.pick_rating_2026.walk_forward.r.toFixed(2)} (95% CI{" "}
+                    {rep.calibration.pick_rating_2026.walk_forward.ci95.map((v: number) => v.toFixed(2)).join(" to ")}); ten highest rated{" "}
+                    {rep.calibration.pick_rating_2026.walk_forward.top10_pp.toFixed(1)} pp, ten lowest{" "}
+                    {rep.calibration.pick_rating_2026.walk_forward.bottom10_pp.toFixed(1)} pp.
+                  </div>
+                )}
               </div>
             )}
 

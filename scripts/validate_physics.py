@@ -1,14 +1,12 @@
-"""Read-Only Large-n & Skill-Deconfounded Pro Validation Bench for Parline Physics Engine v2.
+"""Read-only descriptive bench of the shipped weights against raw pro games (in-sample: the weights are fitted on these games).
 
-Evaluates our upgraded ``PurePhysicsEngine`` (backed by ``league-combat-calculator`` Rust kernel
-+ Riot binary tags + universal LCO-calibrated physical laws; ZERO champion-ID memorization!)
-across BOTH raw large-n pro reality AND strictly leak-free skill-deconfounded 2026 OOS reality:
+Out-of-sample numbers live in ``physics_weights_v2.json["meta"]``, written by ``calibrate_physics_laws.py``.
 
-  1. Curated Mechanistic Sanity Checks (Worlds G4, Zoe vs Azir, Ivern+Tank vs 0-Frontline, 4-AD, Jinx/Lulu)
-  2. Large-n 1v1 Lane Matchups (n >= 50 pro games, raw + deconfounded 2026 OOS): GD15 Spearman & SignAcc
-  3. Large-n Champion Scaling Slopes (WR >=34m - WR <=27m, raw + deconfounded): Spearman & SignAcc
-  4. Full 28k+ 5v5 Pro Games & Strict 2026 OOS Skill-Deconfounded Even-Gold Scaling Calibration
-  5. Top Large-n Physics Misses (1v1 & Champion Scaling) + Speed Benchmark (130 counterfactual drafts)
+  1. Curated sanity scenarios
+  2. Lane matchups with n >= 50 pro games: GD15 Spearman and sign accuracy
+  3. Champion scaling slopes (WR >=34m minus WR <=27m)
+  4. Win-probability quintiles over all 5v5 pro games
+  5. Largest misses and a speed benchmark (130 counterfactual drafts)
 """
 
 from __future__ import annotations
@@ -33,7 +31,6 @@ DB_PATH = Path(
         str(ROOT.parent / "lol-match-predictor" / "data" / "league_predictor.db"),
     )
 )
-DECONF_NPZ = ROOT / ".cache" / "deconfounded_pro_2024_2026.npz"
 OUT_JSON = ROOT / "data" / "physics_validation_report.json"
 
 
@@ -65,7 +62,7 @@ def main() -> None:
     con = sqlite3.connect(str(DB_PATH))
 
     print("=" * 78)
-    print("PARLINE PURE FIRST-PRINCIPLES PHYSICS ENGINE v2 — LARGE-N & DECONFOUNDED BENCH")
+    print("PARLINE PHYSICS ENGINE v2 — DESCRIPTIVE BENCH ON RAW PRO GAMES (IN-SAMPLE)")
     print("(Powered by league-combat-calculator Rust kernel + Universal Physical Laws!)")
     print("=" * 78)
 
@@ -277,7 +274,7 @@ def main() -> None:
         scale_rows.append((abs(ps - es), ch, role, en, ln, ps, es))
 
     # -------------------------------------------------------------------------
-    # TEST 4: Full 5v5 Pro Games Validation + Deconfounded 2026 OOS Scaling!
+    # TEST 4: Full 5v5 pro games
     # -------------------------------------------------------------------------
     print("\n[4] FULL 5v5 PRO GAMES VALIDATION")
     n_tot = len(b_games)
@@ -345,32 +342,6 @@ def main() -> None:
             m = (pl >= qs_l[qi]) & (pl <= qs_l[qi + 1] + (1e-6 if qi == 3 else -1e-9))
             print(f"    Q{qi+1} (Even35 {pl[m].mean():4.1f}%, n={int(m.sum()):4d}): Actual Blue WR = {wl[m].mean()*100:5.2f}%")
 
-    # 4d. Strict 2026 OOS Deconfounded Late-Game Scaling Quintiles (from deconfounded cache if present!)
-    deconf_report = None
-    if DECONF_NPZ.is_file():
-        dd = np.load(DECONF_NPZ, allow_pickle=False)
-        ib26, ir26 = eng._encode_batch(dd["blue_champs"].tolist(), dd["red_champs"].tolist())
-        m26 = dd["is_test"].astype(bool) & np.all(ib26 < eng.unknown_id, axis=1) & np.all(ir26 < eng.unknown_id, axis=1)
-        eta34 = dd["eta_win_late34"].astype(np.float64)
-        m34 = m26 & (~np.isnan(eta34))
-        if m34.sum() >= 200:
-            tgd25 = np.nan_to_num(dd["team_gd25"].astype(np.float64), nan=0.0)
-            s35_l, _ = eng.simulate_5v5_win_logit(ib26[m34], ir26[m34], 35, np.zeros(int(m34.sum())))
-            res34 = dd["blue_won"][m34].astype(np.float64) - _sigmoid(eta34[m34])
-            qs_d = np.quantile(s35_l, [0.0, 0.25, 0.5, 0.75, 1.0])
-            print(f"  [4d] STRICT 2026 OOS DECONFOUNDED Late (>=34m, n={int(m34.sum()):,}) — Residual WR above Skill+GD25:")
-            deconf_quartiles = []
-            for qi in range(4):
-                qm = (s35_l >= qs_d[qi]) & (s35_l <= qs_d[qi + 1] + (1e-6 if qi == 3 else -1e-9))
-                resid_pp = float(res34[qm].mean() * 100.0)
-                ev_p = float(_sigmoid(s35_l[qm]).mean() * 100.0)
-                deconf_quartiles.append({"q": f"Q{qi+1}", "even35_pct": round(ev_p, 1), "n": int(qm.sum()), "deconf_resid_pp": round(resid_pp, 2)})
-                print(f"    Q{qi+1} (Physics Even35 {ev_p:4.1f}%, n={int(qm.sum()):4d}): Deconfounded WR Residual = {resid_pp:+5.2f}pp")
-            deconf_report = {
-                "oos_2026_late34_quartiles": deconf_quartiles,
-                "calibration_meta": eng.weights.get("meta", {}),
-            }
-
     # -------------------------------------------------------------------------
     # TEST 5: Top Large-n Physics Misses & Speed Benchmark
     # -------------------------------------------------------------------------
@@ -404,7 +375,6 @@ def main() -> None:
             "team_gd15_spearman": round(gd_corr, 3),
             "quintiles_all": quintiles_all,
             "quintiles_even15": quintiles_even,
-            "deconfounded_oos_2026": deconf_report,
             "sanity_checks": sanity_report,
             "ms_per_130_drafts": round(ms_130, 1),
         }

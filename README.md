@@ -48,24 +48,23 @@ cd web && npm install && npm run dev
 - **Draft board** — Interactive pick/ban board with live eval bar, multi-ply search lines, flex ambiguity pricing, and Fearless Bo5 lockouts.
 - **Game simulator** — Coupled 0m–45m Monte Carlo match simulator with a scrubbable gold-vs-par timeline, objective lanes, win-probability bar, and model-implied What-If scenarios (early kills, lane gold shifts, forced objectives).
 - **Data visualizer** — Query and slice champion-role model and pro metrics into ranking, grouped, scatter, and over-time charts, plus shareable cards with 2× PNG and CSV export.
-- **Model validation** — Built-in modal showing 2026 temporal validation metrics, 20-fold Leave-Champions-Out results, and per-feature signal-to-noise diagnostics.
+- **Model validation** — Built-in modal showing 2026 walk-forward metrics, held-out-champion results, and per-feature signal-to-noise diagnostics.
 
 ## Validation Summary
 
-Model weights and regularization are fitted strictly on 2024–2025 skill-deconfounded pro data and evaluated on 2026 games (`n = 9,100`) and 20-fold Leave-Champions-Out splits. Because iterative feature engineering used the 2026 split as a temporal validation set, these numbers carry model-selection optimism; true blind testing requires post-freeze games (`> 2026-11-28`).
+Weights are refit every quarter on earlier skill-deconfounded pro games only (180-day half-life), so every 2026 game (`n = 9,100`) is scored by weights that never saw it. Features were selected with 2026 in view, so absolute numbers carry selection optimism.
 
-See [docs/methodology.md](docs/methodology.md), [docs/validation.md](docs/validation.md), and [lessons.md](lessons.md) for equations, paired bootstrap confidence intervals, automated-only ablations, and limitations.
-
-| 2026 Temporal Validation Benchmark | Result (95% CI) |
+| 2026 walk-forward benchmark | Result |
 |---|---|
-| Pre-game draft Δ log-loss vs. skill baseline (`n = 9,100`) | `−0.00049` (`[−0.00118, +0.00021]`, `p = 0.16`, not significant) |
-| Conditional 15m / 25m Δ log-loss vs. skill+gold | `−0.00686` (`p = 9e-9`) / `−0.00583` (`p = 2e-6`) |
-| Conditional 30m+ / 34m+ Δ log-loss vs. skill+gold | `−0.01224` (`p = 5e-10`) / `−0.01254` (`p = 1e-4`) |
-| Automated kit features only (no manual rubric), `30m+` / `34m+` | `−0.01040` (`p = 3e-8`) / `−0.01025` (`p = 1e-3`) |
-| 2026 late-game (`34m+`) Q4−Q1 deconfounded WR spread (`n = 2,604`) | `+17.52 ± 5.13 pp` (`z = +6.69`) |
-| 2026 1v1 lane `GD@15m` pair Spearman (`n ≥ 20` per pair) | Top `+0.663`, Jng `+0.587`, Mid `+0.698`, Bot `+0.324`, Sup `+0.804` |
+| Pre-game draft Δ log-loss vs. skill baseline | `−0.00183` (`z = −2.6`); `−0.00035` if never refit after 2025 |
+| Conditional 15m / 25m Δ log-loss vs. skill+gold | `−0.00811` (`z = −6.1`) / `−0.00602` (`z = −4.7`) |
+| Conditional 30m+ / 34m+ Δ log-loss vs. skill+gold | `−0.01307` (`z = −6.4`) / `−0.01281` (`z = −3.7`) |
+| Same, no manual rubric, `30m+` / `34m+` | `−0.01085` / `−0.01131` |
+| Pick rating vs. 2026 win rate over skill expectation (122 champion-roles) | `r = +0.42` (95% CI `+0.26` to `+0.56`) |
+| Late-game (`34m+`) Q4−Q1 win rate over skill+gold expectation (`n = 2,604`) | `+17.3 ± 2.6 pp` |
+| Lane `GD@15m` pair Spearman (`n ≥ 20` per pair) | Top `+0.70`, Jng `+0.73`, Mid `+0.75`, Bot `+0.37`, Sup `+0.84` |
 
-Where the signal actually lives: **pre-game draft edges are small** (pro teams trade early tempo against late scaling near equilibrium), whereas **conditional scaling & Gold-Par (`15m–34m+`)** and **solo-lane matchup averages** carry strong, statistically significant signal.
+Where the signal lives: **conditional scaling & Gold-Par (`15m–34m+`)** and **solo-lane matchup averages** are strong and stable across seasons; **pre-game draft value** is real but small and drifts with the meta, so it depends on recent recalibration.
 
 ## Configuration
 
