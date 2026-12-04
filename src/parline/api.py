@@ -14,7 +14,7 @@ import numpy as np
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -973,7 +973,7 @@ def api_visualizer_proxy_image(url: str = Query(...)) -> Response:
 
 # Serve compiled frontend from web/dist if built
 _WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
-if _WEB_DIST.exists():
+if (_WEB_DIST / "assets").is_dir() and (_WEB_DIST / "index.html").is_file():
     app.mount("/assets", StaticFiles(directory=_WEB_DIST / "assets"), name="assets")
 
     @app.get("/{full_path:path}")
@@ -982,10 +982,25 @@ if _WEB_DIST.exists():
         if full_path and target.is_file():
             return FileResponse(target)
         return FileResponse(_WEB_DIST / "index.html")
+else:
+    @app.get("/")
+    async def serve_missing_ui() -> HTMLResponse:
+        return HTMLResponse(
+            "<!doctype html><meta charset=utf-8><title>Parline</title>"
+            "<body style='font-family:system-ui,sans-serif;max-width:44rem;margin:3rem auto;padding:0 1rem;line-height:1.5'>"
+            "<h1>Parline API is running</h1>"
+            "<p>The web UI has not been built yet. Build it once, then reload this page:</p>"
+            "<pre>cd web &amp;&amp; npm install &amp;&amp; npm run build</pre>"
+            "<p>Or run <code>./start.sh</code> (Linux/macOS), or start the Vite dev server with "
+            "<code>cd web &amp;&amp; npm run dev</code>.</p>"
+            "<p>API docs: <a href='/docs'>/docs</a></p></body>"
+        )
 
 
 def main() -> None:
-    uvicorn.run("parline.api:app", host="127.0.0.1", port=8765, reload=False, loop="asyncio", http="h11")
+    host = os.environ.get("PARLINE_HOST", "127.0.0.1")
+    port = int(os.environ.get("PARLINE_PORT", "8765"))
+    uvicorn.run("parline.api:app", host=host, port=port, reload=False, loop="asyncio", http="h11")
 
 
 if __name__ == "__main__":

@@ -123,7 +123,6 @@ button { cursor: pointer; }
   white-space: nowrap;
 }
 .link-btn:hover { color: var(--text); background: var(--bg-elev); }
-.warn-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
 
 /* Page */
 .page {

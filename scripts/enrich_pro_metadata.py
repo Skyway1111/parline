@@ -4,12 +4,18 @@ multi-league membership, and current-team player leagues from league_predictor.d
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DB_PATH = ROOT.parent / "lol-match-predictor" / "data" / "league_predictor.db"
+DB_PATH = Path(
+    os.environ.get(
+        "PARLINE_DB_PATH",
+        str(ROOT.parent / "lol-match-predictor" / "data" / "league_predictor.db"),
+    )
+)
 TEAM_DNA_PATH = ROOT / "data" / "team_dna_2026.json"
 PLAYER_POE_PATH = ROOT / "data" / "player_poe_latest.json"
 

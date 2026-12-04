@@ -7,3 +7,4 @@ web/dist/
 *.tsbuildinfo
 .DS_Store
 .cache/
+exports/

@@ -12,6 +12,7 @@ Run once whenever the pro match DB updates:
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from collections import defaultdict
 from pathlib import Path
@@ -26,7 +27,12 @@ from parline.engine.closed_loop import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_DB = ROOT.parent / "lol-match-predictor" / "data" / "league_predictor.db"
+DEFAULT_DB = Path(
+    os.environ.get(
+        "PARLINE_DB_PATH",
+        str(ROOT.parent / "lol-match-predictor" / "data" / "league_predictor.db"),
+    )
+)
 OUT_PATH = ROOT / "data" / "champion_atlas_stats.json"
 
 TANK_ENGAGE_SUPS = frozenset({

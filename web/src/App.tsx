@@ -103,7 +103,6 @@ export function App() {
 
         <div className="top-tools">
           <button type="button" className="link-btn" onClick={() => setShowVal(true)}>
-            {meta && !meta.calculator_available && <span className="warn-dot" title="Combat calculator not linked" />}
             Model validation
           </button>
           <button type="button" className="link-btn" aria-label="Switch between light and dark" title="Switch between light and dark" onClick={toggleTheme}>

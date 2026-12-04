@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sqlite3
 import time
 from collections import defaultdict
@@ -26,7 +27,12 @@ from parline.physics import PurePhysicsEngine
 from parline.roles import ROLE_ORDER
 
 ROOT = Path(__file__).resolve().parents[1]
-DB_PATH = ROOT.parent / "lol-match-predictor" / "data" / "league_predictor.db"
+DB_PATH = Path(
+    os.environ.get(
+        "PARLINE_DB_PATH",
+        str(ROOT.parent / "lol-match-predictor" / "data" / "league_predictor.db"),
+    )
+)
 DECONF_NPZ = ROOT / ".cache" / "deconfounded_pro_2024_2026.npz"
 OUT_JSON = ROOT / "data" / "physics_validation_report.json"
 

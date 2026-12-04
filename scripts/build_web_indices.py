@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sqlite3
 import time
 from collections import defaultdict
@@ -18,7 +19,12 @@ from parline.roles import ROLE_ORDER
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
 NPZ_PATH = ROOT / ".cache" / "deconfounded_pro_2024_2026.npz"
-DB_PATH = ROOT.parent / "lol-match-predictor" / "data" / "league_predictor.db"
+DB_PATH = Path(
+    os.environ.get(
+        "PARLINE_DB_PATH",
+        str(ROOT.parent / "lol-match-predictor" / "data" / "league_predictor.db"),
+    )
+)
 
 TIER1_LEAGUES = {"LCK", "LPL", "LEC", "LCS", "LCP", "CBLOL", "EWC", "WLDs", "MSI", "FST"}
 ROLE_IDX = {r: i for i, r in enumerate(ROLE_ORDER)}

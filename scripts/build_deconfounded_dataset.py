@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import csv
 import math
+import os
 import sqlite3
 import sys
 import time
@@ -34,7 +35,7 @@ from scipy.optimize import minimize
 from sklearn.linear_model import RidgeCV
 
 ROOT = Path(__file__).resolve().parents[1]
-PRED_ROOT = ROOT.parent / "lol-match-predictor"
+PRED_ROOT = Path(os.environ.get("PARLINE_PRED_ROOT", str(ROOT.parent / "lol-match-predictor")))
 if str(PRED_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(PRED_ROOT / "src"))
 
