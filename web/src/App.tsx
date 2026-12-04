@@ -207,8 +207,9 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
           <button className="btn-ghost" onClick={onClose}>Close</button>
         </div>
         <p className="muted" style={{ maxWidth: "70ch" }}>
-          No champion identities or win-rate tables go into the physics model. Its weights are fitted on 2024–2025 pro games with team and player
-          skill removed, then scored against games it has never seen.
+          Parameters and regularization are fitted strictly on 2024–2025 pro games with team and player skill removed, then evaluated on 2026
+          games and 20-fold Leave-Champions-Out splits. Note: iterative feature engineering used the 2026 split as a temporal validation set,
+          and pre-game draft signal is small; the strongest validated signal is conditional 15m–34m+ scaling.
         </p>
 
         {!rep ? (
@@ -217,9 +218,9 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
           <>
             <div className="stats">
               <Stat
-                label="Lane matchups"
+                label="Lane matchups (all-corpus)"
                 value={`r = +${rep.lane_1v1_all_spearman}`}
-                sub={`${rep.lane_1v1_all_sign_acc}% right side, ${rep.large_n_1v1_pairs} pairs`}
+                sub={`${rep.lane_1v1_all_sign_acc}% right side, ${rep.large_n_1v1_pairs} pairs (2024–26)`}
               />
               <Stat
                 label="Games even at 15m"
@@ -287,7 +288,7 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
             {rep.calibration?.tf_2026_oos && (
               <div>
                 <div className="sub-title">
-                  Strict 2026 OOS &amp; 20-fold Zero-Shot LCO log-loss (vs. champion-blind skill + gold)
+                  2026 temporal validation &amp; 20-fold Leave-Champions-Out log-loss (vs. champion-blind skill + gold)
                 </div>
                 <div className="table-wrap">
                 <table>

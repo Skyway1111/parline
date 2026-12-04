@@ -1,4 +1,4 @@
-"""Chess-Style Multi-PV Pro Draft Analysis Board powered by PurePhysicsEngine v2.
+"""Multi-PV Pro Draft Analysis Board powered by PurePhysicsEngine v2.
 
 Vectorized across the entire search beam at each ply so Multi-PV pick search, ban threat analysis,
 and 10-pick pro draft audits all execute in ~50-150ms.
@@ -683,17 +683,17 @@ class DraftAnalysisBoard:
                 alt_ch, alt_wp, regret = None, post_wp, 0.0
 
             if regret <= 0.15 and swing >= 1.2:
-                symbol, verdict = "!!", "Brilliant"
+                symbol, verdict = "++", "Top gain"
             elif regret <= 0.35:
-                symbol, verdict = "!", "Best"
+                symbol, verdict = "+", "Top pick"
             elif regret <= 1.1:
-                symbol, verdict = "✓", "Solid"
+                symbol, verdict = "·", "Near top"
             elif regret <= 2.0:
-                symbol, verdict = "?!", "Inaccuracy"
+                symbol, verdict = "−", "Small gap"
             elif regret <= 3.2:
-                symbol, verdict = "?", "Mistake"
+                symbol, verdict = "−−", "Notable gap"
             else:
-                symbol, verdict = "??", "Blunder"
+                symbol, verdict = "−−−", "Large gap"
 
             timeline.append({
                 "ply": pi + 1,

@@ -375,7 +375,7 @@ async def api_champions_directory(
 
 @app.post("/api/board/analyze")
 async def api_board_analyze(req: BoardAnalyzeRequest) -> dict[str, Any]:
-    """Chess-style Multi-PV Draft Analysis Board for any partial or complete 20-ply pro draft."""
+    """Multi-PV Draft Analysis Board for any partial or complete 20-ply pro draft."""
     st = get_store()
     with _COMPUTE_LOCK:
         return st.board.analyze_position(

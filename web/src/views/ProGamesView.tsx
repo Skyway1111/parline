@@ -37,12 +37,12 @@ const TAG_BADGE: Array<[string, string, string]> = [
 ];
 
 const SYM_CLASS: Record<string, string> = {
-  "!!": "sym-brilliant",
-  "!": "sym-best",
-  "✓": "sym-solid",
-  "?!": "sym-inacc",
-  "?": "sym-mistake",
-  "??": "sym-blunder",
+  "++": "sym-brilliant",
+  "+": "sym-best",
+  "·": "sym-solid",
+  "−": "sym-inacc",
+  "−−": "sym-mistake",
+  "−−−": "sym-blunder",
 };
 
 const edge = (blueWp: number) => `${SIDE_NAME[sideOf(blueWp, 50)]} ${Math.max(blueWp, 100 - blueWp).toFixed(1)}%`;
@@ -121,7 +121,7 @@ function GoldChart({ game: g, physics }: { game: ProGameDetail["game"]; physics:
 
 /** Blue's win probability after each pick; a node opens the board at the position just before it. */
 function EvalGraph({ audit, onBranch }: { audit: ProGameDetail["draft_audit"]; onBranch: (ply: number) => void }) {
-  const pts = [{ label: "Start", wp: 50, side: "blue" as Side, sym: "", seq: 0, champion: "" }, ...audit.map((a) => ({ ...a, wp: a.blue_win_pct, sym: a.symbol }))];
+  const pts = [{ label: "Start", wp: 50, side: "blue" as Side, swing: 0, seq: 0, champion: "" }, ...audit.map((a) => ({ ...a, wp: a.blue_win_pct, swing: a.swing_pp }))];
   const lo = Math.min(44, Math.floor(Math.min(...pts.map((p) => p.wp)) - 2));
   const hi = Math.max(56, Math.ceil(Math.max(...pts.map((p) => p.wp)) + 2));
   const x = (i: number) => 56 + (i / 10) * 456;
@@ -151,9 +151,11 @@ function EvalGraph({ audit, onBranch }: { audit: ProGameDetail["draft_audit"]; o
             {i > 0 && <title>{`${p.label} ${p.champion}: Blue ${p.wp.toFixed(1)}%. Open the board before this pick.`}</title>}
             <rect x={x(i) - 22} y="16" width="44" height="190" fill="transparent" />
             <circle className={`dot fill-${i ? p.side : "dim"}`} cx={x(i)} cy={y(p.wp)} r={i ? 5 : 3.5} />
-            <text className={`val ${p.sym.startsWith("?") ? "fill-neg" : p.sym === "!!" ? "fill-pos" : ""}`} x={x(i)} y={y(p.wp) + (p.wp >= 50 ? -10 : 18)}>
-              {p.sym}
-            </text>
+            {i > 0 && Math.abs(p.swing) >= 0.4 && (
+              <text className={`val ${p.swing >= 1.0 ? "fill-pos" : p.swing <= -1.0 ? "fill-neg" : ""}`} x={x(i)} y={y(p.wp) + (p.wp >= 50 ? -10 : 18)}>
+                {p.swing > 0 ? `+${p.swing.toFixed(1)}` : p.swing.toFixed(1)}
+              </text>
+            )}
             <text x={x(i)} y="200">{p.label}</text>
           </g>
         ))}
@@ -460,9 +462,11 @@ export function ProGamesView({
             <div className="grid-asymmetric">
               <div className="panel">
                 <div className="panel-title">
-                  <span>Draft, graded move by move</span>
+                  <span>Draft, pick-by-pick model shift</span>
                 </div>
-                <div className="panel-sub">Each pick is graded against the engine's best legal pick for the same role at that point in the draft.</div>
+                <div className="panel-sub">
+                  Model-estimated shift and gap vs. the highest-scored legal pick in the same role. Heuristic estimate — pre-game draft signal is small; strongest signal is 15m–35m+ scaling and par.
+                </div>
                 <div className="table-wrap">
                   <table>
                     <thead>
@@ -470,9 +474,9 @@ export function ProGamesView({
                         <th>Pick</th>
                         <th>Champion</th>
                         <th>Role</th>
-                        <th>Blue win</th>
-                        <th>Grade</th>
-                        <th>Engine preferred</th>
+                        <th>Blue est.</th>
+                        <th>vs. model top</th>
+                        <th>Model preferred</th>
                         <th></th>
                       </tr>
                     </thead>
@@ -486,9 +490,8 @@ export function ProGamesView({
                           <td className="sm muted">{labelRole(a.role)}</td>
                           <td className="num">{a.blue_win_pct.toFixed(1)}%</td>
                           <td>
-                            <span className={`sym-pill ${SYM_CLASS[a.symbol]}`}>
-                              <b>{a.symbol}</b>
-                              {a.verdict}
+                            <span className={`sym-pill ${SYM_CLASS[a.symbol] ?? "sym-solid"}`}>
+                              {a.regret_pp >= 0.5 ? `−${a.regret_pp.toFixed(1)}pp` : a.verdict}
                             </span>
                           </td>
                           <td>

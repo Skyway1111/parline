@@ -564,8 +564,8 @@ export function DraftBoardView({
         <div className={`panel engine ${busy ? "busy" : ""}`}>
           <div className="panel-title">
             <span>
-              Engine lines
-              <InfoTip text="The five best moves for the side to move, each followed by the strongest replies the engine found." />
+              Model lines
+              <InfoTip text="Top five model-scored moves for the side to move with heuristic reply lines. Strongest on 15m–35m+ scaling and gold par; pre-game win edges are small." />
             </span>
             <span className="row sm muted" style={{ fontWeight: 400 }}>
               {busy && "Thinking…"}

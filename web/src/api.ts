@@ -98,7 +98,7 @@ export interface ProGameDetail {
     blue_win_pct: number;
     swing_pp: number;
     regret_pp: number;
-    symbol: "!!" | "!" | "✓" | "?!" | "?" | "??";
+    symbol: string;
     verdict: string;
     best_alt: string | null;
     best_alt_blue_wp: number | null;
