@@ -490,12 +490,12 @@ export function ChampionView({
               <div className="panel-title">
                 <span>{labelRole(dossier.role)} matchups, gold at 15m</span>
               </div>
-              <div className="grid-2">
+              <div className="sub-tables">
                 {[
                   { title: "Best", rows: dossier.best_matchups ?? [] },
                   { title: "Hardest", rows: dossier.worst_matchups ?? [] },
                 ].map((sec) => (
-                  <div key={sec.title}>
+                  <div key={sec.title} className="table-wrap">
                     <table>
                       <thead>
                         <tr>
@@ -523,12 +523,12 @@ export function ChampionView({
               <div className="panel-title">
                 <span>Partners</span>
               </div>
-              <div className="grid-2">
+              <div className="sub-tables">
                 {[
                   { title: "Best with", rows: dossier.best_synergies ?? [] },
                   { title: "Worst with", rows: dossier.worst_synergies ?? [] },
                 ].map((sec) => (
-                  <div key={sec.title}>
+                  <div key={sec.title} className="table-wrap">
                     <table>
                       <thead>
                         <tr>

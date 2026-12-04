@@ -328,7 +328,7 @@ export function GoldParCurve({
   if (points.length < 2) return null;
   const allG = points.flatMap((p) => [p.teamPar, p.rolePar]);
   const maxAbs = Math.max(400, Math.ceil((Math.max(...allG.map(Math.abs)) + 80) / 200) * 200);
-  const x = (m: number) => 62 + ((m - 10) / 30) * 448;
+  const x = (m: number) => 70 + ((m - 10) / 30) * 442;
   // Positive gold needed goes UP; negative (deficit tolerated) goes DOWN
   const y = (g: number) => 80 - (g / maxAbs) * 52;
   const y0 = 80;
@@ -340,15 +340,15 @@ export function GoldParCurve({
   return (
     <svg className="chart" viewBox="0 0 540 194" role="img" aria-label="Team gold par versus individual role gold par by game minute">
       {split.defs}
-      <line className="grid" x1="44" x2="528" y1="28" y2="28" />
-      <line className="grid" x1="44" x2="528" y1="132" y2="132" />
-      <line className="base" x1="44" x2="528" y1={y0} y2={y0} />
+      <line className="grid" x1="52" x2="528" y1="28" y2="28" />
+      <line className="grid" x1="52" x2="528" y1="132" y2="132" />
+      <line className="base" x1="52" x2="528" y1={y0} y2={y0} />
       <g textAnchor="end">
-        <text x="38" y="32">{fmtGoldK(maxAbs)}</text>
-        <text x="38" y={y0 + 4}>0g</text>
-        <text x="38" y="136">{fmtGoldK(-maxAbs)}</text>
-        <text x="38" y="170" style={{ fill: "var(--text)", fontWeight: 600 }}>{roleLabel}</text>
-        <text className="fill-gold" x="38" y="186">Team</text>
+        <text x="46" y="32">{fmtGoldK(maxAbs)}</text>
+        <text x="46" y={y0 + 4}>0g</text>
+        <text x="46" y="136">{fmtGoldK(-maxAbs)}</text>
+        <text x="46" y="170" style={{ fill: "var(--text)", fontWeight: 600 }}>{roleLabel}</text>
+        <text className="fill-gold" x="46" y="186">Team</text>
       </g>
       <g className="plot" textAnchor="middle">
         <path className="fill-neg wash" clipPath={split.above} d={roleArea} />

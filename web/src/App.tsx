@@ -232,8 +232,9 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
             </div>
 
             <div className="grid-2">
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div className="sub-title">Lane matchups with 50+ games</div>
+                <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -254,10 +255,12 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
 
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div className="sub-title">Games within 1.2k gold at 15m, by predicted fifth</div>
+                <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -278,6 +281,7 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
 
@@ -286,6 +290,7 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
                 <div className="sub-title">
                   Strict 2026 OOS &amp; 20-fold Zero-Shot LCO log-loss (vs. champion-blind skill + gold)
                 </div>
+                <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -325,6 +330,7 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
                     })}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
 
@@ -333,7 +339,7 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
                 <summary className="sub-title" style={{ cursor: "pointer", userSelect: "none" }}>
                   Variable signal-to-noise audit ({rep.calibration.feature_snr.length} active physics laws — click to expand)
                 </summary>
-                <div style={{ marginTop: 8, maxHeight: 320, overflowY: "auto" }}>
+                <div className="table-wrap" style={{ marginTop: 8, maxHeight: 320, overflowY: "auto" }}>
                   <table>
                     <thead>
                       <tr>

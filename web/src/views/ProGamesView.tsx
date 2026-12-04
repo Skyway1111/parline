@@ -522,19 +522,20 @@ export function ProGamesView({
                   const ap = phys.damage_profiles[`${side}_magic_pct`];
                   return (
                     <div key={side} className="row sm" style={{ flexWrap: "nowrap" }}>
-                      <span className="row strong" style={{ width: 52 }}>
+                      <span className="row strong" style={{ width: 52, flexShrink: 0 }}>
                         <i className={`side-dot ${side}`} />
                         {SIDE_NAME[side]}
                       </span>
                       <div className="bar-track">
                         <div className="bar-fill" style={{ width: `${ad}%` }} />
                       </div>
-                      <span className="num muted">
+                      <span className="num muted" style={{ whiteSpace: "nowrap" }}>
                         {ad.toFixed(0)}% physical, {ap.toFixed(0)}% magic
                       </span>
                     </div>
                   );
                 })}
+                <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
@@ -553,6 +554,7 @@ export function ProGamesView({
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
           </>
