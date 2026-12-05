@@ -548,6 +548,7 @@ class PurePhysicsEngine:
                 "markov_pre_w": np.asarray(raw.get("markov_pre_w", np.zeros(3)), dtype=np.float64),
                 "markov_c15": float(raw.get("markov_c15", 0.0)),
                 "beta_gold": {int(m): float(v) for m, v in raw["beta_gold"].items()},
+                "sim_hazard": raw.get("sim_hazard"),
                 "meta": raw.get("meta", {}),
             }
         # Clean first-principles defaults (used before scripts/calibrate_physics_laws.py runs)
@@ -578,6 +579,7 @@ class PurePhysicsEngine:
             "markov_pre_w": np.zeros(3, dtype=np.float64),
             "markov_c15": 0.0,
             "beta_gold": {10: 0.70, 15: 0.52, 20: 0.48, 25: 0.46, 30: 0.37, 35: 0.20, 40: 0.13},
+            "sim_hazard": None,
             "meta": {},
         }
 

@@ -180,8 +180,10 @@ def main() -> None:
     y_tgd = {m: data[f"deconf_team_gd{m}"].astype(np.float64) for m in MINUTES}
 
     tgd15 = np.nan_to_num(data["team_gd15"].astype(np.float64))
+    tgd20 = np.nan_to_num(data["team_gd20"].astype(np.float64))
     tgd25 = np.nan_to_num(data["team_gd25"].astype(np.float64))
     X_tf15 = eng.teamfight_5v5_physics_features(ib, ir, 15, tgd15)[0]
+    X_tf20 = eng.teamfight_5v5_physics_features(ib, ir, 20, tgd20)[0]
     X_tf25 = eng.teamfight_5v5_physics_features(ib, ir, 25, tgd25)[0]
     X_tf35 = eng.teamfight_5v5_physics_features(ib, ir, 35, tgd25)[0]
     X_ev15 = eng.teamfight_5v5_physics_features(ib, ir, 15, z0)[0]
@@ -247,16 +249,24 @@ def main() -> None:
             alpha = float(alphas_lane[int(np.argmin(mse))])
         return np.linalg.solve(Xs.T @ (Xs * w[:, None]) + alpha * eye, Xs.T @ (w * yv)) / sd, alpha
 
-    # ---------------- C: joint 5v5 fit ----------------
+    # ---------------- C: joint 5v5 fit (global ESS-normalized slice weights) ----------------
+    # Dividing stacked slice weights by mean active slice weight (~2.1) keeps total loss weight
+    # equal to 1.0 x ESS_games (fixing multi-slice overconfidence) WITHOUT conditioning any
+    # individual game's 15m weight on its future duration (zero survivorship/collider bias).
+    slice_active_sum = np.zeros(N, dtype=np.float64)
+    for nm, _, wgt in SLICES:
+        slice_active_sum += np.where(np.isfinite(eta[nm]), wgt, 0.0)
+
     def joint_rows(mask: np.ndarray, sw: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """Stack the horizons, parameterized as [w_early (tau=0), w_late (tau=1)] so sign bounds hold at both ends."""
+        mean_slice_w = max(float(slice_active_sum[mask].mean()), 1e-6)
         Xs, ys, offs, ws = [], [], [], []
         for nm, tau, wgt in SLICES:
             m = mask & np.isfinite(eta[nm])
             Xs.append(np.hstack([(1.0 - tau) * X_at[nm][m], tau * X_at[nm][m]]) / scale_2d)
             ys.append(y_win[m])
             offs.append(eta[nm][m])
-            ws.append(wgt * sw[m])
+            ws.append(sw[m] * (wgt / mean_slice_w))
         return np.vstack(Xs), np.concatenate(ys), np.concatenate(offs), np.concatenate(ws)
 
     def joint_bounds(zero: tuple[str, ...] = ()) -> list[tuple[float | None, float | None]]:
@@ -298,23 +308,33 @@ def main() -> None:
         X, yy, off, sw = rows
         return float(np.sum(sw * nll(yy, off + X @ theta))), float(sw.sum())
 
-    # L2 strengths: 2024 -> 2025, half plain temporal and half on 2025 games containing champions hidden from the 2024 fit
+    # L2 strengths: 2024 -> 2025, half plain temporal and half 15-fold Leave-Champions-Out
+    # (15-fold avoids 5-fold's 129-game collapse when hiding top meta champs; L2 scales with fold ESS)
     t_sel = time.perf_counter()
     tr24, va25 = joint_rows(pre25, ones), joint_rows(in25, ones)
-    lco_rows = [(joint_rows(pre25 & ~h, ones), joint_rows(in25 & h, ones)) for h in has5]
-    best = (float("inf"), 600.0, 250.0)
-    for l0 in (150.0, 300.0, 600.0, 1200.0, 2500.0):
-        for l1 in (250.0, 600.0, 1500.0, 4000.0):
+    has15 = [np.any(champ_folds_15[ib] == k, axis=1) | np.any(champ_folds_15[ir] == k, axis=1) for k in range(15)]
+    lco_rows = []
+    w_ref = float(tr24[3].sum())
+    for h in has15:
+        if (pre25 & ~h).sum() >= 600 and (in25 & h).sum() >= 100:
+            tr_h, va_h = joint_rows(pre25 & ~h, ones), joint_rows(in25 & h, ones)
+            lco_rows.append((tr_h, va_h, float(tr_h[3].sum()) / w_ref))
+    best = (float("inf"), 300.0, 600.0)
+    for l0 in (150.0, 300.0, 600.0, 1200.0):
+        for l1 in (300.0, 600.0, 1500.0):
             s, n = joint_val(fit_joint(tr24, l0, l1), va25)
-            parts = [joint_val(fit_joint(tr, l0, l1), va) for tr, va in lco_rows]
+            parts = [joint_val(fit_joint(tr, l0 * sc, l1 * sc), va) for tr, va, sc in lco_rows]
             best = min(best, (0.5 * s / n + 0.5 * sum(p[0] for p in parts) / sum(p[1] for p in parts), l0, l1))
     lam0, lam1 = best[1], best[2]
 
     def lco_pre(lam: float) -> float:
         tot, n = 0.0, 0
-        for h in has5:
+        n_ref = float(pre25.sum())
+        for h in has15:
             tr, va = pre25 & ~h, in25 & h
-            w = fit_logit(X_ev25[tr] / pre_sd, y_win[tr], eta["pregame"][tr], ones[tr], lam) / pre_sd
+            if tr.sum() < 600 or va.sum() < 100:
+                continue
+            w = fit_logit(X_ev25[tr] / pre_sd, y_win[tr], eta["pregame"][tr], ones[tr], lam * (float(tr.sum()) / n_ref)) / pre_sd
             tot += float(nll(y_win[va], eta["pregame"][va] + X_ev25[va] @ w).sum())
             n += int(va.sum())
         return tot / n
@@ -416,7 +436,7 @@ def main() -> None:
             "pregame": pregame_pred,
             "10m": X_ev15 @ w0 + (1.5 * markov_c15) * u1525_all,
             "15m": c15_all + markov_c15 * u1525_all,
-            "20m": X_tf25 @ (w0 + 0.25 * w1) + (0.5 * markov_c15) * u1525_all,
+            "20m": X_tf20 @ (w0 + 0.25 * w1) + (0.5 * markov_c15) * u1525_all,
             "25m": X_tf25 @ (w0 + 0.5 * w1),
             "30m+": X_tf35 @ (w0 + 0.8 * w1),
             "34m+": X_tf35 @ (w0 + w1),
@@ -438,7 +458,7 @@ def main() -> None:
             c15_mk_a = float(fit_logit((u1525_a_oof[ok15] / sd15_a)[:, None], y_win[gi15], eta["15m"][gi15] + c15_a_oof[ok15], sw[gi15], L2_MARKOV_15M, bounds=[(0.0, None)])[0] / sd15_a)
             P["auto 10m"] = X_ev15 @ w0_a + (1.5 * c15_mk_a) * u1525_a_all
             P["auto 15m"] = X_tf15 @ w0_a + c15_mk_a * u1525_a_all
-            P["auto 20m"] = X_tf25 @ (w0_a + 0.25 * w1_a) + (0.5 * c15_mk_a) * u1525_a_all
+            P["auto 20m"] = X_tf20 @ (w0_a + 0.25 * w1_a) + (0.5 * c15_mk_a) * u1525_a_all
             P["auto 25m"] = X_tf25 @ (w0_a + 0.5 * w1_a)
             P["auto 30m+"] = X_tf35 @ (w0_a + 0.8 * w1_a)
             P["auto 34m+"] = X_tf35 @ (w0_a + w1_a)
@@ -714,6 +734,84 @@ def main() -> None:
     b35 = late_beta_gold(2040.0)
     beta_gold = dict(zip(MINUTES, data["beta_gold_10_15_20_25"].tolist())) | {30: late_beta_gold(1800.0), 35: b35, 40: max(late_beta_gold(2280.0), 0.65 * b35)}
 
+    # ---------------- discrete-time competing-risks closing hazard (22m -> 45m) for simulator.py ----------------
+    sym_wc = eng.attr["waveclear"][ib].sum(axis=1) + eng.attr["waveclear"][ir].sum(axis=1)
+    sym_rng = (eng.attr["combat_rng"][ib].sum(axis=1) + eng.attr["combat_rng"][ir].sum(axis=1)) / 1000.0
+    m22_pre26 = pre26 & np.isfinite(eta["20m"]) & (dur >= 1320.0)
+    m22_in26 = in26 & np.isfinite(eta["20m"]) & (dur >= 1320.0)
+    m22_all = use & np.isfinite(eta["20m"]) & (dur >= 1320.0)
+    wc_mu, wc_sd = float(sym_wc[m22_pre26].mean()), max(float(sym_wc[m22_pre26].std()), 1e-4)
+    rng_mu, rng_sd = float(sym_rng[m22_pre26].mean()), max(float(sym_rng[m22_pre26].std()), 1e-4)
+    wc_z, rng_z = (sym_wc - wc_mu) / wc_sd, (sym_rng - rng_mu) / rng_sd
+    end_min22 = np.clip(np.floor(dur / 60.0).astype(np.int64), 22, 45)
+
+    def build_hazard_rows(mask_g: np.ndarray, sw_g: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        idxs = np.flatnonzero(mask_g)
+        gl, tl, yl = [], [], []
+        for gi in idxs:
+            em = int(end_min22[gi])
+            ts = np.arange(22, min(em, 44) + 1)
+            ys = np.zeros(len(ts), dtype=np.float64)
+            if em <= 44:
+                ys[-1] = 1.0
+            gl.append(np.full(len(ts), gi, dtype=np.int64))
+            tl.append(ts)
+            yl.append(ys)
+        ga, ta, ya = np.concatenate(gl), np.concatenate(tl), np.concatenate(yl)
+        use25 = (ta >= 25) & np.isfinite(eta["25m"][ga])
+        gd_u = np.where(use25, np.abs(tgd25[ga]), np.abs(tgd20[ga])) / 1000.0
+        p_u = sigmoid(np.where(use25, eta["25m"][ga], eta["20m"][ga]))
+        dom_u = np.abs(p_u - 0.5) * 2.0
+        dt22 = ta - 22.0
+        X = np.column_stack([np.ones(len(ga)), dt22, (dt22 ** 2) / 100.0, gd_u, dom_u, wc_z[ga], rng_z[ga]])
+        return X, ya, sw_g[ga]
+
+    def fit_hazard(mask_g: np.ndarray, sw_g: np.ndarray) -> np.ndarray:
+        Xh, yh, wh = build_hazard_rows(mask_g, sw_g)
+        reg_diag = np.array([0.0, 0.01, 0.01, 0.01, 0.01, 1.0, 1.0])
+        def _obj(w: np.ndarray) -> tuple[float, np.ndarray]:
+            z = Xh @ w
+            return float(np.sum(wh * nll(yh, z)) + 0.5 * (w @ (reg_diag * w))), Xh.T @ (wh * (sigmoid(z) - yh)) + reg_diag * w
+        return minimize(_obj, np.array([-5.0, 0.30, -0.80, 0.25, 0.0, -0.04, -0.03]), jac=True, method="L-BFGS-B").x
+
+    w_hz_26 = fit_hazard(m22_pre26, recency(m22_pre26, Y26))
+    Xh_26, yh_26, _ = build_hazard_rows(m22_in26, ones)
+    va22_idx = np.flatnonzero(m22_in26)
+    surv, exp_t = np.ones(len(va22_idx)), np.zeros(len(va22_idx))
+    for tt in range(22, 45):
+        use25 = (tt >= 25) & np.isfinite(eta["25m"][va22_idx])
+        gd_u = np.where(use25, np.abs(tgd25[va22_idx]), np.abs(tgd20[va22_idx])) / 1000.0
+        p_u = sigmoid(np.where(use25, eta["25m"][va22_idx], eta["20m"][va22_idx]))
+        dom_u = np.abs(p_u - 0.5) * 2.0
+        dt22 = float(tt - 22)
+        Xt = np.column_stack([np.ones(len(va22_idx)), np.full(len(va22_idx), dt22), np.full(len(va22_idx), dt22**2 / 100.0), gd_u, dom_u, wc_z[va22_idx], rng_z[va22_idx]])
+        hz = sigmoid(Xt @ w_hz_26)
+        exp_t += surv * hz * (tt + 0.5)
+        surv *= (1.0 - hz)
+    exp_t += surv * 46.0
+    obs_26m = dur[va22_idx] / 60.0
+    duration_2026_oos = {
+        "n": int(len(va22_idx)),
+        "hazard_nll": round(float(nll(yh_26, Xh_26 @ w_hz_26).mean()), 5),
+        "dur_r": round(pearson(exp_t, obs_26m), 4),
+        "dur_mae_m": round(float(np.abs(exp_t - obs_26m).mean()), 2),
+        "pred_mean_m": round(float(exp_t.mean()), 2),
+        "obs_mean_m": round(float(obs_26m.mean()), 2),
+    }
+    w_hz_ship = fit_hazard(m22_all, sw_all)
+    sim_hazard = {
+        "feature_names": ["const", "t_minus_22", "t_minus_22_sq_100", "abs_gd_k", "dom", "sym_wc_z", "sym_rng_z"],
+        "weights": np.round(w_hz_ship, 5).tolist(),
+        "wc_mu": round(wc_mu, 4), "wc_sd": round(wc_sd, 4),
+        "rng_mu": round(rng_mu, 4), "rng_sd": round(rng_sd, 4),
+    }
+    print(
+        f"\nSURVIVAL HAZARD 2026 (22m->45m, n={duration_2026_oos['n']:,}): "
+        f"haz_NLL={duration_2026_oos['hazard_nll']:.5f} | dur r={duration_2026_oos['dur_r']:+.4f} | "
+        f"MAE={duration_2026_oos['dur_mae_m']:.2f}m | mean pred={duration_2026_oos['pred_mean_m']:.2f}m vs obs={duration_2026_oos['obs_mean_m']:.2f}m"
+    )
+    print(f"  shipped hazard w [const, t22, t22^2/100, |G_k|, dom, wc_z, rng_z]: {sim_hazard['weights']}")
+
     print(f"\nSHIPPED 5v5 WEIGHTS (fit through {date.fromordinal(end - 1)})")
     print(f"  Markov pre-game combiner (U_0_15, U_15_25, ev25): {[round(float(x), 4) for x in W['markov_pre_w']]} | 15m transition c15={W['markov_c15']:.4f}")
     print(f"  {'mechanism':22s} | {'w(15m)':>8s} | {'w(35m)':>8s} | {'pre-game':>8s}")
@@ -741,10 +839,12 @@ def main() -> None:
         "markov_pre_w": np.round(W["markov_pre_w"], 5).tolist(),
         "markov_c15": round(float(W["markov_c15"]), 5),
         "beta_gold": {str(k): round(float(v), 4) for k, v in beta_gold.items()},
+        "sim_hazard": sim_hazard,
         "meta": {
             "lane_2026_oos": lane_summary,
             "team_gd_2026_oos": tgd_summary,
             "tf_2026_oos": tf_oos,
+            "duration_2026_oos": duration_2026_oos,
             "lco_pregame_delta_ll": lco_res["pregame"]["delta_ll"],
             "lco_15m_delta_ll": lco_res["15m"]["delta_ll"],
             "lco_25m_delta_ll": lco_res["25m"]["delta_ll"],

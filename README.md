@@ -56,12 +56,13 @@ Weights are refit every quarter on earlier skill-deconfounded pro games only (18
 
 | 2026 walk-forward benchmark | Result |
 |---|---|
-| Pre-game draft Δ log-loss vs. skill baseline | `−0.00201` (`z = −2.9`); `−0.00087` if never refit after 2025 |
-| Conditional 10m / 15m / 20m Δ log-loss vs. skill+gold | `−0.00573` / `−0.00896` (`z = −6.2`) / `−0.01105` (`z = −8.3`) |
-| Conditional 25m / 30m+ / 34m+ Δ log-loss vs. skill+gold | `−0.00604` / `−0.01311` (`z = −6.4`) / `−0.01302` (`z = −3.8`) |
-| Same, no manual rubric, `30m+` / `34m+` | `−0.01086` / `−0.01140` |
-| Pick rating vs. 2026 win rate over skill expectation (122 champion-roles) | `r = +0.43` (95% CI `+0.25` to `+0.58`) |
-| Late-game (`34m+`) Q4−Q1 win rate over skill+gold expectation (`n = 2,604`) | `+18.1 ± 2.6 pp` |
+| Pre-game draft Δ log-loss vs. skill baseline | `−0.00181` (`z = −3.2`); `−0.00090` if never refit after 2025 (`LCO −0.00047`) |
+| Conditional 10m / 15m / 20m Δ log-loss vs. skill+gold | `−0.00605` (`z = −4.1`) / `−0.00879` (`z = −6.6`) / `−0.00877` (`z = −7.3`) |
+| Conditional 25m / 30m+ / 34m+ Δ log-loss vs. skill+gold | `−0.00601` (`z = −5.1`) / `−0.01284` (`z = −6.8`) / `−0.01303` (`z = −4.2`) |
+| Same, no manual rubric, `30m+` / `34m+` | `−0.01055` / `−0.01129` |
+| Pick rating vs. 2026 win rate over skill expectation (122 champion-roles) | `r = +0.42` (95% CI `+0.23` to `+0.58`) |
+| Late-game (`34m+`) Q4−Q1 win rate over skill+gold expectation (`n = 2,604`) | `+17.8 ± 2.6 pp` |
+| Survival duration hazard (`22m→45m`, `n = 8,825`) | `r = +0.57`, MAE `3.31m` (`pred 31.52m` vs. `obs 31.65m`) |
 | Lane `GD@15m` pair Spearman (`n ≥ 20` per pair) | Top `+0.70`, Jng `+0.73`, Mid `+0.75`, Bot `+0.41`, Sup `+0.84` |
 
 Where the signal lives: **conditional scaling & Gold-Par (`15m–34m+`)** and **solo-lane matchup averages** are strong and stable across seasons; **pre-game draft value** is real but small and drifts with the meta, so it depends on recent recalibration.

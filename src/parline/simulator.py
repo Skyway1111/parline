@@ -285,6 +285,17 @@ class DraftGameContext:
         r_plate = float((a["bin_attack_reset"][self.ir[0]] + 2.0 * np.maximum(0.0, a["as_base"][self.ir[0]] - 0.625)).sum())
         self.plate_edge = float(np.clip((b_plate - r_plate) * 0.08, -0.45, 0.45))
 
+        # 4. Symmetric draft closing-pace traits (waveclear + combat range stall late sieges; Blue<->Red invariant!)
+        hz_cfg = engine.weights.get("sim_hazard") or {}
+        wc_sum = float(a["waveclear"][self.ib[0]].sum() + a["waveclear"][self.ir[0]].sum())
+        rng_sum = float(a["combat_rng"][self.ib[0]].sum() + a["combat_rng"][self.ir[0]].sum()) / 1000.0
+        self.sym_wc_z = (wc_sum - float(hz_cfg.get("wc_mu", 15.30))) / max(float(hz_cfg.get("wc_sd", 2.04)), 1e-4)
+        self.sym_rng_z = (rng_sum - float(hz_cfg.get("rng_mu", 4.18))) / max(float(hz_cfg.get("rng_sd", 0.49)), 1e-4)
+        self.hazard_w = np.asarray(
+            hz_cfg.get("weights", [-5.1874, 0.3588, -0.9750, 0.2626, -0.0726, -0.0399, -0.0260]),
+            dtype=np.float64,
+        )
+
         pre_l = engine.predict_pregame_win_logit(self.ib, self.ir, x_ev25, lane_gd15=lane_gd15, units=units)
         self.pregame_blue_wp = float(_sigmoid(pre_l[0]) * 100.0)
 
@@ -695,18 +706,24 @@ def _run_vectorized_sim(
         if record_ev and abs(wp_t[0] - 0.5) >= 0.025:
             prev_wp_det = float(wp_t[0])
 
-        # 5. Nexus-closing / victory hazard (calibrated to pro duration quantiles: ~28m blowout, ~34m even)
+        # 5. Empirically calibrated discrete-time Nexus-closing hazard (22m -> 45m, fitted on pro survival data)
+        # Subtract explicit dynamic gold/Baron/Soul/Elder offset (2.85, calibrated on 2025 MC rollouts) so mean duration matches pro (~32m)
         if t >= 22:
             abs_g = np.abs(G.sum(axis=1)) / 1000.0
             dom = np.abs(wp_t - 0.5) * 2.0
             has_baron = (baron_buff_rem > 0).astype(np.float64)
             has_soul = (soul_side != 0).astype(np.float64)
             has_elder = (elder_rem > 0).astype(np.float64)
+            dt22 = float(t - 22)
+            hw = ctx.hazard_w
             hz_logit = (
-                -7.35
-                + 0.185 * (t - 22.0)
-                + 0.20 * abs_g
-                + 1.00 * dom
+                (hw[0] - 2.85)
+                + hw[1] * dt22
+                + hw[2] * (dt22 * dt22 / 100.0)
+                + hw[3] * abs_g
+                + hw[4] * dom
+                + hw[5] * ctx.sym_wc_z
+                + hw[6] * ctx.sym_rng_z
                 + 0.85 * has_baron
                 + 0.65 * has_soul
                 + 2.20 * has_elder
