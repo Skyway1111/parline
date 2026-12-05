@@ -49,28 +49,28 @@ Implemented in [src/parline/physics/engine.py](../src/parline/physics/engine.py)
 
 *Note on constants:* spatial parameters in `_run_teamfight_sim` (e.g., `0.11` peel uptime factor, `0.48` CC cap, `195.0` range falloff, `0.055` bodyblock penalty) are hand-set engineering approximations rather than fitted constants; downstream regression weights absorb their aggregate scale (and `sim_hp_margin` / `sim_surv_diff` are shrunk to `0.000` by L2/bounds in 5v5 while `sim_poke_edge` and Lv3/Lv6 1v1 margins carry positive weight).
 
-### Four Calibrated Subsystems (304 Subsystem Weights + 7 `beta_gold` Slopes)
+### Four Calibrated Subsystems + Markov Resource Transitions (363 Weights + 7 `beta_gold` Slopes)
 
 | Subsystem | Inputs | Output | Parameters |
 |---|---|---|---|
 | **A. 1v1 / 2v2 Role Lane Models** | 24 common + 3–5 role-specific kit/trade features per role | Predicted role `GD@15m` | 141 (`27–29` per role) |
-| **B. 5v5 Team Gold Trajectory** | 5 predicted lane `GD@15m`, 2v2/3v3 skirmish margins, global reach, waveclear, mobility, early 5v5 HP/poke, 15m item economy | Expected team gold diff at `10m, 15m, 20m, 25m` | 64 (`16 × 4`) |
-| **C. 5v5 Scaling & Teamfight Model** | 33 antisymmetric teamfight, economy, role-slot, and kit-budget features | 5v5 win logit at `(minute, gold_diff)` | 66 (`33 × 2` endpoints) |
-| **D. Pre-Game Model** | The same 33 features evaluated at even gold, 25m | Pre-game draft win logit | 33 |
+| **B. Team Gold & Markov Transitions** | 16 team-gold features (+ 3 kit-curve/waveclear features for transitions); 33 fight features + 3 curve/waveclear features for `15m→25m` | Expected team gold (`10/15/20/25m`), early resource value `U_{0→15}`, mid-game transition `U_{15→25}` | 119 (`64` gold + `19` early + `36` mid transition) |
+| **C. 5v5 Scaling & Teamfight Model** | 33 antisymmetric teamfight, economy, role-slot, and kit-budget features + decayed `U_{15→25}` for `t < 25m` | 5v5 win logit at `(minute, gold_diff)` | 67 (`33 × 2` endpoints + `1` `markov_c15`) |
+| **D. Pre-Game Model** | 50/50 blend of direct ridge logit on 33 even-gold 25m features and non-negative 3-stage Markov chain (`U_{0→15}`, `U_{15→25}`, `ev25`) | Pre-game draft win logit | 36 (`33` direct + `3` Markov stage weights) |
 
 Plus 7 empirically fitted gold-leverage slopes `beta_gold(t)` at `10m–40m`.
 
-C and D share features but answer different questions. C prices a feature **given the gold state** and is sign-constrained. D prices it **marginally**, including the gold a draft tends to earn or give up, so its weights are free-signed (sign-constraining D loses most of its signal).
+The Markov transition layer treats a game as three sequential resource stages: **early resource generation** (`0→15m`, $U_{0\to 15} = V_{15} - \mathbb{E}[V_{15}\mid\text{Skill}]$), **mid-game resource conversion** (`15m→25m`, $U_{15\to 25} = V_{25} - \mathbb{E}[V_{25}\mid\text{Skill}, G_{15}, XP_{15}]$, assigning $\pm 4.0$ logit to games ending before 25m to eliminate survivorship bias), and **late even-gold combat** (`25m+`, Subsystem C). Because $V_t = \eta_{\text{win\_role\_}t}$ weights all five roles' gold and XP by empirical win leverage, fitting $U_{0\to 15}$ and $U_{15\to 25}$ captures dense continuous resource signal instead of noisy binary wins.
 
 ### Time-Varying 5v5 Logit & Gold-Par Equations
 
-Let $\tau(t) = \operatorname{clip}\!\left(\frac{t - 15}{20},\, 0,\, 1\right)$ interpolate early (`15m`) to late (`35m+`) weights:
+Let $\tau(t) = \operatorname{clip}\!\left(\frac{t - 15}{20},\, 0,\, 1\right)$ interpolate early (`15m`) to late (`35m+`) weights and $\delta(t) = \operatorname{clip}\!\left(\frac{25 - t}{10},\, 0,\, 1.5\right)$ decay the unrealized `15m→25m` transition:
 
 $$w(t) = w_{\text{early}} + \tau(t)\,(w_{\text{late}} - w_{\text{early}})$$
 
 At minute $t$ and Blue team gold lead $G$ (in gold), the 5v5 win logit is:
 
-$$\operatorname{logit} P_{5\text{v}5}(\text{Blue}, \text{Red}, t, G) = X_{5\text{v}5}(t, G)^\top w(t) + \beta_{\text{gold}}(t) \cdot \frac{G}{1000}$$
+$$\operatorname{logit} P_{5\text{v}5}(\text{Blue}, \text{Red}, t, G) = X_{5\text{v}5}(t, G)^\top w(t) + c_{15}\,\delta(t)\,\hat{U}_{15\to 25} + \beta_{\text{gold}}(t) \cdot \frac{G}{1000}$$
 
 When per-role gold diffs $g = (g_{\text{top}}, g_{\text{jng}}, g_{\text{mid}}, g_{\text{bot}}, g_{\text{sup}})$ are supplied, the gold tempo term weights each pocket by its 2024–2025 empirical leverage ratio $r = (0.87, 1.01, 1.00, 1.22, 0.90)$ normalized by typical role gold-diff share $s = (0.22, 0.20, 0.23, 0.26, 0.09)$:
 
@@ -89,14 +89,15 @@ Implemented in [scripts/build_deconfounded_dataset.py](../scripts/build_deconfou
 1. **Champion-blind offsets ($\eta$):** pre-game team/player skill, side, and (for in-game horizons) actual role/team gold & XP produce fixed logistic offsets $\eta_{\text{15m}}, \eta_{\text{25m}}, \eta_{\text{30m+}}, \eta_{\text{34m+}}, \eta_{\text{pregame}}$. Champion identities never enter $\eta$. The skill models behind them are fitted on 2024–2025 (out-of-fold there) and applied to 2026.
 2. **Recency-weighted fits:** every subsystem weights game $i$ by $2^{-(t_{\text{cut}} - t_i)/180\text{d}}$, scaled to sum to the effective sample size $(\sum \omega)^2 / \sum \omega^2$ so a fixed L2 penalty keeps its strength per independent game.
 3. **Walk-forward validation:** weights are refit every 3 months from 2025-01-01 on the games before the cutoff, and each quarter is scored by the refit that precedes it. The shipped weights are the same fit on every game. Features were selected across development rounds with 2026 in view ([../lessons.md](../lessons.md)), so absolute 2026 numbers carry selection optimism.
-4. **A/B (gold):** ridge regressions on skill-deconfounded role and team gold; lane ridge strength is chosen by 5-fold leave-champions-out inside the fit window.
-5. **C (joint multi-horizon sign-constrained L-BFGS-B):**
+4. **A/B (gold & Markov transitions):** ridge regressions on skill-deconfounded role/team gold and logit-space resource transitions ($U_{0\to 15}$, $U_{15\to 25}$). Lane and Markov transition L2 strengths are chosen by Leave-Champions-Out CV inside the fit window; `U_{0→15}` and `U_{15→25}` also output true LCO-OOF predictions so the 2nd-stage combiners never overfit seen champions.
+5. **C (joint multi-horizon sign-constrained L-BFGS-B + Markov `15m` transition):**
    - Minimizes weighted logistic loss across four slices (`15m` $\tau=0$, `25m` $\tau=0.5$, `30m+` $\tau=0.8$, `34m+` $\tau=1.0$) with fixed offset $\eta$:
      $$\mathcal{L}(w_e, w_l) = \sum_{i} \omega_i \log\!\left(1 + e^{-y_i(\eta_i + x_i^\top w(\tau_i))}\right) + \frac{\lambda_0}{2}\left(\|w_e\|_2^2 + \|w_l\|_2^2\right) + \frac{\lambda_1}{2}\|(w_l - w_e) \odot m\|_2^2$$
    - Columns are standardized by $\max_{t \in \{15,25,35\}} \operatorname{std}(X_t)$ on 2024–2025.
    - **Sign bounds:** `w >= 0` on features whose direction is known (preventing collinear sign inversions); free sign on two-sided tradeoffs (`global_reach`, `team_gold_elast`); `w_early = 0` on late-only mechanisms (`ornn_masterwork`, `assassin_vs_def_wall`).
    - $(\lambda_0, \lambda_1)$ is selected once, fitting 2024 and scoring 2025: half plain temporal log-loss, half on 2025 games containing champions hidden from the 2024 fit.
-6. **D (pre-game):** ridge logistic regression on the even-gold 25m features with offset $\eta_{\text{pregame}}$; L2 strength selected like C's.
+   - Non-negative $c_{15} \ge 0$ (`l2 = 4000`, chosen on 2024–2025 LCO) is fitted on LCO-OOF $\hat{U}_{15\to 25}$ with offset $\eta_{15\text{m}} + \hat{c}_{15,\text{oof}}$ and applied with smooth decay $\delta(t)$ for $t < 25\text{m}$.
+6. **D (pre-game):** 50/50 blend of (i) ridge logistic regression on the even-gold 25m features with offset $\eta_{\text{pregame}}$ (L2 strength selected like C's) and (ii) a non-negative 3-stage Markov combiner (`l2 = 1000`, chosen on 2024–2025 LCO) over LCO-OOF $(\hat{U}_{0\to 15}, \hat{U}_{15\to 25}, \hat{W}_{25}^{\text{even}})$.
 7. **Late gold dilution:** `beta_gold` at `30m`, `35m`, and `40m` is a logistic fit of win on 25m gold among games reaching those durations.
 
 ---

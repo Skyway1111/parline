@@ -191,9 +191,8 @@ class DraftAnalysisBoard:
 
         res = self.physics.batch_predict(b_rows, r_rows, compute_par=True)
         ib, ir = self.physics._encode_batch(b_rows, r_rows)
-        z0 = np.zeros(len(b_rows), dtype=np.float64)
-        e25 = _sigmoid(self.physics.simulate_5v5_win_logit(ib, ir, 25, z0)[0]) * 100.0
-        e35 = _sigmoid(self.physics.simulate_5v5_win_logit(ib, ir, 35, z0)[0]) * 100.0
+        e25 = res["even_win_25m"]
+        e35 = res["even_win_35m"]
         p35 = self.physics.solve_gold_par(ib, ir, 35, n_iters=6)
 
         def _mean_k(arr: np.ndarray) -> np.ndarray:

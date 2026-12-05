@@ -43,44 +43,44 @@
     }
   },
   "scaling_slope_champions": 122,
-  "scaling_slope_spearman": 0.142,
-  "scaling_slope_sign_acc": 51.7,
+  "scaling_slope_spearman": 0.121,
+  "scaling_slope_sign_acc": 46.6,
   "team_gd15_spearman": 0.168,
   "quintiles_all": [
     {
       "q": "Q1",
-      "pred_mean": 45.2,
+      "pred_mean": 45.5,
       "n": 5686,
-      "actual_wr": 48.22,
-      "actual_gd15": 378.0
+      "actual_wr": 48.05,
+      "actual_gd15": 402.0
     },
     {
       "q": "Q2",
-      "pred_mean": 48.2,
+      "pred_mean": 48.3,
       "n": 5686,
-      "actual_wr": 52.0,
-      "actual_gd15": 326.0
+      "actual_wr": 51.49,
+      "actual_gd15": 295.0
     },
     {
       "q": "Q3",
-      "pred_mean": 50.1,
+      "pred_mean": 50.0,
       "n": 5686,
-      "actual_wr": 53.61,
-      "actual_gd15": 292.0
+      "actual_wr": 54.1,
+      "actual_gd15": 337.0
     },
     {
       "q": "Q4",
-      "pred_mean": 51.9,
+      "pred_mean": 51.7,
       "n": 5686,
-      "actual_wr": 55.45,
-      "actual_gd15": 266.0
+      "actual_wr": 54.06,
+      "actual_gd15": 202.0
     },
     {
       "q": "Q5",
-      "pred_mean": 54.8,
+      "pred_mean": 54.5,
       "n": 5687,
-      "actual_wr": 57.8,
-      "actual_gd15": 210.0
+      "actual_wr": 59.38,
+      "actual_gd15": 238.0
     }
   ],
   "quintiles_even15": [
@@ -118,8 +118,8 @@
   "sanity_checks": [
     {
       "title": "Worlds G4 \u00b7 Gen.G vs BLG",
-      "blue_win_pct": 57.58,
-      "even_15m": 52.2,
+      "blue_win_pct": 57.76,
+      "even_15m": 55.5,
       "even_25m": 51.0,
       "even_40m": 48.5,
       "exp_gd25": 1134.0,
@@ -127,8 +127,8 @@
     },
     {
       "title": "Zoe vs Azir Mid (Symmetric Mirror)",
-      "blue_win_pct": 48.15,
-      "even_15m": 45.5,
+      "blue_win_pct": 49.04,
+      "even_15m": 45.2,
       "even_25m": 45.4,
       "even_40m": 45.1,
       "exp_gd25": 1232.0,
@@ -136,8 +136,8 @@
     },
     {
       "title": "Ivern + Tank Sup vs Lee Sin",
-      "blue_win_pct": 45.83,
-      "even_15m": 57.2,
+      "blue_win_pct": 44.59,
+      "even_15m": 53.8,
       "even_25m": 60.2,
       "even_40m": 55.2,
       "exp_gd25": -1155.0,
@@ -145,8 +145,8 @@
     },
     {
       "title": "Ivern + Enchanter Sup (0-Frontline Trap)",
-      "blue_win_pct": 45.44,
-      "even_15m": 58.8,
+      "blue_win_pct": 44.66,
+      "even_15m": 55.2,
       "even_25m": 64.7,
       "even_40m": 63.8,
       "exp_gd25": -1092.0,
@@ -154,8 +154,8 @@
     },
     {
       "title": "4-AD Comp vs Double-Tank AP",
-      "blue_win_pct": 43.61,
-      "even_15m": 35.5,
+      "blue_win_pct": 45.07,
+      "even_15m": 34.2,
       "even_25m": 31.3,
       "even_40m": 27.3,
       "exp_gd25": 1736.0,
@@ -163,8 +163,8 @@
     },
     {
       "title": "Topside 3-AP Tax vs Balanced Dive",
-      "blue_win_pct": 52.65,
-      "even_15m": 60.4,
+      "blue_win_pct": 52.22,
+      "even_15m": 59.9,
       "even_25m": 59.4,
       "even_40m": 61.2,
       "exp_gd25": 713.0,
@@ -172,7 +172,7 @@
     },
     {
       "title": "Scaling Clock \u00b7 Jinx/Lulu vs Dive",
-      "blue_win_pct": 46.58,
+      "blue_win_pct": 48.65,
       "even_15m": 47.4,
       "even_25m": 46.4,
       "even_40m": 47.6,
@@ -180,5 +180,5 @@
       "par_25m": 308.0
     }
   ],
-  "ms_per_130_drafts": 116.4
+  "ms_per_130_drafts": 104.4
 }

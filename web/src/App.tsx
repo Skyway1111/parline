@@ -304,11 +304,15 @@ function ValidationModal({ onClose }: { onClose: () => void }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {(["pregame", "15m", "25m", "30m+", "34m+"] as const).map((k) => {
+                    {(["pregame", "10m", "15m", "20m", "25m", "30m+", "34m+"] as const).map((k) => {
                       const row = rep.calibration.tf_2026_oos[k];
                       if (!row) return null;
                       const lco =
-                        k === "25m"
+                        k === "pregame"
+                          ? rep.calibration.lco_pregame_delta_ll
+                          : k === "15m"
+                          ? rep.calibration.lco_15m_delta_ll
+                          : k === "25m"
                           ? rep.calibration.lco_25m_delta_ll
                           : k === "34m+"
                           ? rep.calibration.lco_34m_delta_ll

@@ -256,15 +256,18 @@ class DraftGameContext:
         ib3 = np.repeat(self.ib, 3, axis=0)
         ir3 = np.repeat(self.ir, 3, axis=0)
         g3 = np.array([0.0, +2500.0, -2500.0], dtype=np.float64)
+        x_ev25, _ = engine.teamfight_5v5_physics_features(self.ib, self.ir, 25, np.array([0.0]))
+        u_15_25 = engine.predict_markov_u15_25(self.ib, self.ir, x_even25=x_ev25)
+        u_15_25_3 = np.repeat(u_15_25, 3)
 
         for i, m in enumerate(grid_t):
             mi = int(m)
-            ls, _ = engine.simulate_5v5_win_logit(ib3, ir3, mi, g3)
+            ls, _ = engine.simulate_5v5_win_logit(ib3, ir3, mi, g3, u_15_25=u_15_25_3)
             even_l[i] = float(ls[0])
             eff_slope[i] = max(0.08, float((ls[1] - ls[2]) / 5.0))
             # Fast Newton-secant + 2 exact refinement steps (matches bisection to <15g in 3x less time)
             par_est = float(np.clip(-ls[0] / eff_slope[i] * 1000.0, -9000.0, 9000.0))
-            l_est, _ = engine.simulate_5v5_win_logit(self.ib, self.ir, mi, np.array([par_est]))
+            l_est, _ = engine.simulate_5v5_win_logit(self.ib, self.ir, mi, np.array([par_est]), u_15_25=u_15_25)
             gold_par[i] = float(np.clip(par_est - float(l_est[0]) / eff_slope[i] * 1000.0, -9000.0, 9000.0))
 
         ts = np.arange(MAX_MINUTE + 1, dtype=np.float64)
@@ -282,7 +285,7 @@ class DraftGameContext:
         r_plate = float((a["bin_attack_reset"][self.ir[0]] + 2.0 * np.maximum(0.0, a["as_base"][self.ir[0]] - 0.625)).sum())
         self.plate_edge = float(np.clip((b_plate - r_plate) * 0.08, -0.45, 0.45))
 
-        pre_l = engine.predict_pregame_win_logit(self.ib, self.ir)
+        pre_l = engine.predict_pregame_win_logit(self.ib, self.ir, x_ev25, lane_gd15=lane_gd15, units=units)
         self.pregame_blue_wp = float(_sigmoid(pre_l[0]) * 100.0)
 
     def fight_logit_fast(

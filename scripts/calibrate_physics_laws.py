@@ -1,9 +1,12 @@
-"""Calibrate the universal physics weights (zero champion-ID parameters, zero matchup tables).
+"""Calibrate the universal physics & Markov resource-transition weights (zero champion-ID parameters).
 
-  A. lane GD15 per role            ridge on skill-deconfounded role gold
-  B. team gold at 10/15/20/25m     ridge on skill-deconfounded team gold
-  C. 5v5 win given the gold state  joint sign-constrained logit, w(t) = w0 + tau(t) * w1
-  D. pre-game win                  ridge logit on the even-gold 25m fight features
+  A. lane GD15 per role            ridge on skill-deconfounded role gold (LCO-tuned)
+  B. team gold & Markov transitions
+       - team gold at 10/15/20/25m ridge on skill-deconfounded team gold
+       - U_{0->15}  early resource logit  V_15 - E[V_15 | Skill]          (LCO-tuned ridge)
+       - U_{15->25} mid resource transit  V_25 - E[V_25 | Skill,G15,XP15] (LCO-tuned ridge)
+  C. 5v5 win given the gold state  joint sign-constrained logit w(t) + Markov transition decay (t < 25m)
+  D. pre-game win                  50/50 blend of direct ridge logit + 3-stage Markov chain (U_0_15, U_15_25, ev25)
 
 Every fit weights games by recency (HALF_LIFE_D). Validation is walk-forward: each quarter from 2025 on is
 scored with weights fitted only on earlier games. The shipped weights are fitted on every game.
@@ -31,8 +34,9 @@ if str(ROOT / "src") not in sys.path:
 
 from parline.physics.engine import (  # noqa: E402
     LANE_COMMON_FEATURES,
-    LANE_GD15_CAPS,
     LANE_EXTRA_FEATURES,
+    LANE_GD15_CAPS,
+    MARKOV_EXTRA_FEATURES,
     TEAM_GD_FEATURE_NAMES,
     TF5V5_FEATURE_NAMES,
     PurePhysicsEngine,
@@ -47,10 +51,13 @@ REFIT_MONTHS = 3
 MINUTES = (10, 15, 20, 25)
 # (horizon, tau, loss weight) of the joint 5v5 fit; the offset is the champion-blind skill + gold baseline
 SLICES = (("15m", 0.0, 0.45), ("25m", 0.5, 0.90), ("30m+", 0.8, 0.85), ("34m+", 1.0, 1.15))
+REPORT_HORIZONS = ("pregame", "10m", "15m", "20m", "25m", "30m+", "34m+")
 MANUAL_RUBRIC = ("team_utility_budget", "dmg_overinvest_tax")  # fed by champion_attributes.json
 FREE_SIGN = {"global_reach", "team_gold_elast"}
 ZERO_EARLY = {"ornn_masterwork", "assassin_vs_def_wall"}
 NO_SMOOTH = {"global_reach", "assassin_vs_def_wall"}
+L2_MARKOV_PRE = 1000.0
+L2_MARKOV_15M = 4000.0
 
 
 def _rank_corr(x: np.ndarray, y: np.ndarray, *, rank: bool) -> float:
@@ -81,12 +88,56 @@ def sigmoid(z: np.ndarray) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-np.clip(z, -35.0, 35.0)))
 
 
-def fit_logit(X: np.ndarray, y: np.ndarray, off: np.ndarray, sw: np.ndarray, l2: float) -> np.ndarray:
+def fit_logit(
+    X: np.ndarray,
+    y: np.ndarray,
+    off: np.ndarray,
+    sw: np.ndarray,
+    l2: float,
+    bounds: list[tuple[float | None, float | None]] | None = None,
+) -> np.ndarray:
     def obj(w: np.ndarray) -> tuple[float, np.ndarray]:
         z = off + X @ w
         return float(np.sum(sw * nll(y, z)) + 0.5 * l2 * (w @ w)), X.T @ (sw * (sigmoid(z) - y)) + l2 * w
 
-    return minimize(obj, np.zeros(X.shape[1]), jac=True, method="L-BFGS-B").x
+    return minimize(obj, np.zeros(X.shape[1]), jac=True, method="L-BFGS-B", bounds=bounds).x
+
+
+def lco_ridge_lco_oof(
+    X: np.ndarray,
+    y: np.ndarray,
+    sw: np.ndarray,
+    ib_m: np.ndarray,
+    ir_m: np.ndarray,
+    cf_inner: np.ndarray,
+    alphas: np.ndarray,
+    n_inner: int = 15,
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Select L2 strength by 15-fold Leave-Champions-Out CV and return LCO-OOF predictions + full coef."""
+    n, d = X.shape
+    sd = np.maximum(X.std(axis=0), 1e-4)
+    Xs = X / sd
+    eye = np.eye(d)
+    folds = []
+    for fk in range(n_inner):
+        has = np.any(cf_inner[ib_m] == fk, axis=1) | np.any(cf_inner[ir_m] == fk, axis=1)
+        tr, va = ~has, has
+        if tr.sum() >= 250 and va.sum() >= 50:
+            Xt, yt, wt = Xs[tr], y[tr], sw[tr]
+            folds.append((Xt.T @ (Xt * wt[:, None]), Xt.T @ (wt * yt), va))
+    best_a, best_mse = float(alphas[-1]), float("inf")
+    for a in alphas:
+        mse = sum(float(sw[va] @ (y[va] - Xs[va] @ np.linalg.solve(G + a * eye, g)) ** 2) for G, g, va in folds)
+        if mse < best_mse:
+            best_mse, best_a = mse, float(a)
+    oof_s, oof_c = np.zeros(n, dtype=np.float64), np.zeros(n, dtype=np.float64)
+    for G, g, va in folds:
+        w = np.linalg.solve(G + best_a * eye, g)
+        oof_s[va] += Xs[va] @ w
+        oof_c[va] += 1.0
+    w_full = np.linalg.solve(Xs.T @ (Xs * sw[:, None]) + best_a * eye, Xs.T @ (sw * y)) / sd
+    oof = np.where(oof_c > 0, oof_s / np.maximum(oof_c, 1.0), X @ w_full)
+    return oof, w_full, best_a
 
 
 def main() -> None:
@@ -103,14 +154,19 @@ def main() -> None:
     pre25, in25, in26 = use & (date_ord < Y25), use & (date_ord >= Y25) & (date_ord < Y26), use & (date_ord >= Y26)
     pre26 = pre25 | in25
     y_win = data["blue_won"].astype(np.float64)
+    dur = data["duration_s"].astype(np.float64)
     ones, z0 = np.ones(N), np.zeros(N)
 
-    print(f"PARLINE PHYSICS CALIBRATION | {int(use.sum()):,} games {date.fromordinal(int(date_ord[use].min()))} -> {date.fromordinal(end - 1)} "
-          f"| half-life {HALF_LIFE_D:.0f}d, refit every {REFIT_MONTHS} months")
+    print(
+        f"PARLINE PHYSICS + MARKOV CALIBRATION | {int(use.sum()):,} games "
+        f"{date.fromordinal(int(date_ord[use].min()))} -> {date.fromordinal(end - 1)} "
+        f"| half-life {HALF_LIFE_D:.0f}d, refit every {REFIT_MONTHS} months"
+    )
 
     rng = np.random.default_rng(42)
     champ_folds_5 = rng.integers(0, 5, size=NC + 1)
     champ_folds_20 = rng.integers(0, 20, size=NC + 1)
+    champ_folds_15 = np.random.default_rng(123).integers(0, 15, size=NC + 1)
     has5 = [np.any(champ_folds_5[ib] == k, axis=1) | np.any(champ_folds_5[ir] == k, axis=1) for k in range(5)]
 
     # ---------------- weight-independent features and targets ----------------
@@ -120,6 +176,7 @@ def main() -> None:
     y_lane = deconf_gd15 - gp_diff
     units = eng.evaluate_units_skirmish(ib, ir)
     X_tg_static = eng.team_gold_static_features(ib, ir, units)
+    X_mk_ex = eng.markov_transition_extras(ib, ir)
     y_tgd = {m: data[f"deconf_team_gd{m}"].astype(np.float64) for m in MINUTES}
 
     tgd15 = np.nan_to_num(data["team_gd15"].astype(np.float64))
@@ -127,14 +184,36 @@ def main() -> None:
     X_tf15 = eng.teamfight_5v5_physics_features(ib, ir, 15, tgd15)[0]
     X_tf25 = eng.teamfight_5v5_physics_features(ib, ir, 25, tgd25)[0]
     X_tf35 = eng.teamfight_5v5_physics_features(ib, ir, 35, tgd25)[0]
+    X_ev15 = eng.teamfight_5v5_physics_features(ib, ir, 15, z0)[0]
     X_ev25 = eng.teamfight_5v5_physics_features(ib, ir, 25, z0)[0]
     X_ev35 = eng.teamfight_5v5_physics_features(ib, ir, 35, z0)[0]
     X_at = {"15m": X_tf15, "25m": X_tf25, "30m+": X_tf35, "34m+": X_tf35}
     eta = {
-        "15m": data["eta_win_role_15m"], "25m": data["eta_win_role_25m"],
-        "30m+": data["eta_win_late30"], "34m+": data["eta_win_late34"], "pregame": data["eta_pregame"],
+        "10m": data["eta_win_role_10m"], "15m": data["eta_win_role_15m"], "20m": data["eta_win_role_20m"],
+        "25m": data["eta_win_role_25m"], "30m+": data["eta_win_late30"], "34m+": data["eta_win_late34"],
+        "pregame": data["eta_pregame"],
     }
     eta = {k: v.astype(np.float64) for k, v in eta.items()}
+
+    # Champion-blind resource-value states for Markov transitions (zero survivorship bias for games ending <25m!)
+    V15 = eta["15m"].copy()
+    V25 = eta["25m"].copy()
+    ended_pre25 = (~np.isfinite(V25)) & (dur < 1500.0) & (dur > 0)
+    V25[ended_pre25] = np.where(y_win[ended_pre25] > 0.5, 4.0, -4.0)
+
+    X_skill = np.column_stack([
+        np.ones(N),
+        data["sf_logit"].astype(np.float64),
+        (data["sf_str_b"] - data["sf_str_r"]).astype(np.float64),
+        (data["reg_b"] - data["reg_r"]).astype(np.float64),
+        data["imp_eta"].astype(np.float64),
+        (data["p_lanebt_b"] - data["p_lanebt_r"]).mean(axis=1).astype(np.float64),
+        (data["t_gd15_b"] - data["t_gd15_r"]).astype(np.float64) / 2000.0,
+        (data["t_gd25_b"] - data["t_gd25_r"]).astype(np.float64) / 3500.0,
+    ])
+    src15_raw = np.column_stack([X_skill, data["gd15"].astype(np.float64), data["xpd15"].astype(np.float64)])
+    ok_v15 = np.all(np.isfinite(X_skill), axis=1) & np.isfinite(V15)
+    ok_v25_15 = np.all(np.isfinite(src15_raw), axis=1) & np.isfinite(V25)
 
     # Column scales are fixed on 2024-25 so the L2 strengths mean the same thing in every refit
     col_sd = np.maximum(np.maximum(X_tf15[pre26].std(axis=0), X_tf25[pre26].std(axis=0)), np.maximum(X_tf35[pre26].std(axis=0), 1e-4))
@@ -149,6 +228,7 @@ def main() -> None:
 
     # ---------------- A: lanes ----------------
     alphas_lane = np.logspace(2.0, 5.2, 20)
+    alphas_markov = np.logspace(2.5, 6.5, 16)
 
     def fit_lane(ri: int, mask: np.ndarray, sw: np.ndarray, alpha: float | None = None) -> tuple[np.ndarray, float]:
         """Weighted ridge; alpha chosen by 5-fold leave-champions-out inside the fit window."""
@@ -197,6 +277,7 @@ def main() -> None:
         return early + late
 
     bounds_full = joint_bounds()
+    auto_keep = np.array([nm not in MANUAL_RUBRIC for nm in TF5V5_FEATURE_NAMES], dtype=bool)
 
     def fit_joint(rows, lam0: float, lam1: float, bounds=bounds_full) -> np.ndarray:
         """Scaled theta = [w_early, w_late]; lam0 shrinks magnitude, lam1 shrinks the early->late slope."""
@@ -241,10 +322,11 @@ def main() -> None:
     lam_pre = min((300.0, 1000.0, 3000.0, 10000.0), key=lco_pre)
     print(f"L2 selected on 2024->2025: joint lam0={lam0:.0f} lam1={lam1:.0f}, pre-game lam={lam_pre:.0f} ({time.perf_counter() - t_sel:.1f}s)")
 
-    # ---------------- one full fit ----------------
-    def fit(mask: np.ndarray, cut: int) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
-        """Fit A-D on ``mask`` with recency weights anchored at ``cut``; returns weights and all-game predictions."""
+    # ---------------- one full fit (A-D + Markov transitions) ----------------
+    def fit(mask: np.ndarray, cut: int, *, include_auto: bool = True) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+        """Fit A-D + Markov resource transitions on ``mask`` anchored at ``cut``."""
         sw = recency(mask, cut)
+        tr_idx = np.flatnonzero(mask)
         lane_fits = [fit_lane(ri, mask, sw) for ri in range(5)]
         lane = np.clip(np.column_stack([X_lane[ri] @ lane_fits[ri][0] for ri in range(5)]) + gp_diff, -LANE_GD15_CAPS, LANE_GD15_CAPS)
         X_tg = eng.team_gold_physics_features(ib, ir, lane, units, X_tg_static)
@@ -252,20 +334,114 @@ def main() -> None:
         for m in MINUTES:
             mm = mask & np.isfinite(y_tgd[m])
             team_gd_w[m] = RidgeCV(alphas=np.logspace(2.0, 5.5, 16), fit_intercept=False).fit(X_tg[mm], y_tgd[m][mm], sample_weight=sw[mm]).coef_
+
+        # C: sign-constrained multi-horizon 5v5 fight physics
         theta = fit_joint(joint_rows(mask, sw), lam0, lam1) / scale_2d
-        theta_auto = fit_joint(joint_rows(mask, sw), lam0, lam1, joint_bounds(MANUAL_RUBRIC)) / scale_2d
         w0, w1 = theta[:D], theta[D:] - theta[:D]
+        ev25_all = X_ev25 @ (w0 + 0.5 * w1)
+        c15_all = X_tf15 @ w0
+
+        # LCO-OOF predictions for C (5 inner folds) so 2nd-stage Markov stacker sees true unseen-champ SNR
+        ev25_s, ev25_n = np.zeros(len(tr_idx)), np.zeros(len(tr_idx))
+        c15_s, c15_n = np.zeros(len(tr_idx)), np.zeros(len(tr_idx))
+        for fk in range(5):
+            has_k = np.any(champ_folds_15[ib[tr_idx]] == fk, axis=1) | np.any(champ_folds_15[ir[tr_idx]] == fk, axis=1)
+            if (~has_k).sum() < 400:
+                continue
+            mf = np.zeros(N, dtype=bool)
+            mf[tr_idx[~has_k]] = True
+            thi = fit_joint(joint_rows(mf, sw), lam0, lam1) / scale_2d
+            w0i, w1i = thi[:D], thi[D:] - thi[:D]
+            gi = tr_idx[has_k]
+            ev25_s[has_k] += X_ev25[gi] @ (w0i + 0.5 * w1i)
+            ev25_n[has_k] += 1.0
+            c15_s[has_k] += X_tf15[gi] @ w0i
+            c15_n[has_k] += 1.0
+        ev25_oof = np.where(ev25_n > 0, ev25_s / np.maximum(ev25_n, 1.0), ev25_all[tr_idx])
+        c15_oof = np.where(c15_n > 0, c15_s / np.maximum(c15_n, 1.0), c15_all[tr_idx])
+
+        # B2: Markov resource-value transitions U_{0->15} and U_{15->25} (LCO-tuned ridge + LCO-OOF)
+        reg_v15 = RidgeCV(alphas=np.logspace(0, 5, 16)).fit(X_skill[mask & ok_v15], V15[mask & ok_v15], sample_weight=sw[mask & ok_v15])
+        u015_tgt = np.full(N, np.nan)
+        u015_tgt[ok_v15] = V15[ok_v15] - reg_v15.predict(X_skill[ok_v15])
+
+        reg_v25 = RidgeCV(alphas=np.logspace(0, 5, 16)).fit(src15_raw[mask & ok_v25_15], V25[mask & ok_v25_15], sample_weight=sw[mask & ok_v25_15])
+        u1525_tgt = np.full(N, np.nan)
+        u1525_tgt[ok_v25_15] = V25[ok_v25_15] - reg_v25.predict(src15_raw[ok_v25_15])
+
+        X_m015 = np.hstack([X_tg, X_mk_ex])
+        X_m1525 = np.hstack([X_ev25, X_mk_ex])
+        m0 = mask & np.isfinite(u015_tgt)
+        o0, w_u015, _ = lco_ridge_lco_oof(X_m015[m0], u015_tgt[m0], sw[m0], ib[m0], ir[m0], champ_folds_15, alphas_markov)
+        u015_oof = X_m015[tr_idx] @ w_u015
+        u015_oof[np.isfinite(u015_tgt[tr_idx])] = o0
+        u015_all = X_m015 @ w_u015
+
+        m1 = mask & np.isfinite(u1525_tgt)
+        o1, w_u1525, _ = lco_ridge_lco_oof(X_m1525[m1], u1525_tgt[m1], sw[m1], ib[m1], ir[m1], champ_folds_15, alphas_markov)
+        u1525_oof = X_m1525[tr_idx] @ w_u1525
+        u1525_oof[np.isfinite(u1525_tgt[tr_idx])] = o1
+        u1525_all = X_m1525 @ w_u1525
+
+        # Non-negative 15m transition weight (decayed smoothly by clip((25-t)/10, 0, 1.5) for t < 25m)
+        ok15 = np.isfinite(eta["15m"][tr_idx])
+        gi15 = tr_idx[ok15]
+        sd15 = max(float(u1525_oof[ok15].std()), 1e-4)
+        c15_s_val = fit_logit((u1525_oof[ok15] / sd15)[:, None], y_win[gi15], eta["15m"][gi15] + c15_oof[ok15], sw[gi15], L2_MARKOV_15M, bounds=[(0.0, None)])[0]
+        markov_c15 = float(c15_s_val / sd15)
+
+        # D: Pre-game = 50% direct marginal ridge logit + 50% 3-stage non-negative Markov chain
         pregame_w = fit_logit(X_ev25[mask] / pre_sd, y_win[mask], eta["pregame"][mask], sw[mask], lam_pre) / pre_sd
+        M_tr = np.column_stack([u015_oof, u1525_oof, ev25_oof])
+        M_all = np.column_stack([u015_all, u1525_all, ev25_all])
+        sd_m = np.maximum(M_tr.std(axis=0), 1e-4)
+        markov_pre_w = fit_logit(M_tr / sd_m, y_win[tr_idx], eta["pregame"][tr_idx], sw[tr_idx], L2_MARKOV_PRE, bounds=[(0.0, None)] * 3) / sd_m
+        pregame_pred = 0.5 * (X_ev25 @ pregame_w) + 0.5 * (M_all @ markov_pre_w)
+
         W = {
-            "lane_w": {rn: lane_fits[ri][0] for ri, rn in enumerate(ROLE_ORDER)}, "lane_alpha": [a for _, a in lane_fits], "team_gd_w": team_gd_w,
-            "tf_w0": w0, "tf_w1": w1, "pregame_w": pregame_w,
+            "lane_w": {rn: lane_fits[ri][0] for ri, rn in enumerate(ROLE_ORDER)},
+            "lane_alpha": [a for _, a in lane_fits],
+            "team_gd_w": team_gd_w,
+            "tf_w0": w0,
+            "tf_w1": w1,
+            "pregame_w": pregame_w,
+            "markov_u015_w": w_u015,
+            "markov_u1525_w": w_u1525,
+            "markov_pre_w": markov_pre_w,
+            "markov_c15": markov_c15,
         }
-        P = {"lane": lane, "ev35": X_ev35 @ (w0 + w1), "pregame": X_ev25 @ pregame_w}
+        P: dict[str, np.ndarray] = {
+            "lane": lane,
+            "ev35": X_ev35 @ (w0 + w1),
+            "pregame": pregame_pred,
+            "10m": X_ev15 @ w0 + (1.5 * markov_c15) * u1525_all,
+            "15m": c15_all + markov_c15 * u1525_all,
+            "20m": X_tf25 @ (w0 + 0.25 * w1) + (0.5 * markov_c15) * u1525_all,
+            "25m": X_tf25 @ (w0 + 0.5 * w1),
+            "30m+": X_tf35 @ (w0 + 0.8 * w1),
+            "34m+": X_tf35 @ (w0 + w1),
+        }
         for m in MINUTES:
             P[f"gd{m}"] = X_tg @ team_gd_w[m]
-        for nm, tau, _ in SLICES:
-            P[nm] = X_at[nm] @ (w0 + tau * w1)
-            P[f"auto {nm}"] = X_at[nm] @ ((1.0 - tau) * theta_auto[:D] + tau * theta_auto[D:])
+
+        if include_auto:
+            theta_auto = fit_joint(joint_rows(mask, sw), lam0, lam1, joint_bounds(MANUAL_RUBRIC)) / scale_2d
+            w0_a, w1_a = theta_auto[:D], theta_auto[D:] - theta_auto[:D]
+            # Auto ablation also strips manual rubric columns from U_{15->25}!
+            X_m1525_a = np.hstack([X_ev25[:, auto_keep], X_mk_ex])
+            o1_a, w_u1525_a, _ = lco_ridge_lco_oof(X_m1525_a[m1], u1525_tgt[m1], sw[m1], ib[m1], ir[m1], champ_folds_15, alphas_markov)
+            u1525_a_oof = X_m1525_a[tr_idx] @ w_u1525_a
+            u1525_a_oof[np.isfinite(u1525_tgt[tr_idx])] = o1_a
+            u1525_a_all = X_m1525_a @ w_u1525_a
+            sd15_a = max(float(u1525_a_oof[ok15].std()), 1e-4)
+            c15_a_oof = X_tf15[tr_idx] @ w0_a  # fast approx for ablation
+            c15_mk_a = float(fit_logit((u1525_a_oof[ok15] / sd15_a)[:, None], y_win[gi15], eta["15m"][gi15] + c15_a_oof[ok15], sw[gi15], L2_MARKOV_15M, bounds=[(0.0, None)])[0] / sd15_a)
+            P["auto 10m"] = X_ev15 @ w0_a + (1.5 * c15_mk_a) * u1525_a_all
+            P["auto 15m"] = X_tf15 @ w0_a + c15_mk_a * u1525_a_all
+            P["auto 20m"] = X_tf25 @ (w0_a + 0.25 * w1_a) + (0.5 * c15_mk_a) * u1525_a_all
+            P["auto 25m"] = X_tf25 @ (w0_a + 0.5 * w1_a)
+            P["auto 30m+"] = X_tf35 @ (w0_a + 0.8 * w1_a)
+            P["auto 34m+"] = X_tf35 @ (w0_a + w1_a)
         return W, P
 
     # ---------------- walk-forward ----------------
@@ -275,13 +451,13 @@ def main() -> None:
         mm += REFIT_MONTHS
         yy, mm = yy + (mm > 12), (mm - 1) % 12 + 1
     WF: dict[str, np.ndarray] = {}
-    pre_w_by_q: dict[int, np.ndarray] = {}
+    w_by_q: dict[int, dict[str, Any]] = {}
     for q0, q1 in zip(starts, starts[1:] + [end]):
-        W, P = fit(use & (date_ord < q0), q0)
+        W, P = fit(use & (date_ord < q0), q0, include_auto=True)
         te = use & (date_ord >= q0) & (date_ord < q1)
         for k, v in P.items():
             WF.setdefault(k, np.full(v.shape, np.nan))[te] = v[te]
-        pre_w_by_q[q0] = W["pregame_w"]
+        w_by_q[q0] = W
         if q0 == Y26:
             W26, P26 = W, P  # the fit a team would have carried into 2026 with no further refits
 
@@ -298,7 +474,7 @@ def main() -> None:
     print("\nWIN PROBABILITY: log-loss change vs the champion-blind skill(+gold) baseline (negative = better)")
     print(f"  {'horizon':8s} {'n 2026':>7s} | {'2026 walk-fwd':>13s} {'z':>6s} | {'2026 frozen':>11s} | {'2026 no rubric':>14s} | {'2025 walk-fwd':>13s}")
     tf_oos: dict[str, Any] = {}
-    for nm in ("pregame", *(s[0] for s in SLICES)):
+    for nm in REPORT_HORIZONS:
         row = gain(nm, WF[nm], in26)
         row["frozen_delta_ll"] = gain(nm, P26[nm], in26)["delta_ll"]
         row["delta_ll_2025"] = gain(nm, WF[nm], in25)["delta_ll"]
@@ -308,18 +484,22 @@ def main() -> None:
         auto = f"{row['auto_delta_ll']:+.5f}" if "auto_delta_ll" in row else "-"
         print(f"  {nm:8s} {row['n']:7,} | {row['delta_ll']:+13.5f} {row['z']:+6.2f} | {row['frozen_delta_ll']:+11.5f} | {auto:>14s} | {row['delta_ll_2025']:+13.5f}")
 
-    # ---------------- held-out champions (fit through 2025, score 2026 games containing a hidden champion) ----------------
-    sw26 = recency(pre26, Y26)
-    lco25, lco34 = np.full(N, np.nan), np.full(N, np.nan)
+    # ---------------- held-out champions (20 folds; fit through 2025, score 2026 games with >=1 hidden champ) ----------------
+    lco_keys = ("pregame", "15m", "25m", "34m+")
+    lco_pred = {k: np.full(N, np.nan) for k in lco_keys}
     for fk in range(20):
         has = np.any(champ_folds_20[ib] == fk, axis=1) | np.any(champ_folds_20[ir] == fk, axis=1)
-        th = fit_joint(joint_rows(pre26 & ~has, sw26), lam0, lam1) / scale_2d
-        te = in26 & has & np.isnan(lco25)
-        lco25[te] = X_tf25[te] @ (0.5 * th[:D] + 0.5 * th[D:])
-        lco34[te] = X_tf35[te] @ th[D:]
-    lco_25, lco_34 = gain("25m", lco25, in26), gain("34m+", lco34, in26)
-    print(f"\nHELD-OUT CHAMPIONS (20 folds; 2026 games with >=1 champion hidden from the fit): "
-          f"25m {lco_25['delta_ll']:+.5f} (n={lco_25['n']:,}) | 34m+ {lco_34['delta_ll']:+.5f} (n={lco_34['n']:,})")
+        te = in26 & has & np.isnan(lco_pred["25m"])
+        if not te.any():
+            continue
+        _, P_fk = fit(pre26 & ~has, Y26, include_auto=False)
+        for k in lco_keys:
+            lco_pred[k][te] = P_fk[k][te]
+    lco_res = {k: gain(k, lco_pred[k], in26) for k in lco_keys}
+    print(
+        "\nHELD-OUT CHAMPIONS (20 folds; 2026 games with >=1 champion hidden from the fit): "
+        + " | ".join(f"{k} {lco_res[k]['delta_ll']:+.5f}" for k in lco_keys)
+    )
 
     # ---------------- late-game quartiles (walk-forward even-gold 35m rating vs skill+gold residual) ----------------
     m34 = in26 & np.isfinite(eta["34m+"])
@@ -332,20 +512,57 @@ def main() -> None:
     print("LATE GAME 2026 (>=34m), by even-gold 35m rating: " + " | ".join(f"{r['q']} {r['even35_pct']:.1f}% -> {r['deconf_resid_pp']:+.2f}pp" for r in late_q)
           + f" | Q4-Q1 {spread:+.2f} +- {spread_se:.2f}pp")
 
-    # ---------------- pick ratings: does the engine's rating of a pick predict how that pick does? ----------------
-    # Rating = mean pre-game logit change when the champion replaces the blue pick of that role in sampled real drafts.
+    # ---------------- pick ratings: does the engine's pre-game rating of a pick predict how it does? ----------------
     S = 150
     idx = np.random.default_rng(0).choice(np.flatnonzero(use), S, replace=False)
     b0, r0 = ib[idx], ir[idx]
-    F = np.zeros((NC, 5, D))
-    base_x = eng.teamfight_5v5_physics_features(b0, r0, 25, np.zeros(S))[0]
+    base_x25 = eng.teamfight_5v5_physics_features(b0, r0, 25, np.zeros(S))[0]
+    base_ex = eng.markov_transition_extras(b0, r0)
+    u_b0 = eng.evaluate_units_skirmish(b0, r0)
+    st_b0 = eng.team_gold_static_features(b0, r0, u_b0)
+    xl_b0 = [eng.lane_physics_features(b0, r0, rj) for rj in range(5)]
+    gp_b0 = eng.gold_passive_15m[b0] - eng.gold_passive_15m[r0]
+
+    F25 = np.zeros((NC, 5, D))
+    cf_batches = {}
     for ri in range(5):
         B = np.repeat(b0[None], NC, axis=0)
         B[:, :, ri] = np.arange(NC)[:, None]
-        Xs = eng.teamfight_5v5_physics_features(B.reshape(-1, 5), np.tile(r0, (NC, 1)), 25, np.zeros(NC * S))[0].reshape(NC, S, D)
+        Bf, Rf = B.reshape(-1, 5), np.tile(r0, (NC, 1))
         others = np.concatenate([np.delete(b0, ri, axis=1), r0], axis=1)
-        valid = ~(np.arange(NC)[:, None, None] == others[None]).any(axis=2)  # skip drafts already containing the champion
-        F[:, ri] = ((Xs - base_x[None]) * valid[:, :, None]).sum(axis=1) / np.maximum(valid.sum(axis=1), 1)[:, None]
+        valid = ~(np.arange(NC)[:, None, None] == others[None]).any(axis=2)
+        xs25 = eng.teamfight_5v5_physics_features(Bf, Rf, 25, np.zeros(NC * S))[0]
+        F25[:, ri] = ((xs25.reshape(NC, S, D) - base_x25[None]) * valid[:, :, None]).sum(axis=1) / np.maximum(valid.sum(axis=1), 1)[:, None]
+        xex = eng.markov_transition_extras(Bf, Rf)
+        uc = eng.evaluate_units_skirmish(Bf, Rf)
+        stc = eng.team_gold_static_features(Bf, Rf, uc)
+        xlc = [eng.lane_physics_features(Bf, Rf, rj) for rj in range(5)]
+        gpc = eng.gold_passive_15m[Bf] - eng.gold_passive_15m[Rf]
+        cf_batches[ri] = (Bf, Rf, valid, xs25, xex, uc, stc, xlc, gpc)
+
+    def pregame_rating_table(Wq: dict[str, Any]) -> np.ndarray:
+        T_direct = F25 @ Wq["pregame_w"]
+        T_mk = np.zeros((NC, 5))
+        lb0 = np.clip(np.column_stack([xl_b0[rj] @ Wq["lane_w"][ROLE_ORDER[rj]] for rj in range(5)]) + gp_b0, -LANE_GD15_CAPS, LANE_GD15_CAPS)
+        xtg0 = eng.team_gold_physics_features(b0, r0, lb0, u_b0, st_b0)
+        w25q = Wq["tf_w0"] + 0.5 * Wq["tf_w1"]
+        mkw = Wq["markov_pre_w"]
+        b_mk = (
+            mkw[0] * (np.hstack([xtg0, base_ex]) @ Wq["markov_u015_w"])
+            + mkw[1] * (np.hstack([base_x25, base_ex]) @ Wq["markov_u1525_w"])
+            + mkw[2] * (base_x25 @ w25q)
+        )
+        for ri in range(5):
+            Bf, Rf, valid, xs25, xex, uc, stc, xlc, gpc = cf_batches[ri]
+            lcf = np.clip(np.column_stack([xlc[rj] @ Wq["lane_w"][ROLE_ORDER[rj]] for rj in range(5)]) + gpc, -LANE_GD15_CAPS, LANE_GD15_CAPS)
+            xtgc = eng.team_gold_physics_features(Bf, Rf, lcf, uc, stc)
+            mk_cf = (
+                mkw[0] * (np.hstack([xtgc, xex]) @ Wq["markov_u015_w"])
+                + mkw[1] * (np.hstack([xs25, xex]) @ Wq["markov_u1525_w"])
+                + mkw[2] * (xs25 @ w25q)
+            ).reshape(NC, S)
+            T_mk[:, ri] = ((mk_cf - b_mk[None]) * valid).sum(axis=1) / np.maximum(valid.sum(axis=1), 1)
+        return 0.5 * T_direct + 0.5 * T_mk
 
     rows26 = np.flatnonzero(in26)
     cr_b, cr_r = ib[rows26] * 5 + np.arange(5), ir[rows26] * 5 + np.arange(5)
@@ -354,27 +571,27 @@ def main() -> None:
     np.add.at(A, (np.arange(len(rows26))[:, None], cr_r), -1.0)
     p_base = sigmoid(eta["pregame"][rows26])
     var = p_base * (1.0 - p_base)
-    effect = np.linalg.solve(A.T @ (A * var[:, None]) + 15.0 * np.eye(A.shape[1]), A.T @ (y_win[rows26] - p_base))  # logit vs skill expectation
+    effect = np.linalg.solve(A.T @ (A * var[:, None]) + 15.0 * np.eye(A.shape[1]), A.T @ (y_win[rows26] - p_base))
     picks = np.abs(A).sum(axis=0)
     keep = np.flatnonzero((picks >= 80) & (np.arange(A.shape[1]) < NC * 5))
     k_ch, k_role, k_n = keep // 5, keep % 5, picks[keep]
     q_of_game = np.searchsorted(np.array(starts), date_ord[rows26], side="right") - 1
-    rate_wf = np.zeros(len(keep))  # the rating each pick carried on the day it was played
+    rate_wf = np.zeros(len(keep))
     for qi in np.unique(q_of_game):
-        T = F @ pre_w_by_q[starts[qi]]
+        T = pregame_rating_table(w_by_q[starts[qi]])
         g = q_of_game == qi
         rate_wf += T[k_ch, k_role] * (np.abs(A[g][:, keep]).sum(axis=0) / k_n)
-    rate_frozen = (F @ W26["pregame_w"])[k_ch, k_role]
+    rate_frozen = pregame_rating_table(W26)[k_ch, k_role]
 
-    def centered(v: np.ndarray) -> np.ndarray:  # compare within role
+    def centered(v: np.ndarray) -> np.ndarray:
         out = v.copy()
         for ri in range(5):
             out[k_role == ri] -= np.average(v[k_role == ri], weights=k_n[k_role == ri])
         return out
 
-    def wcorr(a: np.ndarray, b: np.ndarray, w: np.ndarray) -> float:
-        a, b = a - np.average(a, weights=w), b - np.average(b, weights=w)
-        return float((w * a * b).sum() / np.sqrt((w * a * a).sum() * (w * b * b).sum()))
+    def wcorr(a_: np.ndarray, b_: np.ndarray, w_: np.ndarray) -> float:
+        a_, b_ = a_ - np.average(a_, weights=w_), b_ - np.average(b_, weights=w_)
+        return float((w_ * a_ * b_).sum() / np.sqrt((w_ * a_ * a_).sum() * (w_ * b_ * b_).sum()))
 
     eff_c = centered(effect[keep])
     boot = np.random.default_rng(1).integers(0, len(keep), (2000, len(keep)))
@@ -411,6 +628,7 @@ def main() -> None:
         big = np.abs(emp) >= 100.0
         return len(emp), spearman(prd, emp), float(np.mean(np.sign(prd[big]) == np.sign(emp[big])) * 100.0), float(np.mean(np.abs(prd - emp)))
 
+    sw26 = recency(pre26, Y26)
     print("\nLANE GD15 on 2026 (walk-forward; 'hidden' = that role's champion hidden from a fit through 2025)")
     lane_summary: dict[str, Any] = {}
     for ri, rn in enumerate(ROLE_ORDER):
@@ -450,7 +668,6 @@ def main() -> None:
     ok25 = np.isfinite(eta["25m"])
     m25_tr, m25_te, m34_te = pre26 & ok25, in26 & ok25, in26 & np.isfinite(eta["34m+"])
     z25, z34 = np.nan_to_num(eta["25m"]) + X_tf25 @ w25, np.nan_to_num(eta["34m+"]) + X_tf35 @ w35
-    # champion-level mean residual and mean feature exposure at 25m
     g = np.flatnonzero(use & ok25)
     r0_25 = y_win[g] - sigmoid(eta["25m"][g])
     ch_n, ch_res, ch_f = np.zeros(NC), np.zeros(NC), np.zeros((NC, D))
@@ -484,7 +701,7 @@ def main() -> None:
     feature_snr.sort(key=lambda r: -(r["oos25_mn"] + r["oos34_mn"]))
 
     # ---------------- shipped weights: every game ----------------
-    W, _ = fit(use, end)
+    W, _ = fit(use, end, include_auto=False)
     sw_all = recency(use, end)
     sf_logit = data["sf_logit"].astype(np.float64)
 
@@ -498,6 +715,7 @@ def main() -> None:
     beta_gold = dict(zip(MINUTES, data["beta_gold_10_15_20_25"].tolist())) | {30: late_beta_gold(1800.0), 35: b35, 40: max(late_beta_gold(2280.0), 0.65 * b35)}
 
     print(f"\nSHIPPED 5v5 WEIGHTS (fit through {date.fromordinal(end - 1)})")
+    print(f"  Markov pre-game combiner (U_0_15, U_15_25, ev25): {[round(float(x), 4) for x in W['markov_pre_w']]} | 15m transition c15={W['markov_c15']:.4f}")
     print(f"  {'mechanism':22s} | {'w(15m)':>8s} | {'w(35m)':>8s} | {'pre-game':>8s}")
     for j, nm in enumerate(TF5V5_FEATURE_NAMES):
         w15, w35j, wp = float(W["tf_w0"][j]), float(W["tf_w0"][j] + W["tf_w1"][j]), float(W["pregame_w"][j])
@@ -517,13 +735,20 @@ def main() -> None:
         "tf_w0": np.round(W["tf_w0"], 5).tolist(),
         "tf_w1": np.round(W["tf_w1"], 5).tolist(),
         "pregame_w": np.round(W["pregame_w"], 5).tolist(),
+        "markov_extra_names": list(MARKOV_EXTRA_FEATURES),
+        "markov_u015_w": np.round(W["markov_u015_w"], 5).tolist(),
+        "markov_u1525_w": np.round(W["markov_u1525_w"], 5).tolist(),
+        "markov_pre_w": np.round(W["markov_pre_w"], 5).tolist(),
+        "markov_c15": round(float(W["markov_c15"]), 5),
         "beta_gold": {str(k): round(float(v), 4) for k, v in beta_gold.items()},
         "meta": {
             "lane_2026_oos": lane_summary,
             "team_gd_2026_oos": tgd_summary,
             "tf_2026_oos": tf_oos,
-            "lco_25m_delta_ll": lco_25["delta_ll"],
-            "lco_34m_delta_ll": lco_34["delta_ll"],
+            "lco_pregame_delta_ll": lco_res["pregame"]["delta_ll"],
+            "lco_15m_delta_ll": lco_res["15m"]["delta_ll"],
+            "lco_25m_delta_ll": lco_res["25m"]["delta_ll"],
+            "lco_34m_delta_ll": lco_res["34m+"]["delta_ll"],
             "late34_quartiles_2026": {"quartiles": late_q, "q4_minus_q1_pp": round(spread, 2), "se_pp": round(spread_se, 2)},
             "pick_rating_2026": pick_rating,
             "feature_snr": feature_snr,

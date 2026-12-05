@@ -156,6 +156,13 @@ TEAM_GD_FEATURE_NAMES: tuple[str, ...] = (
     "item_econ_15m",
 )
 
+# Extra first-principles kit-curve & waveclear features for Markov resource transitions (0->15m, 15m->25m)
+MARKOV_EXTRA_FEATURES: tuple[str, ...] = (
+    "item_spike_lv6_k1",  # log(1-item DPS / Lv6 DPS): early first-item power spike
+    "item_curve_1to2",    # log(2-item DPS / 1-item DPS): 1->2 item scaling curve
+    "team_waveclear",     # team AoE minion waveclear sum
+)
+
 
 def _sigmoid(x: np.ndarray | float) -> np.ndarray:
     arr = np.asarray(x, dtype=np.float64)
@@ -512,11 +519,20 @@ class PurePhysicsEngine:
         self.ally_sust_base = self.attr["ally_sh_base"]
         self.self_sust_base = self.attr["self_sh_base"]
 
+        # Precompute Rust-calculator item-curve log ratios for Markov resource transitions
+        lv6_tot = np.maximum(100.0, self.attr["lv6_rp"] + self.attr["lv6_rm"] + self.attr["lv6_rt"])
+        k1_tot = np.maximum(100.0, self.attr["k1_rp"] + self.attr["k1_rm"] + self.attr["k1_rt"])
+        k2_tot = np.maximum(100.0, self.attr["k2_rp"] + self.attr["k2_rm"] + self.attr["k2_rt"])
+        self._log_k1_lv6 = np.log(k1_tot / lv6_tot)
+        self._log_k2_k1 = np.log(k2_tot / k1_tot)
+
         # Load calibrated universal physics law weights (zero champion IDs!)
         w_path = Path(weights_path) if weights_path is not None else (self.data_dir / "physics_weights_v2.json")
         self.weights: dict[str, Any] = self._load_or_default_weights(w_path)
 
     def _load_or_default_weights(self, w_path: Path) -> dict[str, Any]:
+        n_u015 = len(TEAM_GD_FEATURE_NAMES) + len(MARKOV_EXTRA_FEATURES)
+        n_u1525 = len(TF5V5_FEATURE_NAMES) + len(MARKOV_EXTRA_FEATURES)
         if w_path.is_file():
             raw = json.loads(w_path.read_text(encoding="utf-8"))
             return {
@@ -526,6 +542,10 @@ class PurePhysicsEngine:
                 "tf_w0": np.asarray(raw["tf_w0"], dtype=np.float64),
                 "tf_w1": np.asarray(raw["tf_w1"], dtype=np.float64),
                 "pregame_w": np.asarray(raw["pregame_w"], dtype=np.float64),
+                "markov_u015_w": np.asarray(raw.get("markov_u015_w", np.zeros(n_u015)), dtype=np.float64),
+                "markov_u1525_w": np.asarray(raw.get("markov_u1525_w", np.zeros(n_u1525)), dtype=np.float64),
+                "markov_pre_w": np.asarray(raw.get("markov_pre_w", np.zeros(3)), dtype=np.float64),
+                "markov_c15": float(raw.get("markov_c15", 0.0)),
                 "beta_gold": {int(m): float(v) for m, v in raw["beta_gold"].items()},
                 "meta": raw.get("meta", {}),
             }
@@ -552,6 +572,10 @@ class PurePhysicsEngine:
             "tf_w0": tf_w0,
             "tf_w1": tf_w1,
             "pregame_w": np.zeros(len(TF5V5_FEATURE_NAMES), dtype=np.float64),
+            "markov_u015_w": np.zeros(n_u015, dtype=np.float64),
+            "markov_u1525_w": np.zeros(n_u1525, dtype=np.float64),
+            "markov_pre_w": np.zeros(3, dtype=np.float64),
+            "markov_c15": 0.0,
             "beta_gold": {10: 0.70, 15: 0.52, 20: 0.48, 25: 0.46, 30: 0.37, 35: 0.20, 40: 0.13},
             "meta": {},
         }
@@ -1210,6 +1234,35 @@ class PurePhysicsEngine:
                 return float((1.0 - a) * bg[k0] + a * bg[k1])
         return float(bg.get(25, 0.46))
 
+    def markov_transition_extras(self, ib: np.ndarray, ir: np.ndarray) -> np.ndarray:
+        """Strictly antisymmetric 3D kit-curve & waveclear features for Markov resource transitions."""
+        wc = self.attr["waveclear"]
+        return np.column_stack([
+            self._log_k1_lv6[ib].mean(axis=1) - self._log_k1_lv6[ir].mean(axis=1),
+            self._log_k2_k1[ib].mean(axis=1) - self._log_k2_k1[ir].mean(axis=1),
+            wc[ib].sum(axis=1) - wc[ir].sum(axis=1),
+        ])
+
+    def predict_markov_u15_25(
+        self,
+        ib: np.ndarray,
+        ir: np.ndarray,
+        *,
+        x_even25: np.ndarray | None = None,
+    ) -> np.ndarray:
+        """Predicted 15m -> 25m resource-value transition logit U_{15->25}(Blue, Red)."""
+        w = self.weights["markov_u1525_w"]
+        if not np.any(w):
+            return np.zeros(ib.shape[0], dtype=np.float64)
+        if x_even25 is None:
+            x_even25, _ = self.teamfight_5v5_physics_features(ib, ir, 25, np.zeros(ib.shape[0], dtype=np.float64))
+        ex3 = self.markov_transition_extras(ib, ir)
+        return np.hstack([x_even25, ex3]) @ w
+
+    def _markov_trans_decay(self, minute: int | float) -> float:
+        """Remaining 15m->25m transition fraction at ``minute`` (1.5 at 10m, 1.0 at 15m, 0.5 at 20m, 0 at 25m+)."""
+        return float(np.clip((25.0 - float(minute)) / 10.0, 0.0, 1.5))
+
     def simulate_5v5_win_logit(
         self,
         ib: np.ndarray,
@@ -1218,8 +1271,10 @@ class PurePhysicsEngine:
         gold_diff_blue: np.ndarray,
         *,
         slot_gold_diffs: np.ndarray | None = None,
+        u_15_25: np.ndarray | None = None,
+        x_even25: np.ndarray | None = None,
     ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
-        """Simulate coupled 5v5 teamfight + macro physics at ``(minute, gold_diff_blue)`` -> Blue win logit."""
+        """Simulate coupled 5v5 teamfight + macro + Markov transition physics at ``(minute, gold_diff_blue)``."""
         if slot_gold_diffs is not None:
             gold_diff_blue = slot_gold_diffs.sum(axis=1)
         X, aux = self.teamfight_5v5_physics_features(
@@ -1230,13 +1285,22 @@ class PurePhysicsEngine:
 
         combat_logit = X[:, :3] @ w[:3]
         macro_comp_logit = X[:, 3:] @ w[3:]
+        c15 = self.weights["markov_c15"]
+        decay = self._markov_trans_decay(minute)
+        if c15 != 0.0 and decay > 0.0:
+            if u_15_25 is None:
+                u_15_25 = self.predict_markov_u15_25(ib, ir, x_even25=x_even25)
+            trans_logit = (c15 * decay) * u_15_25
+        else:
+            trans_logit = np.zeros(ib.shape[0], dtype=np.float64)
+
         beta_g = self._beta_gold_at(minute)
         if slot_gold_diffs is not None:
             eff_gold_k = (slot_gold_diffs @ _ROLE_BETA_RATIO) / (_ROLE_BETA_NORM * 1000.0)
             macro_gold_tempo = beta_g * eff_gold_k
         else:
             macro_gold_tempo = beta_g * (gold_diff_blue / 1000.0)
-        macro_logit = macro_comp_logit + macro_gold_tempo
+        macro_logit = macro_comp_logit + trans_logit + macro_gold_tempo
         total_logit = combat_logit + macro_logit
 
         return total_logit, {
@@ -1245,6 +1309,7 @@ class PurePhysicsEngine:
             "poke_edge": aux["poke_edge"],
             "combat_logit": combat_logit,
             "macro_logit": macro_logit,
+            "markov_transition": trans_logit,
             "macro_global": X[:, _TF_IDX["global_reach"]] * w[_TF_IDX["global_reach"]],
             "macro_engage_cc": X[:, _TF_IDX["team_aoe_cc"]] * w[_TF_IDX["team_aoe_cc"]],
             "macro_frontline": X[:, _TF_IDX["frontline_arch"]] * w[_TF_IDX["frontline_arch"]],
@@ -1252,14 +1317,41 @@ class PurePhysicsEngine:
             "macro_aa_scaling": X[:, _TF_IDX["aa_carry_scaling"]] * w[_TF_IDX["aa_carry_scaling"]],
         }
 
-    def predict_pregame_win_logit(self, ib: np.ndarray, ir: np.ndarray, x_even25: np.ndarray | None = None) -> np.ndarray:
-        """Pre-game draft win logit: the even-gold 25m fight features under their own marginal weights.
+    def predict_pregame_win_logit(
+        self,
+        ib: np.ndarray,
+        ir: np.ndarray,
+        x_even25: np.ndarray | None = None,
+        *,
+        lane_gd15: np.ndarray | None = None,
+        units: dict[str, dict[str, np.ndarray]] | None = None,
+        x_tg: np.ndarray | None = None,
+    ) -> np.ndarray:
+        """Pre-game draft win logit: 50/50 blend of direct marginal fit and 3-stage Markov resource chain.
 
-        Unlike ``tf_w0/tf_w1`` (win given the gold state), ``pregame_w`` also prices the gold a draft tends to earn or give up.
+        The Markov chain decomposes a draft into:
+          1. Early resource generation (0->15m): U_{0->15}
+          2. Mid-game resource transition (15->25m): U_{15->25}
+          3. Post-25m even-gold 5v5 combat power: ev25
         """
         if x_even25 is None:
             x_even25, _ = self.teamfight_5v5_physics_features(ib, ir, 25, np.zeros(ib.shape[0], dtype=np.float64))
-        return x_even25 @ self.weights["pregame_w"]
+        direct = x_even25 @ self.weights["pregame_w"]
+        mk_w = self.weights["markov_pre_w"]
+        if not np.any(mk_w):
+            return direct
+        if x_tg is None:
+            if lane_gd15 is None:
+                lane_gd15, _ = self.evaluate_lanes_1v1(ib, ir)
+            if units is None:
+                units = self.evaluate_units_skirmish(ib, ir)
+            x_tg = self.team_gold_physics_features(ib, ir, lane_gd15, units)
+        ex3 = self.markov_transition_extras(ib, ir)
+        u_0_15 = np.hstack([x_tg, ex3]) @ self.weights["markov_u015_w"]
+        u_15_25 = np.hstack([x_even25, ex3]) @ self.weights["markov_u1525_w"]
+        ev25 = x_even25 @ (self.weights["tf_w0"] + 0.5 * self.weights["tf_w1"])
+        markov = mk_w[0] * u_0_15 + mk_w[1] * u_15_25 + mk_w[2] * ev25
+        return 0.5 * direct + 0.5 * markov
 
     def solve_gold_par(
         self,
@@ -1268,14 +1360,18 @@ class PurePhysicsEngine:
         minute: int,
         *,
         n_iters: int = 10,
+        u_15_25: np.ndarray | None = None,
+        x_even25: np.ndarray | None = None,
     ) -> np.ndarray:
         """Solve exact Team Gold-Par G*(t) where P_5v5(Blue, Red, t, G*) == 50% via vectorized bisection."""
         B = ib.shape[0]
+        if u_15_25 is None and self.weights["markov_c15"] != 0.0 and self._markov_trans_decay(minute) > 0.0:
+            u_15_25 = self.predict_markov_u15_25(ib, ir, x_even25=x_even25)
         lo = np.full(B, -9000.0, dtype=np.float64)
         hi = np.full(B, +9000.0, dtype=np.float64)
         for _ in range(n_iters):
             mid = 0.5 * (lo + hi)
-            logit, _ = self.simulate_5v5_win_logit(ib, ir, minute, mid)
+            logit, _ = self.simulate_5v5_win_logit(ib, ir, minute, mid, u_15_25=u_15_25)
             hi = np.where(logit > 0.0, mid, hi)
             lo = np.where(logit <= 0.0, mid, lo)
         return 0.5 * (lo + hi)
@@ -1288,6 +1384,8 @@ class PurePhysicsEngine:
         minute: int,
         *,
         n_iters: int = 10,
+        u_15_25: np.ndarray | None = None,
+        x_even25: np.ndarray | None = None,
     ) -> np.ndarray:
         """Solve Individual Role Gold-Par G_role*(t) holding the other 4v4 lanes at 0g diff.
 
@@ -1298,13 +1396,20 @@ class PurePhysicsEngine:
         tau = self._time_blend(minute)
         w = self.weights["tf_w0"] + tau * self.weights["tf_w1"]
         beta_role = self._beta_gold_at(minute) * float(_ROLE_BETA_RATIO[role_idx])
+        c15 = self.weights["markov_c15"]
+        decay = self._markov_trans_decay(minute)
+        trans_off = np.zeros(B, dtype=np.float64)
+        if c15 != 0.0 and decay > 0.0:
+            if u_15_25 is None:
+                u_15_25 = self.predict_markov_u15_25(ib, ir, x_even25=x_even25)
+            trans_off = (c15 * decay) * u_15_25
 
         lo = np.full(B, -9000.0, dtype=np.float64)
         hi = np.full(B, +9000.0, dtype=np.float64)
         for _ in range(n_iters):
             mid = 0.5 * (lo + hi)
             X, _ = self.teamfight_5v5_physics_features(ib, ir, minute, mid, role_gold_idx=role_idx)
-            logit = X @ w + beta_role * (mid / 1000.0)
+            logit = X @ w + trans_off + beta_role * (mid / 1000.0)
             hi = np.where(logit > 0.0, mid, hi)
             lo = np.where(logit <= 0.0, mid, lo)
         return 0.5 * (lo + hi)
@@ -1315,13 +1420,15 @@ class PurePhysicsEngine:
         ir: np.ndarray,
         lane_gd15: np.ndarray,
         units: dict[str, dict[str, np.ndarray]],
+        x_tg: np.ndarray | None = None,
     ) -> dict[int, np.ndarray]:
         """Predict strictly antisymmetric expected team gold diff at 10m, 15m, 20m, 25m."""
-        X_tg = self.team_gold_physics_features(ib, ir, lane_gd15, units)
+        if x_tg is None:
+            x_tg = self.team_gold_physics_features(ib, ir, lane_gd15, units)
         w_map = self.weights["team_gd_w"]
         caps = {10: 1600.0, 15: 2600.0, 20: 3600.0, 25: 4400.0}
         return {
-            m: np.clip(X_tg @ w_map[m], -caps[m], caps[m])
+            m: np.clip(x_tg @ w_map[m], -caps[m], caps[m])
             for m in (10, 15, 20, 25)
         }
 
@@ -1336,15 +1443,17 @@ class PurePhysicsEngine:
         ib, ir = self._encode_batch(blue_rows, red_rows)
         lane_gd15, lane_scores = self.evaluate_lanes_1v1(ib, ir)
         units = self.evaluate_units_skirmish(ib, ir)
-        exp_g = self.predict_expected_gold(ib, ir, lane_gd15, units)
+        x_tg = self.team_gold_physics_features(ib, ir, lane_gd15, units)
+        exp_g = self.predict_expected_gold(ib, ir, lane_gd15, units, x_tg=x_tg)
 
         z0 = np.zeros(len(blue_rows), dtype=np.float64)
-        even_logit_15, _ = self.simulate_5v5_win_logit(ib, ir, 15, z0)
         x_even25, _ = self.teamfight_5v5_physics_features(ib, ir, 25, z0)
+        u_15_25 = self.predict_markov_u15_25(ib, ir, x_even25=x_even25)
+        even_logit_15, _ = self.simulate_5v5_win_logit(ib, ir, 15, z0, u_15_25=u_15_25)
         even_logit_25 = x_even25 @ (self.weights["tf_w0"] + self._time_blend(25) * self.weights["tf_w1"])
         even_logit_35, _ = self.simulate_5v5_win_logit(ib, ir, 35, z0)
         even_logit_40, _ = self.simulate_5v5_win_logit(ib, ir, 40, z0)
-        win_logit_pre = self.predict_pregame_win_logit(ib, ir, x_even25)
+        win_logit_pre = self.predict_pregame_win_logit(ib, ir, x_even25, lane_gd15=lane_gd15, units=units, x_tg=x_tg)
         par25 = self.solve_gold_par(ib, ir, 25, n_iters=9) if compute_par else np.zeros(len(blue_rows), dtype=np.float64)
 
         return {
@@ -1370,22 +1479,27 @@ class PurePhysicsEngine:
         ib, ir = self._encode_batch([blue_5], [red_5])
         lane_gd15, lane_scores = self.evaluate_lanes_1v1(ib, ir)
         units = self.evaluate_units_skirmish(ib, ir)
-        exp_g = self.predict_expected_gold(ib, ir, lane_gd15, units)
+        x_tg = self.team_gold_physics_features(ib, ir, lane_gd15, units)
+        exp_g = self.predict_expected_gold(ib, ir, lane_gd15, units, x_tg=x_tg)
         exp_gold = {m: round(float(exp_g[m][0]), 0) for m in (10, 15, 20, 25)}
+
+        z0 = np.array([0.0])
+        x_even25, _ = self.teamfight_5v5_physics_features(ib, ir, 25, z0)
+        u_15_25 = self.predict_markov_u15_25(ib, ir, x_even25=x_even25)
 
         even_wp: dict[int, float] = {}
         gold_par: dict[int, float] = {}
         par_arb: dict[int, float] = {}
         for m in MILESTONES:
-            ev_l, _ = self.simulate_5v5_win_logit(ib, ir, m, np.array([0.0]))
+            ev_l, _ = self.simulate_5v5_win_logit(ib, ir, m, z0, u_15_25=u_15_25)
             even_wp[m] = round(float(_sigmoid(ev_l[0]) * 100.0), 1)
-            gp = float(self.solve_gold_par(ib, ir, m, n_iters=10)[0])
+            gp = float(self.solve_gold_par(ib, ir, m, n_iters=10, u_15_25=u_15_25)[0])
             gold_par[m] = round(gp, 0)
             if m in exp_gold:
                 par_arb[m] = round(exp_gold[m] - gp, 0)
 
-        _, decomp = self.simulate_5v5_win_logit(ib, ir, 25, np.array([0.0]))
-        final_logit = self.predict_pregame_win_logit(ib, ir)
+        _, decomp = self.simulate_5v5_win_logit(ib, ir, 25, z0, u_15_25=u_15_25)
+        final_logit = self.predict_pregame_win_logit(ib, ir, x_even25, lane_gd15=lane_gd15, units=units, x_tg=x_tg)
         blue_wp = round(float(_sigmoid(final_logit[0]) * 100.0), 2)
 
         lane_rows = [
