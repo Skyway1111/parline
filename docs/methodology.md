@@ -49,14 +49,14 @@ Implemented in [src/parline/physics/engine.py](../src/parline/physics/engine.py)
 
 *Note on constants:* spatial parameters in `_run_teamfight_sim` (e.g., `0.11` peel uptime factor, `0.48` CC cap, `195.0` range falloff, `0.055` bodyblock penalty) are hand-set engineering approximations rather than fitted constants; downstream regression weights absorb their aggregate scale (and `sim_hp_margin` / `sim_surv_diff` are shrunk to `0.000` by L2/bounds in 5v5 while `sim_poke_edge` and Lv3/Lv6 1v1 margins carry positive weight).
 
-### Four Calibrated Subsystems + Markov Resource Transitions (363 Weights + 7 `beta_gold` Slopes)
+### Four Calibrated Subsystems + Markov Resource Transitions (368 Weights + 7 `beta_gold` Slopes)
 
 | Subsystem | Inputs | Output | Parameters |
 |---|---|---|---|
-| **A. 1v1 / 2v2 Role Lane Models** | 24 common + 3–5 role-specific kit/trade features per role | Predicted role `GD@15m` | 141 (`27–29` per role) |
-| **B. Team Gold & Markov Transitions** | 16 team-gold features (+ 3 kit-curve/waveclear features for transitions); 33 fight features + 3 curve/waveclear features for `15m→25m` | Expected team gold (`10/15/20/25m`), early resource value `U_{0→15}`, mid-game transition `U_{15→25}` | 119 (`64` gold + `19` early + `36` mid transition) |
-| **C. 5v5 Scaling & Teamfight Model** | 33 antisymmetric teamfight, economy, role-slot, and kit-budget features + decayed `U_{15→25}` for `t < 25m` | 5v5 win logit at `(minute, gold_diff)` | 67 (`33 × 2` endpoints + `1` `markov_c15`) |
-| **D. Pre-Game Model** | 50/50 blend of direct ridge logit on 33 even-gold 25m features and non-negative 3-stage Markov chain (`U_{0→15}`, `U_{15→25}`, `ev25`) | Pre-game draft win logit | 36 (`33` direct + `3` Markov stage weights) |
+| **A. 1v1 / 2v2 Role Lane Models** | 24 common + 3–6 role-specific kit/trade features per role | Predicted role `GD@15m` | 142 (`27–30` per role) |
+| **B. Team Gold & Markov Transitions** | 16 team-gold features (+ 3 kit-curve/waveclear features for transitions); 34 fight features + 3 curve/waveclear features for `15m→25m` | Expected team gold (`10/15/20/25m`), early resource value `U_{0→15}`, mid-game transition `U_{15→25}` | 120 (`64` gold + `19` early + `37` mid transition) |
+| **C. 5v5 Scaling & Teamfight Model** | 34 antisymmetric teamfight, counter, economy, role-slot, and kit-budget features + decayed `U_{15→25}` for `t < 25m` | 5v5 win logit at `(minute, gold_diff)` | 69 (`34 × 2` endpoints + `1` `markov_c15`) |
+| **D. Pre-Game Model** | 50/50 blend of direct ridge logit on 34 even-gold 25m features and non-negative 3-stage Markov chain (`U_{0→15}`, `U_{15→25}`, `ev25`) | Pre-game draft win logit | 37 (`34` direct + `3` Markov stage weights) |
 
 Plus 7 empirically fitted gold-leverage slopes `beta_gold(t)` at `10m–40m`.
 

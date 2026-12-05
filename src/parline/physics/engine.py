@@ -94,11 +94,11 @@ LANE_EXTRA_FEATURES: dict[str, tuple[str, ...]] = {
     "top": ("hp_regen_3", "lv6_ult_spike", "jng_ally_cc"),
     "jng": ("jg_clear_log", "jg_sust_log", "jg_monster_mod", "global_reach"),
     "mid": ("spell_rng_300", "piercing", "stops_first", "zone_ctrl", "global_reach"),
-    "bot": ("sup_rng_150", "sup_enchanter", "sup_frontliner", "ability_reliance", "senna_fasting"),
+    "bot": ("sup_rng_150", "sup_enchanter", "sup_frontliner", "ability_reliance", "senna_fasting", "is_crit_hyper"),
     "sup": ("bot_rng_150", "aoe_cc", "ally_shield_k", "senna_fasting"),
 }
 
-# Universal 5v5 teamfight + comp-architecture feature names (lean 19D orthogonal basis!)
+# Universal 5v5 teamfight + comp-architecture feature names (34D orthogonal basis)
 TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "sim_hp_margin",        # 5v5 spatial-temporal Lanchester survivability + DPS margin
     "sim_surv_diff",        # 5v5 survivor fraction diff
@@ -133,6 +133,7 @@ TF5V5_FEATURE_NAMES: tuple[str, ...] = (
     "zero_crit_hyper_tax",  # Concave penalty for drafting zero sustained AA/crit hypercarries on the 5-man team
     "sup_is_tank_sup",      # Dedicated engage/peel tank-support body in the Support slot
     "assassin_vs_def_wall", # Late AD/burst assassin decay vs enemy carry armor growth, support shields/heals & Zhonya/GA capstones
+    "hyper_vs_fl_skew",     # Antisymmetric 5v5 counter: crit hypercarries shred enemy real frontliners
 )
 _TF_IDX: dict[str, int] = {nm: i for i, nm in enumerate(TF5V5_FEATURE_NAMES)}
 LANE_GD15_CAPS = np.array([1050.0, 850.0, 850.0, 1350.0, 850.0])  # per-role bound on predicted lane GD15
@@ -877,6 +878,7 @@ class PurePhysicsEngine:
                 a["is_frontliner"][sb] - a["is_frontliner"][sr],
                 _d("ability_reliance"),
                 a["is_senna"][cb] - a["is_senna"][cr],
+                _d("is_crit_hyper"),
             ])
         else:  # sup
             bb, br = ib[:, 3], ir[:, 3]
@@ -1000,7 +1002,7 @@ class PurePhysicsEngine:
         role_gold_idx: int | None = None,
         slot_gold_diffs: np.ndarray | None = None,
     ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
-        """Compute strictly antisymmetric 19D first-principles 5v5 teamfight & scaling features."""
+        """Compute strictly antisymmetric 34D first-principles 5v5 teamfight & scaling features."""
         a = self.attr
         bp_sh, bm_sh = self._raw_damage_shares(ib)
         rp_sh, rm_sh = self._raw_damage_shares(ir)
@@ -1164,6 +1166,8 @@ class PurePhysicsEngine:
             (a["is_assassin"][ir] * (0.40 + 0.90 * a["phys_share"][ir])).sum(axis=1) * wall_b
             - (a["is_assassin"][ib] * (0.40 + 0.90 * a["phys_share"][ib])).sum(axis=1) * wall_r
         )
+        # Antisymmetric 5v5 rock-paper-scissors counter: crit hypercarries shred enemy real frontliners
+        hyper_vs_fl_skew = (b_hyper * r_real_fl - r_hyper * b_real_fl) / 2.5
 
         X = np.column_stack([
             hp_margin,
@@ -1199,6 +1203,7 @@ class PurePhysicsEngine:
             zero_crit_hyper_tax,
             sup_is_tank_sup,
             assassin_vs_def_wall,
+            hyper_vs_fl_skew,
         ])
         aux = {
             "hp_margin": hp_margin,

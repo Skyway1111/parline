@@ -6,12 +6,12 @@ Every number here is written by [calibrate_physics_laws.py](../scripts/calibrate
 
 ## 1. Setup & Caveats
 
-- **Model:** `PurePhysicsEngine v2`: `0` champion-ID parameters; `363` subsystem & Markov-transition weights + `7` `beta_gold` slopes; plus `346` manual kit-budget ratings in `champion_attributes.json` (ablated in Section 2).
+- **Model:** `PurePhysicsEngine v2`: `0` champion-ID parameters; `368` subsystem & Markov-transition weights + `7` `beta_gold` slopes; plus `346` manual kit-budget ratings in `champion_attributes.json` (ablated in Section 2).
 - **Data:** `24,980` pro games with all ten champions known, `2024-04-01 → 2026-11-28`, against champion-blind skill (+ gold) offsets.
 - **Walk-forward:** weights are refit every 3 months on earlier games only, weighting games by recency (180-day half-life). Every 2025 and 2026 game is scored by weights that never saw it. The shipped weights are the last refit, on all games.
 - **Selection optimism:** core 33 fight features were accepted and rejected across earlier development rounds with 2026 in view ([../lessons.md](../lessons.md)); the Markov transition architecture and its L2 strengths (`l2_pre = 1000`, `l2_15m = 4000`) were designed and locked strictly on 2024–2025 before first scoring 2026.
 - **Held-out champions:** the fit through 2025 is repeated with 1/20 of champions hidden and scored on 2026 games containing a hidden champion. The other nine champions in such a game were seen, so this bounds memorization of single champions, not of whole drafts. The manual rubric still covers hidden champions.
-- **Speed:** `104 ms` per `130` counterfactual drafts (single-threaded NumPy).
+- **Speed:** `107 ms` per `130` counterfactual drafts (single-threaded NumPy).
 
 ---
 
@@ -21,15 +21,15 @@ Log-loss change against the **champion-blind baseline** (team skill + player ski
 
 | Horizon | 2026 games | Skill + gold LL | Δ LL (walk-forward) | `z` | Δ LL, never refit after 2025 | Δ LL, no manual rubric | Δ LL 2025 (walk-forward) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **Pre-game** | 9,100 | 0.60367 | **−0.00202** | −2.88 | −0.00089 | — | −0.00306 |
-| **10m** | 8,925 | 0.53197 | **−0.00572** | −3.57 | −0.00467 | −0.00197 | −0.00514 |
-| **15m** | 8,926 | 0.48504 | **−0.00894** | −6.18 | −0.00791 | −0.00426 | −0.00692 |
-| **20m** | 8,900 | 0.42158 | **−0.01103** | −8.28 | −0.01158 | −0.00814 | −0.00911 |
-| **25m** | 7,954 | 0.36263 | **−0.00602** | −4.67 | −0.00582 | −0.00409 | −0.00581 |
-| **30m+** | 5,187 | 0.50786 | **−0.01307** | −6.35 | −0.01224 | −0.01085 | −0.00992 |
-| **34m+** | 2,604 | 0.63772 | **−0.01281** | −3.74 | −0.01125 | −0.01131 | −0.01051 |
+| **Pre-game** | 9,100 | 0.60367 | **−0.00201** | −2.87 | −0.00087 | — | −0.00308 |
+| **10m** | 8,925 | 0.53197 | **−0.00573** | −3.58 | −0.00465 | −0.00195 | −0.00522 |
+| **15m** | 8,926 | 0.48504 | **−0.00896** | −6.20 | −0.00791 | −0.00425 | −0.00695 |
+| **20m** | 8,900 | 0.42158 | **−0.01105** | −8.31 | −0.01158 | −0.00818 | −0.00913 |
+| **25m** | 7,954 | 0.36263 | **−0.00604** | −4.69 | −0.00581 | −0.00408 | −0.00596 |
+| **30m+** | 5,187 | 0.50786 | **−0.01311** | −6.37 | −0.01223 | −0.01086 | −0.01008 |
+| **34m+** | 2,604 | 0.63772 | **−0.01302** | −3.81 | −0.01138 | −0.01140 | −0.01076 |
 
-Held-out champions (20 folds, 2026): **−0.00041** pre-game, **−0.00623** at 15m, **−0.00494** at 25m, **−0.01073** at 34m+.
+Held-out champions (20 folds, 2026): **−0.00039** pre-game, **−0.00626** at 15m, **−0.00494** at 25m, **−0.01085** at 34m+.
 
 - **Markov resource transitions bridge early game (`0–15m`) to mid-late (`15m+`):** Adding the LCO-regularized `15m→25m` transition ($U_{15\to 25}$) lifts `10m` (`−0.00474 → −0.00572`), `15m` (`−0.00811 → −0.00894`, LCO `−0.00576 → −0.00623`), and `20m` (`−0.01075 → −0.01103`). Blending the 3-stage Markov chain (`U_{0→15}`, `U_{15→25}`, `ev25`) with the direct pre-game fit improves walk-forward pre-game (`−0.00183 → −0.00202`, `2025: −0.00237 → −0.00306`), raises cross-season frozen retention 2.5× (`−0.00035 → −0.00089`), and flips 2026 held-out-champion pre-game from `+0.00007` to `−0.00041`.
 - **Manual rubric:** without the two rubric features the model keeps about half the 15m signal, two thirds at 25m, and 83–88% late.
@@ -40,12 +40,12 @@ Held-out champions (20 folds, 2026): **−0.00041** pre-game, **−0.00623** at 
 
 | Quartile | Mean even-gold 35m win % | Games | Win rate over skill + gold expectation |
 |---|---:|---:|---:|
-| **Q1** | 38.7% | 651 | **−7.68 pp** |
-| **Q2** | 47.2% | 651 | **−4.41 pp** |
-| **Q3** | 53.2% | 651 | **+2.10 pp** |
-| **Q4** | 61.8% | 651 | **+9.66 pp** |
+| **Q1** | 38.8% | 651 | **−8.21 pp** |
+| **Q2** | 47.2% | 651 | **−3.68 pp** |
+| **Q3** | 53.2% | 651 | **+1.67 pp** |
+| **Q4** | 61.8% | 651 | **+9.90 pp** |
 
-Q4 − Q1: **+17.34 ± 2.63 pp** (`z = +6.6`) against a predicted spread of `23.1 pp`: the ordering is right, the extremes are overstated by about a quarter.
+Q4 − Q1: **+18.11 ± 2.63 pp** (`z = +6.9`) against a predicted spread of `23.0 pp`: the ordering is right, the extremes are overstated by about a fifth.
 
 ---
 
@@ -55,8 +55,8 @@ The draft-engine yardstick: does the engine's rating of a pick predict how that 
 
 | Ratings from | Weighted `r` | 95% bootstrap CI | Ten highest rated | Ten lowest rated |
 |---|---:|---|---:|---:|
-| **Walk-forward** (rating on the day of the pick) | **+0.428** | `[+0.246, +0.581]` | +2.63 pp | −0.84 pp |
-| **Never refit after 2025** | **+0.274** | `[+0.064, +0.450]` | +0.49 pp | −0.13 pp |
+| **Walk-forward** (rating on the day of the pick) | **+0.431** | `[+0.249, +0.584]` | +2.63 pp | −0.84 pp |
+| **Never refit after 2025** | **+0.275** | `[+0.066, +0.450]` | +0.49 pp | −0.13 pp |
 
 ---
 
@@ -71,21 +71,21 @@ Pair metrics over matchups with `n ≥ 20` games in 2026. "Champion hidden": tha
 | **Top** | +0.268 | +0.212 | 92 | +0.697 | +0.575 | 80.3% | 241g |
 | **Jungle** | +0.231 | +0.204 | 88 | +0.732 | +0.636 | 87.9% | 158g |
 | **Mid** | +0.197 | +0.131 | 106 | +0.750 | +0.465 | 88.9% | 151g |
-| **Bot** | +0.107 | +0.059 | 99 | +0.369 | +0.040 | 75.4% | 167g |
+| **Bot** | +0.111 | +0.061 | 99 | +0.408 | +0.078 | 75.4% | 163g |
 | **Support** | +0.213 | +0.146 | 97 | +0.842 | +0.693 | 100.0% | 61g |
 
 Lane predictions add nothing to pre-game win prediction beyond the team-level features, so they are not an input to it.
 
 ### Full corpus, shipped weights (in-sample)
 
-`607` pairs with `n ≥ 50` across 2024–2026: Spearman **`+0.761`**, sign accuracy **`87.0%`**.
+`607` pairs with `n ≥ 50` across 2024–2026: Spearman **`+0.761`**, sign accuracy **`87.3%`**.
 
 | Role | Pairs | Spearman | Sign accuracy (`≥ 100g`) | Pair MAE |
 |---|---:|---:|---:|---:|
 | **Top** | 116 | +0.753 | 81.8% | 212g |
 | **Jungle** | 123 | +0.888 | 94.0% | 104g |
 | **Mid** | 131 | +0.772 | 86.2% | 114g |
-| **Bot** | 134 | +0.627 | 79.1% | 182g |
+| **Bot** | 134 | +0.628 | 80.2% | 180g |
 | **Support** | 103 | +0.805 | 97.7% | 66g |
 
 ---
@@ -108,11 +108,11 @@ Raw Blue win rate is ~53.4% and includes team skill; these describe the shipped 
 | | Games within `±1,200g` at 15m, by even-gold 25m rating (`n = 9,480`) | | All games, by pre-game rating (`n = 28,431`) | |
 |---|---:|---:|---:|---:|
 | **Quintile** | **Predicted** | **Actual** | **Predicted** | **Actual** |
-| **Q1** | 38.9% | 43.04% | 45.5% | 48.05% |
-| **Q2** | 45.7% | 49.26% | 48.3% | 51.49% |
-| **Q3** | 50.2% | 50.84% | 50.0% | 54.10% |
-| **Q4** | 54.6% | 53.69% | 51.7% | 54.06% |
-| **Q5** | 61.6% | 57.91% | 54.5% | 59.38% |
+| **Q1** | 38.8% | 42.88% | 45.5% | 48.28% |
+| **Q2** | 45.7% | 49.26% | 48.3% | 51.39% |
+| **Q3** | 50.2% | 50.74% | 50.0% | 53.80% |
+| **Q4** | 54.6% | 53.96% | 51.7% | 54.19% |
+| **Q5** | 61.6% | 57.91% | 54.5% | 59.43% |
 
 ---
 
@@ -137,7 +137,8 @@ Audit columns use the fit through 2025 scored on 2026:
 | `high_cd_ult_budget` | +0.073 | +0.113 | +0.007 | +0.06 | +0.61 | +0.37× | 62% | 1.8 |
 | `team_untargetable` | +0.047 | +0.049 | +0.008 | +0.35 | +0.13 | +0.47× | 59% | 1.7 |
 | `team_summon_body` | +0.127 | +0.130 | +0.061 | +0.18 | +0.17 | +3.58× | 66% | 1.4 |
-| `tank_shred_vs_fl` | +0.041 | +0.061 | +0.036 | +0.02 | +0.32 | +0.66× | 44% | 2.5 |
+| `tank_shred_vs_fl` | +0.036 | +0.053 | +0.041 | +0.00 | +0.12 | +0.33× | 44% | 4.5 |
+| `hyper_vs_fl_skew` | +0.007 | +0.022 | −0.015 | +0.05 | +0.23 | +0.66× | 53% | 5.9 |
 | `assassin_burst_tax` | +0.055 | +0.077 | −0.011 | +0.28 | +0.00 | +1.01× | 69% | 4.9 |
 | `team_aoe_ap_dps` | +0.073 | +0.065 | +0.038 | +0.49 | −0.21 | +0.82× | 56% | 2.5 |
 | `sim_poke_edge` | +0.963 | +1.483 | +1.364 | +0.08 | +0.18 | +0.72× | 62% | 13.1 |
@@ -180,12 +181,12 @@ Win logit per `+1,000g` Blue team gold lead:
 | Scenario | Pre-game Blue % | Even 15m | Even 25m | Even 40m | Exp. GD@25m | Team Par@25m |
 |---|---:|---:|---:|---:|---:|---:|
 | Worlds G4 · Gen.G vs BLG | 57.8% | 55.5% | 51.0% | 48.5% | +1,134g | −79g |
-| Zoe vs Azir Mid (Symmetric Mirror) | 49.0% | 45.2% | 45.4% | 45.1% | +1,232g | +396g |
-| Ivern + Tank Sup vs Lee Sin | 44.6% | 53.8% | 60.2% | 55.2% | −1,155g | −888g |
-| Ivern + Enchanter Sup (0-Frontline) | 44.7% | 55.2% | 64.7% | 63.8% | −1,092g | −1,292g |
-| 4-AD Comp vs Double-Tank AP | 45.1% | 34.2% | 31.3% | 27.3% | +1,736g | +1,661g |
-| Topside 3-AP Tax vs Balanced Dive | 52.2% | 59.9% | 59.4% | 61.2% | +713g | −817g |
-| Scaling Clock · Jinx/Lulu vs Dive | 48.6% | 47.4% | 46.4% | 47.6% | +354g | +308g |
+| Zoe vs Azir Mid (Symmetric Mirror) | 49.1% | 45.2% | 45.3% | 45.0% | +1,233g | +396g |
+| Ivern + Tank Sup vs Lee Sin | 44.5% | 53.8% | 60.3% | 55.4% | −1,152g | −888g |
+| Ivern + Enchanter Sup (0-Frontline) | 44.5% | 55.3% | 64.9% | 64.1% | −1,089g | −1,310g |
+| 4-AD Comp vs Double-Tank AP | 45.0% | 34.2% | 31.4% | 27.4% | +1,737g | +1,661g |
+| Topside 3-AP Tax vs Balanced Dive | 52.2% | 59.9% | 59.3% | 61.1% | +714g | −800g |
+| Scaling Clock · Jinx/Lulu vs Dive | 48.7% | 47.4% | 46.3% | 47.5% | +358g | +308g |
 
 ---
 
@@ -193,7 +194,7 @@ Win logit per `+1,000g` Blue team gold lead:
 
 - **The weights describe the current meta.** Pre-game draft value drifts between seasons; weights more than a few months old lose most of their pre-game signal (Section 2). Recalibrate when new games land.
 - **Ratings rank picks pros already play.** Whether the engine can rate a pick nobody plays yet is untested at any useful sample size ([lessons.md](../lessons.md), Lesson 26).
-- **Extremes are overstated** by about a quarter at even gold (Section 2).
-- **Bot lane with the champion hidden (`+0.040` pair Spearman):** ADC lane gold is dominated by the support pairing and jungle pathing, not the ADC's own kit.
-- **Raw champion scaling slopes (`WR ≥34m − WR ≤27m`):** un-deconfounded per-champion Spearman is `+0.121` (`122` champion-roles); raw short-vs-long win rates are confounded by team skill and snowballing.
+- **Extremes are overstated** by about a fifth at even gold (Section 2).
+- **Bot lane with the champion hidden (`+0.078` pair Spearman):** ADC lane gold is dominated by the support pairing and jungle pathing, not the ADC's own kit.
+- **Raw champion scaling slopes (`WR ≥34m − WR ≤27m`):** un-deconfounded per-champion Spearman is `+0.115` (`122` champion-roles); raw short-vs-long win rates are confounded by team skill and snowballing.
 - **Noisy tail features:** `team_stealth`, `team_zone_control`, `dash_budget_tax`, `sup_is_tank_sup` hurt the `34m+` slice.
