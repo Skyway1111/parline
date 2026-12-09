@@ -347,7 +347,7 @@ class PurePhysicsEngine:
             "is_melee", "is_frontliner", "is_enchanter", "is_crit_hyper", "is_caster_adc", "ability_reliance", "is_stacker",
             "has_summon_tank", "is_ornn", "is_senna", "is_pyke", "is_yuumi", "gold_passive_15m", "global_reach",
             "phys_share", "mag_share", "true_share", "aa_frac_k3", "skillshot_frac",
-            "mobility", "def_tools", "single_cc", "aoe_cc", "aoe_splash",
+            "mobility", "def_tools", "single_cc", "aoe_cc", "slow_score", "aoe_slow_score", "aoe_splash",
             "waveclear", "jg_clear_dps", "jg_clear_sust", "jg_monster_mod",
             "ally_sh_base", "ally_sh_ap", "self_sh_base",
             "shred_ar_p", "shred_ar_f", "shred_mr_p", "shred_mr_f",
@@ -360,6 +360,7 @@ class PurePhysicsEngine:
             "k2_dmg_sq", "k2_dmg_tk", "k2_rp", "k2_rm", "k2_rt", "k2_hp", "k2_ar", "k2_mr", "k2_heal",
             "k3_dmg_sq", "k3_dmg_tk", "k3_rp", "k3_rm", "k3_rt", "k3_hp", "k3_ar", "k3_mr", "k3_heal",
             "k3_pen_ar", "k3_pen_mr",
+            "k3_aoe_raw", "k3_strict_aoe_raw", "k3_strict_aoe_rm", "k3_strict_aoe_dot_rm",
             "k4_dmg_sq", "k4_dmg_tk", "k4_rp", "k4_rm", "k4_rt", "k4_hp", "k4_ar", "k4_mr", "k4_heal",
             "gold_elast_dmg", "late_slope_2to4", "early_to_late", "tank_shred_ratio",
             "burst_ratio_lv6", "burst_ratio_k3", "lv6_ult_spike",
@@ -475,6 +476,8 @@ class PurePhysicsEngine:
             self.attr[f"{stage}_rp"] = rp * ratio
             self.attr[f"{stage}_rm"] = rm * ratio
             self.attr[f"{stage}_rt"] = rt * ratio
+        self.attr["k3_strict_aoe_rm"] = _soft_cap(self.attr["k3_strict_aoe_rm"], 5000.0)
+        self.attr["k3_strict_aoe_dot_rm"] = _soft_cap(self.attr["k3_strict_aoe_dot_rm"], 3500.0)
 
         # Role-adjusted item cost table (n+1, 5): item economy follows the role actually played!
         # - Frontliners flexing into Support buy 2,300g support-tank items.
@@ -1068,9 +1071,9 @@ class PurePhysicsEngine:
         aa_carry_scaling = b_aa - r_aa
 
         # Multiplicative AoE carry stackers (ASol, Smolder, Kayle, Veigar, Syndra, Swain, Kassadin)
-        # Flat-stat tank/melee/enchanter stackers (Sion, Cho'Gath, Nasus, Thresh, Senna) score 0.
-        b_cap = (a["is_stacker"][ib] * (1.0 - a["is_frontliner"][ib]) * (1.0 - a["is_enchanter"][ib]) * np.clip(a["aoe_splash"][ib] / 0.08, 0.0, 1.5)).sum(axis=1)
-        r_cap = (a["is_stacker"][ir] * (1.0 - a["is_frontliner"][ir]) * (1.0 - a["is_enchanter"][ir]) * np.clip(a["aoe_splash"][ir] / 0.08, 0.0, 1.5)).sum(axis=1)
+        # Uses actual Rust-simulated AoE raw damage (10s @ k3) so flat-stat tank/enchanter stackers score 0.
+        b_cap = (a["is_stacker"][ib] * (1.0 - a["is_frontliner"][ib]) * (1.0 - a["is_enchanter"][ib]) * np.clip(a["k3_aoe_raw"][ib] / 1500.0, 0.0, 1.5)).sum(axis=1)
+        r_cap = (a["is_stacker"][ir] * (1.0 - a["is_frontliner"][ir]) * (1.0 - a["is_enchanter"][ir]) * np.clip(a["k3_aoe_raw"][ir] / 1500.0, 0.0, 1.5)).sum(axis=1)
         late_capstone = b_cap - r_cap
 
         # Pure even-gold item-completion economy (orthogonal to actual team gold diff!)
@@ -1121,16 +1124,16 @@ class PurePhysicsEngine:
         r_stb = r_cw * a["burst_ratio_k3"][ir] * np.clip(1.0 - a["aoe_splash"][ir] / 0.14, 0.0, 1.0) * (1.0 - a["is_crit_hyper"][ir]) * (1.0 - 0.70 * r_aoe_ult)
         assassin_burst_tax = (a["is_assassin"][ir] + 0.5 * r_stb).sum(axis=1) - (a["is_assassin"][ib] + 0.5 * b_stb).sum(axis=1)
 
-        # Sustained multi-target AoE AP teamfight damage (Orianna, Rumble, Cassiopeia, Aurelion Sol, Viktor, Hwei, Brand)
+        # Sustained multi-target AoE AP teamfight damage directly from Rust-simulated AoE magic DPS (base + AP ratios + CDs!)
         b_ap_aoe = (
             b_cw * (1.0 - a["is_assassin"][ib])
             * np.clip((a["mag_share"][ib] - 0.45) / 0.45, 0.0, 1.0)
-            * (0.60 * a["af_persistent_aoe"][ib] + np.minimum(a["aoe_splash"][ib] / 0.14, 1.2) + 0.35 * a["af_r_is_aoe"][ib])
+            * ((a["k3_strict_aoe_rm"][ib] + 0.60 * a["k3_strict_aoe_dot_rm"][ib]) / 2500.0)
         ).sum(axis=1)
         r_ap_aoe = (
             r_cw * (1.0 - a["is_assassin"][ir])
             * np.clip((a["mag_share"][ir] - 0.45) / 0.45, 0.0, 1.0)
-            * (0.60 * a["af_persistent_aoe"][ir] + np.minimum(a["aoe_splash"][ir] / 0.14, 1.2) + 0.35 * a["af_r_is_aoe"][ir])
+            * ((a["k3_strict_aoe_rm"][ir] + 0.60 * a["k3_strict_aoe_dot_rm"][ir]) / 2500.0)
         ).sum(axis=1)
         team_aoe_ap_dps = b_ap_aoe - r_ap_aoe
 
@@ -1600,6 +1603,8 @@ class PurePhysicsEngine:
             "item_cost": int(round(item_cost)),
             "items_at_25m": items_25m,
             "aoe_cc_sec": round(float(self.aoe_cc[cid]), 2),
+            "slow_score": round(float(a["slow_score"][cid]), 2),
+            "aoe_dmg_10s": int(round(float(a["k3_strict_aoe_raw"][cid]))),
             "mobility_score": round(float(self.mobility[cid]), 2),
             "ally_shield_heal_10s": int(round(float(self.ally_sust_base[cid]))),
             "self_sustain_10s": int(round(float(self.self_sust_base[cid]))),

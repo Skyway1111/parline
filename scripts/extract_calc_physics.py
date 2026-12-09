@@ -205,9 +205,10 @@ def _classify_kit_archetype(cd: dict[str, Any], ab: dict[str, Any]) -> str:
     return "ad_bruiser"
 
 
-def _parse_bin_tags(calc_key: str) -> dict[str, float]:
-    """Extract Riot game-engine binary spell tags & minion/monster data values."""
+def _parse_bin_tags(calc_key: str) -> tuple[dict[str, float], dict[str, set[str]]]:
+    """Extract Riot game-engine binary spell tags, per-slot (Q/W/E/R) tag sets, & minion/monster data values."""
     bin_path = CALC_ROOT / "data" / "bin" / "characters" / f"{calc_key.lower()}.bin.json"
+    slot_tags: dict[str, set[str]] = {s: set() for s in ("Q", "W", "E", "R")}
     out = {
         "bin_aoe": 0.0,
         "bin_piercing": 0.0,
@@ -233,21 +234,36 @@ def _parse_bin_tags(calc_key: str) -> dict[str, float]:
         "bin_monster_mod": 1.0,
     }
     if not bin_path.is_file():
-        return out
+        return out, slot_tags
     try:
         raw = json.loads(bin_path.read_text(encoding="utf-8"))
     except Exception:
-        return out
+        return out, slot_tags
+
+    # Map character spellNames[0..3] -> Q/W/E/R spell-tag sets
+    char_rec = next(
+        (v for v in raw.values() if isinstance(v, dict) and isinstance(v.get("spellNames"), list) and len(v["spellNames"]) >= 4),
+        None,
+    )
+    slot_prefixes: dict[str, str] = {}
+    if char_rec is not None:
+        for slot, sname in zip(("Q", "W", "E", "R"), char_rec["spellNames"]):
+            if isinstance(sname, str) and sname:
+                slot_prefixes[slot] = sname.split("/")[-1].lower()
 
     tag_counts: dict[str, int] = {}
     combat_pet_spells = 0
     minion_mods: list[float] = []
     monster_mods: list[float] = []
-    for v in raw.values():
+    for k, v in raw.items():
         if not isinstance(v, dict) or "mSpell" not in v or not isinstance(v["mSpell"], dict):
             continue
         sp = v["mSpell"]
         sp_tags = sp.get("mSpellTags") or []
+        kn = k.split("/")[-1].lower()
+        for slot, pref in slot_prefixes.items():
+            if kn == pref or kn.startswith(pref):
+                slot_tags[slot].update(sp_tags)
         for t in sp_tags:
             tag_counts[t] = tag_counts.get(t, 0) + 1
         # Traps (e.g. Maokai E Saplings) and ammo-turret/soldier extensions (Azir W, Heimer Q)
@@ -295,7 +311,7 @@ def _parse_bin_tags(calc_key: str) -> dict[str, float]:
         out["bin_minion_mod"] = float(np.clip(np.median(minion_mods), 0.35, 2.0))
     if monster_mods:
         out["bin_monster_mod"] = float(np.clip(np.median(monster_mods), 0.5, 2.5))
-    return out
+    return out, slot_tags
 
 
 def _safe_run_fight(
@@ -309,6 +325,9 @@ def _safe_run_fight(
     tgt_hp: float,
     tgt_ar: float,
     tgt_mr: float,
+    aoe_slots: frozenset[str] = frozenset(),
+    aoe_slots_ab: frozenset[str] = frozenset(),
+    dot_aoe_slots: frozenset[str] = frozenset(),
 ) -> dict[str, float]:
     fp = FightParams.from_request(
         {
@@ -339,6 +358,41 @@ def _safe_run_fight(
     res_spent = float(res.get("resource_spent") or 0.0)
     res_rem = float(res.get("resource_remaining") or 0.0)
     mana_frac_rem = res_rem / max(1.0, res_spent + res_rem) if (res_spent + res_rem) > 1.0 else 1.0
+
+    # Per-ability AoE raw damage directly from Rust breakdown:
+    #   - strict_aoe_*: true multi-target AoE (calculator area_damage=True, or ability_features is_aoe w/o dummy recast exploit)
+    #   - aoe_raw: broader kit AoE including Riot .bin.json Trait_AoE (e.g. Smolder Q, Aurelion Sol Q)
+    strict_aoe_raw, strict_aoe_rm, strict_aoe_dot_rm = 0.0, 0.0, 0.0
+    aoe_raw = 0.0
+    for bk, bv in (res.get("breakdown") or {}).items():
+        if not isinstance(bv, dict):
+            continue
+        braw = float(bv.get("total_raw") or 0.0)
+        if braw <= 0.0:
+            continue
+        slot = "P" if bk in ("P", "passive", "on_hit_passive") else (bk if bk in ("Q", "W", "E", "R") else "")
+        if not slot:
+            continue
+        casts = int(bv.get("casts") or 0)
+        is_strict_aoe = bool(bv.get("area_damage")) or ((slot in aoe_slots_ab) and casts < 12)
+        is_any_aoe = is_strict_aoe or ((slot in aoe_slots) and casts < 12)
+        if is_any_aoe:
+            aoe_raw += braw
+        if not is_strict_aoe:
+            continue
+        strict_aoe_raw += braw
+        dtype = str(bv.get("damage_type") or "").lower()
+        if dtype == "magic":
+            strict_aoe_rm += braw
+            if slot in dot_aoe_slots:
+                strict_aoe_dot_rm += braw
+        elif dtype not in ("physical", "true"):
+            rtot = max(1.0, raw_p + raw_m + mit_t)
+            m_part = braw * (raw_m / rtot)
+            strict_aoe_rm += m_part
+            if slot in dot_aoe_slots:
+                strict_aoe_dot_rm += m_part
+
     return {
         "total": float(res.get("total_damage", 0.0)),
         "mit_p": mit_p,
@@ -347,6 +401,10 @@ def _safe_run_fight(
         "raw_p": raw_p,
         "raw_m": raw_m,
         "raw_t": mit_t,
+        "aoe_raw": aoe_raw,
+        "strict_aoe_raw": strict_aoe_raw,
+        "strict_aoe_rm": strict_aoe_rm,
+        "strict_aoe_dot_rm": strict_aoe_dot_rm,
         "aa_dmg": float(res.get("auto_attack_damage", 0.0)),
         "ab_dmg": float(res.get("ability_damage", 0.0)),
         "self_heal": float(res.get("self_healing", 0.0)),
@@ -423,27 +481,42 @@ def main() -> None:
             uptime = 0.70 if ab_rel < 55 else 0.58
             role_sim = "top"
 
+        # Binary tags & per-slot AoE/DoT masks from Riot .bin.json + ability_features.json
+        btags, slot_bin_tags = _parse_bin_tags(calc_key)
+        aoe_slots_ab = frozenset(
+            s for s in ("P", "Q", "W", "E", "R") if float(ab.get(f"{s}_is_aoe", 0.0) or 0.0) > 0.5
+        )
+        aoe_slots = frozenset(
+            s
+            for s in ("P", "Q", "W", "E", "R")
+            if (s in aoe_slots_ab) or ("Trait_AoE" in slot_bin_tags.get(s, set()))
+        )
+        dot_aoe_slots = frozenset(
+            s for s in ("P", "Q", "W", "E", "R") if float(ab.get(f"{s}_has_persistent_aoe", 0.0) or 0.0) > 0.5
+        )
+
         try:
             # Multi-stage Rust combat kernel sweeps (ZERO empirical data!)
-            lv3_s = _safe_run_fight(cd, 3, [], duration=3.0, role=role_sim, uptime=uptime, tgt_hp=750, tgt_ar=40, tgt_mr=34)
-            lv3_l = _safe_run_fight(cd, 3, [], duration=8.0, role=role_sim, uptime=uptime, tgt_hp=750, tgt_ar=40, tgt_mr=34)
-            lv6_s = _safe_run_fight(cd, 6, [], duration=3.5, role=role_sim, uptime=uptime, tgt_hp=1050, tgt_ar=52, tgt_mr=38)
-            lv6_l = _safe_run_fight(cd, 6, [], duration=10.0, role=role_sim, uptime=uptime, tgt_hp=1050, tgt_ar=52, tgt_mr=38)
+            kw_s = dict(role=role_sim, uptime=uptime, aoe_slots=aoe_slots, aoe_slots_ab=aoe_slots_ab, dot_aoe_slots=dot_aoe_slots)
+            lv3_s = _safe_run_fight(cd, 3, [], duration=3.0, tgt_hp=750, tgt_ar=40, tgt_mr=34, **kw_s)
+            lv3_l = _safe_run_fight(cd, 3, [], duration=8.0, tgt_hp=750, tgt_ar=40, tgt_mr=34, **kw_s)
+            lv6_s = _safe_run_fight(cd, 6, [], duration=3.5, tgt_hp=1050, tgt_ar=52, tgt_mr=38, **kw_s)
+            lv6_l = _safe_run_fight(cd, 6, [], duration=10.0, tgt_hp=1050, tgt_ar=52, tgt_mr=38, **kw_s)
 
             it1 = [items_4[0][0]]
             it2 = [items_4[0][0], items_4[1][0]]
             it3 = [items_4[0][0], items_4[1][0], items_4[2][0]]
             it4 = [items_4[0][0], items_4[1][0], items_4[2][0], items_4[3][0]]
 
-            k1_sq = _safe_run_fight(cd, 9, it1, duration=10.0, role=role_sim, uptime=uptime, tgt_hp=1550, tgt_ar=65, tgt_mr=42)
-            k1_tk = _safe_run_fight(cd, 9, it1, duration=10.0, role=role_sim, uptime=uptime, tgt_hp=2150, tgt_ar=115, tgt_mr=65)
-            k2_sq = _safe_run_fight(cd, 13, it2, duration=10.0, role=role_sim, uptime=uptime, tgt_hp=1950, tgt_ar=80, tgt_mr=48)
-            k2_tk = _safe_run_fight(cd, 13, it2, duration=10.0, role=role_sim, uptime=uptime, tgt_hp=2900, tgt_ar=155, tgt_mr=90)
-            k3_sq = _safe_run_fight(cd, 16, it3, duration=10.0, role=role_sim, uptime=uptime, tgt_hp=2250, tgt_ar=92, tgt_mr=52)
-            k3_tk = _safe_run_fight(cd, 16, it3, duration=10.0, role=role_sim, uptime=uptime, tgt_hp=3600, tgt_ar=200, tgt_mr=115)
-            k3_b3 = _safe_run_fight(cd, 16, it3, duration=3.0, role=role_sim, uptime=uptime, tgt_hp=2250, tgt_ar=92, tgt_mr=52)
-            k4_sq = _safe_run_fight(cd, 18, it4, duration=10.0, role=role_sim, uptime=uptime, tgt_hp=2500, tgt_ar=102, tgt_mr=56)
-            k4_tk = _safe_run_fight(cd, 18, it4, duration=10.0, role=role_sim, uptime=uptime, tgt_hp=4200, tgt_ar=240, tgt_mr=135)
+            k1_sq = _safe_run_fight(cd, 9, it1, duration=10.0, tgt_hp=1550, tgt_ar=65, tgt_mr=42, **kw_s)
+            k1_tk = _safe_run_fight(cd, 9, it1, duration=10.0, tgt_hp=2150, tgt_ar=115, tgt_mr=65, **kw_s)
+            k2_sq = _safe_run_fight(cd, 13, it2, duration=10.0, tgt_hp=1950, tgt_ar=80, tgt_mr=48, **kw_s)
+            k2_tk = _safe_run_fight(cd, 13, it2, duration=10.0, tgt_hp=2900, tgt_ar=155, tgt_mr=90, **kw_s)
+            k3_sq = _safe_run_fight(cd, 16, it3, duration=10.0, tgt_hp=2250, tgt_ar=92, tgt_mr=52, **kw_s)
+            k3_tk = _safe_run_fight(cd, 16, it3, duration=10.0, tgt_hp=3600, tgt_ar=200, tgt_mr=115, **kw_s)
+            k3_b3 = _safe_run_fight(cd, 16, it3, duration=3.0, tgt_hp=2250, tgt_ar=92, tgt_mr=52, **kw_s)
+            k4_sq = _safe_run_fight(cd, 18, it4, duration=10.0, tgt_hp=2500, tgt_ar=102, tgt_mr=56, **kw_s)
+            k4_tk = _safe_run_fight(cd, 18, it4, duration=10.0, tgt_hp=4200, tgt_ar=240, tgt_mr=135, **kw_s)
         except Exception as exc:
             failures.append((cname, str(exc)))
             continue
@@ -466,9 +539,6 @@ def main() -> None:
         as_base = float((st.get("attackSpeed") or {}).get("flat", 0.65))
         as_pl = float((st.get("attackSpeed") or {}).get("perLevel", 2.2))
 
-        # Binary tags from Riot .bin.json
-        btags = _parse_bin_tags(calc_key)
-
         # Spell ranges, waveclear, CC, shields/heals from ability_features + champions.json
         qwe_rngs = [float(ab.get(f"{s}_target_range", 0) or 0) for s in ("Q", "W", "E")]
         qwe_valid = [r for r in qwe_rngs if 150.0 <= r <= 2000.0]
@@ -488,9 +558,10 @@ def main() -> None:
         else:
             combat_rng = float(np.clip(0.40 * (true_atk_rng + steroid_rng) + 0.60 * med_spell_rng, 475.0, 820.0))
 
-        # Kit sustain, ally shields/heals, AoE CC, waveclear DPS, mobility, defensive tools
+        # Kit sustain, ally shields/heals, AoE CC, slow control, waveclear DPS, mobility, defensive tools
         ally_sh_base, ally_sh_ap, self_sh_base = 0.0, 0.0, 0.0
-        aoe_cc_sec, single_cc_sec, aoe_wc_dps, aoe_carry_splash = 0.0, 0.0, 0.0, 0.0
+        aoe_cc_sec, single_cc_sec, aoe_wc_dps = 0.0, 0.0, 0.0
+        slow_score, aoe_slow_score = 0.0, 0.0
         shred_ar_p, shred_ar_f, shred_mr_p, shred_mr_f = 0.0, 0.0, 0.0, 0.0
         for s in ("P", "Q", "W", "E", "R"):
             cd_s = float(ab.get(f"{s}_cooldown", 0) or 0)
@@ -516,13 +587,22 @@ def main() -> None:
             rad = float(ab.get(f"{s}_effect_radius", 0) or 0)
             if cc_s > 0:
                 single_cc_sec += cc_s
-                aoe_cc_sec += cc_s * (1.50 if (is_aoe > 0 or rad >= 200) else 1.0)
+                aoe_cc_sec += cc_s * (1.50 if (is_aoe > 0 or s in aoe_slots or rad >= 200) else 1.0)
+
+            slow_dur = float(ab.get(f"{s}_cc_slow_duration", 0) or 0)
+            slow_pct = float(ab.get(f"{s}_cc_slow_pct", 0) or 0)
+            if slow_dur > 0.0 or slow_pct > 0.0:
+                eff_dur = float(np.clip(slow_dur if slow_dur > 0.0 else 1.5, 0.25, 5.0))
+                eff_pct = float(np.clip(slow_pct if slow_pct > 0.0 else 35.0, 15.0, 80.0))
+                sl_casts = 1.0 if s in ("P", "R") else (min(2.5, 10.0 / max(cd_s * 0.75, 3.0)) if cd_s > 0 else 1.0)
+                sl_val = eff_dur * (eff_pct / 40.0) * sl_casts
+                slow_score += sl_val
+                if is_aoe > 0 or s in aoe_slots or s in dot_aoe_slots:
+                    aoe_slow_score += sl_val * (1.25 if s in dot_aoe_slots else 1.0)
 
             base_d = float(ab.get(f"{s}_base_damage", 0) or 0)
             if is_aoe > 0 and s in ("Q", "W", "E") and cd_s > 0:
                 aoe_wc_dps += (base_d + 60.0 * (ap_s + ad_s)) / max(cd_s, 2.0) * btags["bin_minion_mod"]
-            if is_aoe > 0 and arch not in ("tank", "tank_sup", "enchanter") and (ap_s >= 0.45 or ad_s >= 0.60 or base_d >= 200.0):
-                aoe_carry_splash += (1.0 + 0.30 * min(rad, 500.0) / 500.0) * (1.1 if s == "R" else 0.7)
 
             shred_ar_p = max(shred_ar_p, float(ab.get(f"{s}_armor_shred_pct", 0) or 0) / 100.0)
             shred_ar_f = max(shred_ar_f, float(ab.get(f"{s}_armor_shred_flat", 0) or 0))
@@ -556,6 +636,9 @@ def main() -> None:
         sk_cnt = sum(float(ab.get(f"{s}_is_skillshot", 0.0)) for s in ("Q", "W", "E", "R"))
         aa_frac_k3 = k3_sq["aa_dmg"] / max(1.0, k3_sq["total"])
         skillshot_frac = float(np.clip((1.0 - 0.65 * aa_frac_k3) * (0.28 + 0.16 * sk_cnt), 0.12, 0.92))
+        # Continuous AoE splash derived directly from Rust-simulated strict AoE raw damage (zero binary AP/AD thresholds!)
+        strict_aoe_raw_cap = 5500.0 * math.tanh(max(0.0, k3_sq["strict_aoe_raw"]) / 5500.0)
+        aoe_splash = min(0.24, 0.24 * strict_aoe_raw_cap / 4500.0)
 
         # Derived first-principles scaling elasticities from Rust combat kernel!
         d1_avg = max(100.0, 0.5 * (k1_sq["total"] + k1_tk["total"]))
@@ -660,7 +743,9 @@ def main() -> None:
             "def_tools": round(def_tools, 3),
             "single_cc": round(min(6.0, single_cc_sec), 3),
             "aoe_cc": round(min(7.5, aoe_cc_sec), 3),
-            "aoe_splash": round(min(0.22, 0.055 * aoe_carry_splash), 4),
+            "slow_score": round(min(8.0, slow_score), 3),
+            "aoe_slow_score": round(min(8.0, aoe_slow_score), 3),
+            "aoe_splash": round(aoe_splash, 4),
             "waveclear": round(waveclear_score, 3),
             "jg_clear_dps": round(jg_clear_dps, 1),
             "jg_clear_sust": round(jg_clear_sust, 1),
@@ -735,6 +820,11 @@ def main() -> None:
             "k4_ar": round(k4_sq["ar"], 1),
             "k4_mr": round(k4_sq["mr"], 1),
             "k4_heal": round(k4_sq["self_heal"], 1),
+            # Exact Rust-simulated AoE raw damage (10s @ 3-item Lv16, zero binary ratio thresholds!)
+            "k3_aoe_raw": round(k3_sq["aoe_raw"], 1),
+            "k3_strict_aoe_raw": round(k3_sq["strict_aoe_raw"], 1),
+            "k3_strict_aoe_rm": round(k3_sq["strict_aoe_rm"], 1),
+            "k3_strict_aoe_dot_rm": round(k3_sq["strict_aoe_dot_rm"], 1),
             # Derived elasticities (pure combat calculator math!)
             "gold_elast_dmg": round(gold_elast_dmg, 4),
             "late_slope_2to4": round(late_slope_2to4, 4),
